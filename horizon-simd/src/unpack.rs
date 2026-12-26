@@ -64,6 +64,30 @@ use crate::{Avx2Token, Avx512FToken, Sse2Token, Sse41Token};
 
 use crate::{CpuWisdom, Isa, Wisdom};
 
+#[cfg(all(
+    feature = "rattle-unpack-verified",
+    target_os = "linux",
+    target_arch = "x86_64"
+))]
+#[path = "rattle_unpack.rs"]
+mod rattle_verified;
+
+// On rejection, fall through to the original entry point with untouched outputs.
+macro_rules! try_verified {
+    ($kernel:ident($($arg:expr),* $(,)?)) => {
+        #[cfg(all(
+            feature = "rattle-unpack-verified",
+            target_os = "linux",
+            target_arch = "x86_64"
+        ))]
+        if crate::unpack::rattle_verified::available() {
+            if let Some(result) = crate::unpack::rattle_verified::$kernel($($arg),*) {
+                return result;
+            }
+        }
+    };
+}
+
 // ============================================================================
 // CPU Wisdom (selects best ISA per microarchitecture, honoring `HORIZON_SIMD`)
 // ============================================================================
@@ -122,6 +146,7 @@ fn calibrate_unpack_u8_to_u32() -> CpuWisdom {
 /// Panics if `words.len() < out.len().div_ceil(16)`.
 #[inline]
 pub fn unpack_u4_to_u16(words: &[u64], out: &mut [u16]) {
+    try_verified!(unpack_u4_to_u16(words, out));
     unpack_u4_to_u16_with_isa(words, out, Isa::detect());
 }
 
@@ -208,6 +233,7 @@ pub fn unpack_u4_to_u16_with_isa(words: &[u64], out: &mut [u16], isa: Isa) {
 /// Panics if `words.len() < out.len().div_ceil(16)` or if any unpacked nibble `>= map.len()`.
 #[inline]
 pub fn unpack_u4_mapped_u32(words: &[u64], map: &[u32], out: &mut [u32]) {
+    try_verified!(unpack_u4_mapped_u32(words, map, out));
     unpack_u4_mapped_u32_with_isa(words, map, out, UNPACK_U4_MAPPED_U32_WISDOM.isa());
 }
 
@@ -322,6 +348,7 @@ pub fn unpack_u4_mapped_u32_with_isa(words: &[u64], map: &[u32], out: &mut [u32]
 /// Panics if `words.len() < out.len().div_ceil(8)`.
 #[inline]
 pub fn unpack_u8_to_u16(words: &[u64], out: &mut [u16]) {
+    try_verified!(unpack_u8_to_u16(words, out));
     unpack_u8_to_u16_with_isa(words, out, Isa::detect());
 }
 
@@ -408,6 +435,7 @@ pub fn unpack_u8_to_u16_with_isa(words: &[u64], out: &mut [u16], isa: Isa) {
 /// Panics if `words.len() < out.len().div_ceil(16)`.
 #[inline]
 pub fn unpack_u4_to_u32(words: &[u64], out: &mut [u32]) {
+    try_verified!(unpack_u4_to_u32(words, out));
     unpack_u4_to_u32_with_isa(words, out, UNPACK_U4_TO_U32_WISDOM.isa());
 }
 
@@ -493,6 +521,7 @@ pub fn unpack_u4_to_u32_with_isa(words: &[u64], out: &mut [u32], isa: Isa) {
 /// Panics if `words.len() < out.len().div_ceil(8)`.
 #[inline]
 pub fn unpack_u8_to_u32(words: &[u64], out: &mut [u32]) {
+    try_verified!(unpack_u8_to_u32(words, out));
     unpack_u8_to_u32_with_isa(words, out, UNPACK_U8_TO_U32_WISDOM.isa());
 }
 
@@ -584,6 +613,7 @@ pub fn scan_u4_plane_hits(
     rem: &[u8; 256],
     hits_out: &mut [u8; 256],
 ) -> [u64; 4] {
+    try_verified!(scan_u4_plane_hits(words, lut, rem, hits_out));
     scan_u4_plane_hits_with_isa(words, lut, rem, hits_out, Isa::detect())
 }
 
@@ -658,6 +688,15 @@ pub fn scan_u4_section_heights(
     heights: &mut [[u16; 256]; 7],
     remaining_per_map: &mut [u16; 7],
 ) {
+    try_verified!(scan_u4_section_heights(
+        words,
+        lut,
+        base_rel_height,
+        map_count,
+        rem,
+        heights,
+        remaining_per_map,
+    ));
     scan_u4_section_heights_with_isa(
         words,
         lut,

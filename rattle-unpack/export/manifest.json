@@ -1,0 +1,310 @@
+{
+  "made_by": "rattle-litewait export",
+  "format": 1,
+  "crate": "horizon_rattle_unpack",
+  "proof": "PROVED",
+  "proved": true,
+  "covers": "Rattle checked the source of the crate and of the C wrapper around it: every contract that is listed here, of the very functions that the library has, and that they have no undefined behaviour for any argument of their types. An empty program that has the whole library also got a verdict, which it can't if anything in it calls foreign code.",
+  "does_not_cover": [
+    "the machine code: no theorem covers the compiler's output in a library",
+    "the four lines that give the library the standard heap, which a program has by default",
+    "the step that joins that code to a shared object, and the system's linker and C library",
+    "the glue for Node.js and Java, and the package for each language",
+    "that a caller in C passes pointers to memory of the length it says, and leaves it alone during the call",
+    "running out of stack or memory, which ends the process"
+  ],
+  "axioms": [],
+  "trusts": "The standard library's proofs came checked in the bundle, so a PROVED here trusts whoever made that.",
+  "functions": [
+    {
+      "name": "unpack_u4_to_u16",
+      "symbol": "horizon_rattle_unpack_unpack_u4_to_u16",
+      "signature": "pub fn unpack_u4_to_u16(words: &[u64], n: usize) -> Option<Vec<u16>>",
+      "c_prototype": "horizon_rattle_unpack_unpack_u4_to_u16_result horizon_rattle_unpack_unpack_u4_to_u16(const uint64_t *words, size_t words_len, size_t n, uint16_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some out ↦ (specs.words4 n ≤ length words.now) × (length out ≡ n) × (out ≡ specs.nibbles words.now n) | None ↦ length words.now < specs.words4 n ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (author_specs.words4 n ≤ length words.now) × (length out ≡ n) × (out ≡ author_specs.nibbles words.now n) | None ↦ length words.now < author_specs.words4 n ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (author_specs.words4 n ≤ length words.now) × (length out ≡ n) × (out ≡ author_specs.nibbles words.now n) | None ↦ length words.now < author_specs.words4 n ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:39"
+    },
+    {
+      "name": "unpack_u4_to_u32",
+      "symbol": "horizon_rattle_unpack_unpack_u4_to_u32",
+      "signature": "pub fn unpack_u4_to_u32(words: &[u64], n: usize) -> Option<Vec<u32>>",
+      "c_prototype": "horizon_rattle_unpack_unpack_u4_to_u32_result horizon_rattle_unpack_unpack_u4_to_u32(const uint64_t *words, size_t words_len, size_t n, uint32_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some out ↦ (specs.words4 n ≤ length words.now) × (length out ≡ n) × (out ≡ specs.nibbles words.now n) | None ↦ length words.now < specs.words4 n ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (author_specs.words4 n ≤ length words.now) × (length out ≡ n) × (out ≡ author_specs.nibbles words.now n) | None ↦ length words.now < author_specs.words4 n ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (author_specs.words4 n ≤ length words.now) × (length out ≡ n) × (out ≡ author_specs.nibbles words.now n) | None ↦ length words.now < author_specs.words4 n ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:64"
+    },
+    {
+      "name": "unpack_u8_to_u16",
+      "symbol": "horizon_rattle_unpack_unpack_u8_to_u16",
+      "signature": "pub fn unpack_u8_to_u16(words: &[u64], n: usize) -> Option<Vec<u16>>",
+      "c_prototype": "horizon_rattle_unpack_unpack_u8_to_u16_result horizon_rattle_unpack_unpack_u8_to_u16(const uint64_t *words, size_t words_len, size_t n, uint16_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some out ↦ (specs.words8 n ≤ length words.now) × (length out ≡ n) × (out ≡ specs.bytes words.now n) | None ↦ length words.now < specs.words8 n ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (author_specs.words8 n ≤ length words.now) × (length out ≡ n) × (out ≡ author_specs.bytes words.now n) | None ↦ length words.now < author_specs.words8 n ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (author_specs.words8 n ≤ length words.now) × (length out ≡ n) × (out ≡ author_specs.bytes words.now n) | None ↦ length words.now < author_specs.words8 n ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:89"
+    },
+    {
+      "name": "unpack_u8_to_u32",
+      "symbol": "horizon_rattle_unpack_unpack_u8_to_u32",
+      "signature": "pub fn unpack_u8_to_u32(words: &[u64], n: usize) -> Option<Vec<u32>>",
+      "c_prototype": "horizon_rattle_unpack_unpack_u8_to_u32_result horizon_rattle_unpack_unpack_u8_to_u32(const uint64_t *words, size_t words_len, size_t n, uint32_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some out ↦ (specs.words8 n ≤ length words.now) × (length out ≡ n) × (out ≡ specs.bytes words.now n) | None ↦ length words.now < specs.words8 n ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (author_specs.words8 n ≤ length words.now) × (length out ≡ n) × (out ≡ author_specs.bytes words.now n) | None ↦ length words.now < author_specs.words8 n ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (author_specs.words8 n ≤ length words.now) × (length out ≡ n) × (out ≡ author_specs.bytes words.now n) | None ↦ length words.now < author_specs.words8 n ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:114"
+    },
+    {
+      "name": "unpack_u4_mapped_u16",
+      "symbol": "horizon_rattle_unpack_unpack_u4_mapped_u16",
+      "signature": "pub fn unpack_u4_mapped_u16(words: &[u64], palette: &[u16], n: usize) -> Option<Vec<u16>>",
+      "c_prototype": "horizon_rattle_unpack_unpack_u4_mapped_u16_result horizon_rattle_unpack_unpack_u4_mapped_u16(const uint64_t *words, size_t words_len, const uint16_t *palette, size_t palette_len, size_t n, uint16_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some out ↦ (specs.words4 n ≤ length words.now) × (specs.fits words.now (length palette.now) n ≡ true) × (length out ≡ n) × (out ≡ specs.mapped words.now palette.now n) | None ↦ (specs.words4 n ≤ length words.now → specs.fits words.now (length palette.now) n ≡ false) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (author_specs.words4 n ≤ length words.now) × (author_specs.fits words.now (length palette.now) n ≡ true) × (length out ≡ n) × (out ≡ author_specs.mapped words.now palette.now n) | None ↦ (author_specs.words4 n ≤ length words.now → author_specs.fits words.now (length palette.now) n ≡ false) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (author_specs.words4 n ≤ length words.now) × (author_specs.fits words.now (length palette.now) n ≡ true) × (length out ≡ n) × (out ≡ author_specs.mapped words.now palette.now n) | None ↦ (author_specs.words4 n ≤ length words.now → author_specs.fits words.now (length palette.now) n ≡ false) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:139"
+    },
+    {
+      "name": "unpack_u4_mapped_u32",
+      "symbol": "horizon_rattle_unpack_unpack_u4_mapped_u32",
+      "signature": "pub fn unpack_u4_mapped_u32(words: &[u64], palette: &[u32], n: usize) -> Option<Vec<u32>>",
+      "c_prototype": "horizon_rattle_unpack_unpack_u4_mapped_u32_result horizon_rattle_unpack_unpack_u4_mapped_u32(const uint64_t *words, size_t words_len, const uint32_t *palette, size_t palette_len, size_t n, uint32_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some out ↦ (specs.words4 n ≤ length words.now) × (specs.fits words.now (length palette.now) n ≡ true) × (length out ≡ n) × (out ≡ specs.mapped words.now palette.now n) | None ↦ (specs.words4 n ≤ length words.now → specs.fits words.now (length palette.now) n ≡ false) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (author_specs.words4 n ≤ length words.now) × (author_specs.fits words.now (length palette.now) n ≡ true) × (length out ≡ n) × (out ≡ author_specs.mapped words.now palette.now n) | None ↦ (author_specs.words4 n ≤ length words.now → author_specs.fits words.now (length palette.now) n ≡ false) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (author_specs.words4 n ≤ length words.now) × (author_specs.fits words.now (length palette.now) n ≡ true) × (length out ≡ n) × (out ≡ author_specs.mapped words.now palette.now n) | None ↦ (author_specs.words4 n ≤ length words.now → author_specs.fits words.now (length palette.now) n ≡ false) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:169"
+    },
+    {
+      "name": "scan_u4_plane_hits",
+      "symbol": "horizon_rattle_unpack_scan_u4_plane_hits",
+      "signature": "pub fn scan_u4_plane_hits(words: &[u64], lut: &[u8], rem: &[u8]) -> Option<PlaneHits>",
+      "c_prototype": "horizon_rattle_unpack_scan_u4_plane_hits_result horizon_rattle_unpack_scan_u4_plane_hits(const uint64_t *words, size_t words_len, const uint8_t *lut, size_t lut_len, const uint8_t *rem, size_t rem_len, uint8_t *out_value_hits, size_t out_value_hits_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some out ↦ (length words.now ≡ 16) × (length lut.now ≡ 16) × (length rem.now ≡ 256) × (length out.hits ≡ 256) × (out.hits ≡ specs.hits words.now lut.now rem.now 256) × (out.bits0 ≡ specs.mask out.hits 0 64) × (out.bits1 ≡ specs.mask out.hits 64 64) × (out.bits2 ≡ specs.mask out.hits 128 64) × (out.bits3 ≡ specs.mask out.hits 192 64) | None ↦ (length words.now ≢ 16) ⊎ (length lut.now ≢ 16) ⊎ (length rem.now ≢ 256) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option PlaneHits = Some (record { hits = take result.value_hits_len out_value_hits.new; bits0 = result.value_bits0; bits1 = result.value_bits1; bits2 = result.value_bits2; bits3 = result.value_bits3 }) in elim outcome [ | Some out ↦ (length words.now ≡ 16) × (length lut.now ≡ 16) × (length rem.now ≡ 256) × (length out.hits ≡ 256) × (out.hits ≡ author_specs.hits words.now lut.now rem.now 256) × (out.bits0 ≡ author_specs.mask out.hits 0 64) × (out.bits1 ≡ author_specs.mask out.hits 64 64) × (out.bits2 ≡ author_specs.mask out.hits 128 64) × (out.bits3 ≡ author_specs.mask out.hits 192 64) | None ↦ (length words.now ≢ 16) ⊎ (length lut.now ≢ 16) ⊎ (length rem.now ≢ 256) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option PlaneHits = None in elim outcome [ | Some out ↦ (length words.now ≡ 16) × (length lut.now ≡ 16) × (length rem.now ≡ 256) × (length out.hits ≡ 256) × (out.hits ≡ author_specs.hits words.now lut.now rem.now 256) × (out.bits0 ≡ author_specs.mask out.hits 0 64) × (out.bits1 ≡ author_specs.mask out.hits 64 64) × (out.bits2 ≡ author_specs.mask out.hits 128 64) × (out.bits3 ≡ author_specs.mask out.hits 192 64) | None ↦ (length words.now ≢ 16) ⊎ (length lut.now ≢ 16) ⊎ (length rem.now ≢ 256) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:224"
+    },
+    {
+      "name": "scan_u4_section_heights",
+      "symbol": "horizon_rattle_unpack_scan_u4_section_heights",
+      "signature": "pub fn scan_u4_section_heights( words: &[u64], lut: &[u8], base: u16, count: usize, rem: &[u8], heights: &[u16], left: &[u16], ) -> Option<SectionHeights>",
+      "c_prototype": "horizon_rattle_unpack_scan_u4_section_heights_result horizon_rattle_unpack_scan_u4_section_heights(const uint64_t *words, size_t words_len, const uint8_t *lut, size_t lut_len, uint16_t base, size_t count, const uint8_t *rem, size_t rem_len, const uint16_t *heights, size_t heights_len, const uint16_t *left, size_t left_len, uint8_t *out_value_rem, size_t out_value_rem_room, uint16_t *out_value_heights, size_t out_value_heights_room, uint16_t *out_value_left, size_t out_value_left_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "let valid = specs.valid_section words.now lut.now base count rem.now heights.now left.now in let expected = specs.section words.now lut.now base count rem.now heights.now left.now in elim result [ | Some out ↦ valid × (expected.failed ≡ false) × (length out.rem ≡ 256) × (length out.heights ≡ 1792) × (length out.left ≡ 7) × (out.rem ≡ expected.rem) × (out.heights ≡ expected.heights) × (out.left ≡ expected.left) | None ↦ (valid → expected.failed ≡ true) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option SectionHeights = Some (record { rem = take result.value_rem_len out_value_rem.new; heights = take result.value_heights_len out_value_heights.new; left = take result.value_left_len out_value_left.new }) in let valid = author_specs.valid_section words.now lut.now base count rem.now heights.now left.now in let expected = author_specs.section words.now lut.now base count rem.now heights.now left.now in elim outcome [ | Some out ↦ valid × (expected.failed ≡ false) × (length out.rem ≡ 256) × (length out.heights ≡ 1792) × (length out.left ≡ 7) × (out.rem ≡ expected.rem) × (out.heights ≡ expected.heights) × (out.left ≡ expected.left) | None ↦ (valid → expected.failed ≡ true) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option SectionHeights = None in let valid = author_specs.valid_section words.now lut.now base count rem.now heights.now left.now in let expected = author_specs.section words.now lut.now base count rem.now heights.now left.now in elim outcome [ | Some out ↦ valid × (expected.failed ≡ false) × (length out.rem ≡ 256) × (length out.heights ≡ 1792) × (length out.left ≡ 7) × (out.rem ≡ expected.rem) × (out.heights ≡ expected.heights) × (out.left ≡ expected.left) | None ↦ (valid → expected.failed ≡ true) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:396"
+    }
+  ],
+  "languages": [
+    "rust"
+  ],
+  "optimized": "O3",
+  "platform": {
+    "os": "linux",
+    "arch": "x86-64",
+    "glibc": "2.34 or later"
+  },
+  "upstream": {
+    "repository": "https://github.com/anthropics/rattle",
+    "commit": "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+  },
+  "compiler_sha256": "f5f6452a01e1d6d631bf33719774c6e4e755175ffd7ebe7e048e336e353f92f1",
+  "gcc": "13.3.0",
+  "date": "2026-12-26",
+  "source_sha256": {
+    "horizon_rattle_unpack": {
+      "proofs/Invariants.antt": "6b0692366662c4fb844abd02c33987e8474b1a6877cde30240e34e8bc6125af0",
+      "proofs/Lib.antt": "e409f544686bf5028a2e2ebfa5e46793ba02a5fc49695657f83543927146dfd6",
+      "rattle-litewait.conf": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "specs/Lib.antt": "23fe1d61a4296e6d50d42a16f853ea01720beaa18cb4a79dec43d02ddeb0ca2b",
+      "src/lib.rt": "1288f9098af2ef1ce6b8399495222161c68f5e4b05f28535e3ec4206295e1dbc"
+    }
+  },
+  "files_sha256": {
+    "README.md": "508f5355e703970a1038556375ebb7dbaceed0e2612fbf111a331746be52fc59",
+    "rust/Cargo.toml": "5eebff61623b8831bc4a9e6f31e3b39fd3bfe550d26385211ca7c0e0e1dd554e",
+    "rust/libhorizon_rattle_unpack.so": "6ba946c5b7ca45d1232662419b3cc7dca1a536eb805d0cbf85e8d2fe849ecfd5",
+    "rust/src/lib.rs": "4c265dc402621bf2c69a252f5fcea00718aeade56e38e063283957ac1329eb46",
+    "wrapper/heap/lib.rt": "0554bb4c5ba02f5b90140192b471efe4254bc28d0450bf5daf6b4241ddc0e236",
+    "wrapper/proofs/Lib.antt": "99fa53c995ce42a1b13dddafff5ef709117b5587b0f991d7d5fbcefed44ea14c",
+    "wrapper/src/lib.rt": "b2b572bc682952cbd5888f4d53f0d383e04b2491597b8b1e96347602184c5439"
+  }
+}

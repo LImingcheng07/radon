@@ -1,0 +1,126 @@
+from native.List use set
+from Prim.Native.Nat use bit_xor, ℕ, ◌*◌, ◌-◌, ◌≤◌
+from RattleGenerated.Prelude use ThisTarget, length, true, ◌≡◌
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.horizon_rattle_unpack.crate.given use
+    scan_u4_section_heights-given,
+    apply_hit-given, exhausted-given, scan_plane-given,
+    hit_mask-given, scan_u4_plane_hits-given,
+    unpack_u4_to_u16-given,
+    unpack_u4_to_u32-given,
+    unpack_u8_to_u16-given,
+    unpack_u8_to_u32-given,
+    unpack_u4_mapped_u16-given,
+    unpack_u4_mapped_u32-given
+from Rattle.horizon_rattle_unpack.specs use at, initial, planes, exhausted as all_zero, columns, maps, state, bytes, fits, hits, mask, mapped, nibbles
+
+abbrev pub unpack_u4_to_u16 {𝓁} : unpack_u4_to_u16-given {𝓁, _}
+unpack_u4_to_u16 = record {
+  loop-i = λ now.
+      (now.i ≤ now.n)
+      × (length now.out ≡ now.i)
+      × (now.out ≡ nibbles now.words.now now.i);
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub unpack_u4_to_u32 {𝓁} : unpack_u4_to_u32-given {𝓁, _}
+unpack_u4_to_u32 = record {
+  loop-i = λ now.
+      (now.i ≤ now.n)
+      × (length now.out ≡ now.i)
+      × (now.out ≡ nibbles now.words.now now.i);
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub unpack_u8_to_u16 {𝓁} : unpack_u8_to_u16-given {𝓁, _}
+unpack_u8_to_u16 = record {
+  loop-i = λ now.
+      (now.i ≤ now.n)
+      × (length now.out ≡ now.i)
+      × (now.out ≡ bytes now.words.now now.i);
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub unpack_u8_to_u32 {𝓁} : unpack_u8_to_u32-given {𝓁, _}
+unpack_u8_to_u32 = record {
+  loop-i = λ now.
+      (now.i ≤ now.n)
+      × (length now.out ≡ now.i)
+      × (now.out ≡ bytes now.words.now now.i);
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub unpack_u4_mapped_u16 {𝓁} : unpack_u4_mapped_u16-given {𝓁, _}
+unpack_u4_mapped_u16 = record {
+  loop-i = λ now.
+      (now.i ≤ now.n)
+      × (length now.out ≡ now.i)
+      × (fits now.words.now (length now.palette.now) now.i ≡ true)
+      × (now.out ≡ mapped now.words.now now.palette.now now.i);
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub unpack_u4_mapped_u32 {𝓁} : unpack_u4_mapped_u32-given {𝓁, _}
+unpack_u4_mapped_u32 = record {
+  loop-i = λ now.
+      (now.i ≤ now.n)
+      × (length now.out ≡ now.i)
+      × (fits now.words.now (length now.palette.now) now.i ≡ true)
+      × (now.out ≡ mapped now.words.now now.palette.now now.i);
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub hit_mask {𝓁} : hit_mask-given {𝓁, _}
+hit_mask = record {
+  loop-i = λ now. (now.i ≤ 64) × (now.bits ≡ mask now.hits.now now.start now.i);
+  loop-i-measure = λ now. 64 - now.i;
+}
+
+abbrev pub scan_u4_plane_hits {𝓁} : scan_u4_plane_hits-given {𝓁, _}
+scan_u4_plane_hits = record {
+  loop-i = λ now. (now.i ≤ 256) × (length now.hits ≡ now.i)
+      × (now.hits ≡ hits now.words.now now.lut.now now.rem.now now.i);
+  loop-i-measure = λ now. 256 - now.i;
+}
+
+abbrev pub apply_hit {𝓁} : apply_hit-given {𝓁, _}
+apply_hit = record {
+  loop-m = λ now.
+      (now.m ≤ now.count)
+      × (length now.s.rem ≡ 256) × (length now.s.heights ≡ 1792) × (length now.s.left ≡ 7)
+      × (state now.s.rem now.s.heights now.s.left now.s.any now.s.done now.s.failed
+          ≡ maps (state (set now.args.seed.rem now.col (bit_xor (at now.args.seed.rem now.col) now.h))
+                      now.args.seed.heights now.args.seed.left true now.args.seed.done now.args.seed.failed)
+              now.h now.col now.height now.m);
+  loop-m-measure = λ now. now.count - now.m;
+}
+
+abbrev pub exhausted {𝓁} : exhausted-given {𝓁, _}
+exhausted = record {
+  loop-m = λ now. (now.m ≤ now.count)
+      × (now.done ≡ all_zero now.left.now now.m);
+  loop-m-measure = λ now. now.count - now.m;
+}
+
+abbrev pub scan_plane {𝓁} : scan_plane-given {𝓁, _}
+scan_plane = record {
+  loop-col = λ now.
+      (now.col ≤ 256)
+      × (length now.s.rem ≡ 256) × (length now.s.heights ≡ 1792) × (length now.s.left ≡ 7)
+      × (state now.s.rem now.s.heights now.s.left now.s.any now.s.done now.s.failed
+          ≡ columns now.words.now now.lut.now now.base now.count now.y
+              (state now.args.seed.rem now.args.seed.heights now.args.seed.left now.args.seed.any now.args.seed.done now.args.seed.failed) now.col);
+  loop-col-measure = λ now. 256 - now.col;
+}
+
+abbrev pub scan_u4_section_heights {𝓁} : scan_u4_section_heights-given {𝓁, _}
+scan_u4_section_heights = record {
+  loop-p = λ now.
+      (now.p ≤ 16)
+      × (length now.s.rem ≡ 256) × (length now.s.heights ≡ 1792) × (length now.s.left ≡ 7)
+      × (state now.s.rem now.s.heights now.s.left now.s.any now.s.done now.s.failed
+          ≡ planes now.words.now now.lut.now now.base now.count
+              (initial now.rem.now now.heights.now now.left.now) now.p);
+  loop-p-measure = λ now. 16 - now.p;
+}

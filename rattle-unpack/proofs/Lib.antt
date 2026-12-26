@@ -1,0 +1,54 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.horizon_rattle_unpack.specs use at, fits, nibble, State, columns, planes
+from RattleGenerated.Prelude use ThisTarget
+from native.Bits use bit_laws
+from native.Bool use eqb, ltb
+from native.List use elements, get_elem?, get_elem?-eq-get_or, length, length-append, lengths
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use some as Some
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.horizon_rattle_unpack.crate.needs use
+    scan_plane-loop-col-preserved-goal, scan_u4_section_heights-loop-p-preserved-goal
+
+pub elem-eq-at : (xs : List ℕ) (i v : ℕ) → i < length xs → get_elem? xs i ≡ Some v → v ≡ at xs i
+elem-eq-at xs i v hi he = grind_qf (get_elem?-eq-get_or xs 0 hi)
+
+pub ltb-of-lt : (m n : ℕ) → m < n → ltb m n ≡ true
+ltb-of-lt m n h = grind_qf
+
+pub ltb-of-ge : (m n : ℕ) → n ≤ m → ltb m n ≡ false
+ltb-of-ge m n h = grind_qf
+
+-- An out-of-range index invalidates every longer prefix.
+pub bad-index : (ws : List ℕ) (size i n : ℕ) → i < n → size ≤ nibble ws i → fits ws size n ≡ false
+bad-index ws size i zero hi bad = grind_qf
+bad-index ws size i (suc n) hi bad = grind (bad-index ws size i n, ltb-of-ge (nibble ws i) size bad)
+
+-- Keep the 256-column and 16-plane folds opaque outside their step proofs.
+-- This prevents eager reduction of a whole section in each error branch.
+pub columns-start : (ws lut : List ℕ) (base count y : ℕ) (s : State)
+    → columns ws lut base count y s 0 ≡ s
+unfolding columns
+columns-start ws lut base count y s = refl
+
+pub planes-start : (ws lut : List ℕ) (base count : ℕ) (s : State)
+    → planes ws lut base count s 0 ≡ s
+unfolding planes
+planes-start ws lut base count s = refl
+
+pub ruleset default_tactic = (auto, bit_laws, lengths, elements, get_elem?-eq-get_or,
+    elem-eq-at, ltb-of-lt, ltb-of-ge, bad-index, columns-start, planes-start)
+
+pub scan_plane-loop-col-preserved {𝓁} : scan_plane-loop-col-preserved-goal {𝓁}
+unfolding columns
+scan_plane-loop-col-preserved known = grind (auto, bit_laws, lengths, elements,
+    get_elem?-eq-get_or, elem-eq-at)
+
+pub scan_u4_section_heights-loop-p-preserved {𝓁} : scan_u4_section_heights-loop-p-preserved-goal {𝓁}
+unfolding planes
+scan_u4_section_heights-loop-p-preserved known = grind_qf

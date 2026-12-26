@@ -27,6 +27,7 @@ use crate::{Avx2Token, Avx512FToken, Sse41Token};
 /// Panics if `words.len() < out.len().div_ceil(16)` or if any unpacked nibble `>= map.len()`.
 #[inline]
 pub fn unpack_u4_mapped_u16(words: &[u64], map: &[u16], out: &mut [u16]) {
+    try_verified!(unpack_u4_mapped_u16(words, map, out));
     unpack_u4_mapped_u16_with_isa(words, map, out, Isa::detect());
 }
 
