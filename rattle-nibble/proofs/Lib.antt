@@ -1,0 +1,111 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.horizon_rattle_nibble.specs use
+    at, merge_even, merge_layers, merge_odd, merge_rows, pack_rows, strided_diff_prefix,
+    strided_rows, unpack_rows
+from RattleGenerated.Prelude use ThisTarget
+from native.Bits use bit_laws
+from native.Bool use eqb, ltb
+from native.List use elements, get_elem?, get_elem?-eq-get_or, length, length-append, lengths
+from native.Nat use div-add-mod, le_refl, mul_comm
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use some as Some
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.horizon_rattle_nibble.crate.needs use classify_and_pack_strided_section-returns-goal
+
+pub elem-eq-at : (xs : List ℕ) (i v : ℕ) → i < length xs → get_elem? xs i ≡ Some v → v ≡ at xs i
+elem-eq-at xs i v hi he = grind_qf (get_elem?-eq-get_or xs 0 hi)
+
+pub eqb-zero-of-pos : (n : ℕ) → 0 < n → eqb n 0 ≡ false
+eqb-zero-of-pos n h = grind_qf
+
+pub ltb-of-lt : (m n : ℕ) → m < n → ltb m n ≡ true
+ltb-of-lt m n h = grind_qf
+
+pub ltb-of-ge : (m n : ℕ) → n ≤ m → ltb m n ≡ false
+ltb-of-ge m n h = grind_qf
+
+pub mul-le-right : (a b c : ℕ) → a ≤ b → a * c ≤ b * c
+mul-le-right a b zero _ = omega
+mul-le-right a b (suc c) h = omega (mul-le-right a b c h, h)
+
+pub le-div-mul : (a b c : ℕ) → 0 < b → a ≤ c / b → b * a ≤ c
+le-div-mul a b c pos h =
+    omega (mul-le-right a (c / b) b h, mul_comm a b, mul_comm (c / b) b, div-add-mod c b)
+
+pub strided-in-bounds :
+    (base ys zs valid_y len r : ℕ)
+    → 0 < valid_y
+    → r < valid_y * 16
+    → base + (valid_y - 1) * ys + 15 * zs + 16 ≤ len
+    → base + (r / 16) * ys + (r % 16) * zs + 16 ≤ len
+strided-in-bounds base ys zs valid_y len r pos hr hmax =
+    omega (mul-le-right (r / 16) (valid_y - 1) ys omega, mul-le-right (r % 16) 15 zs omega, hmax)
+
+pub length-pack_rows : (xs : List ℕ) (sh n : ℕ) → length (pack_rows xs sh n) ≡ n
+length-pack_rows xs sh zero = refl
+length-pack_rows xs sh (suc n) =
+    length-append (pack_rows xs sh n) _ ∙ omega (length-pack_rows xs sh n)
+
+pub length-strided_rows :
+    (xs : List ℕ) (base ys zs valid_y fill_byte sh n : ℕ)
+    → length (strided_rows xs base ys zs valid_y fill_byte sh n) ≡ n
+length-strided_rows xs base ys zs valid_y fill_byte sh zero = refl
+length-strided_rows xs base ys zs valid_y fill_byte sh (suc n) =
+    length-append (strided_rows xs base ys zs valid_y fill_byte sh n) _
+    ∙ omega (length-strided_rows xs base ys zs valid_y fill_byte sh n)
+
+pub length-unpack_rows :
+    (rows init : List ℕ) (sh rest : ℕ) (use_or : Bool) (n : ℕ)
+    → length (unpack_rows rows init sh rest use_or n) ≡ n
+length-unpack_rows rows init sh rest use_or zero = refl
+length-unpack_rows rows init sh rest use_or (suc n) =
+    length-append (unpack_rows rows init sh rest use_or n) _
+    ∙ omega (length-unpack_rows rows init sh rest use_or n)
+
+pub length-merge_layers : (sky blk : List ℕ) (n : ℕ) → length (merge_layers sky blk n) ≡ 2 * n
+length-merge_layers sky blk zero = refl
+length-merge_layers sky blk (suc n) =
+    let h1 = length-append (merge_layers sky blk n) [ merge_even (at sky n) (at blk n) ] in
+    let h2 = length-append (merge_layers sky blk n ++ [ merge_even (at sky n) (at blk n) ]) [ merge_odd (at sky n) (at blk n) ] in
+    omega (h1, h2, length-merge_layers sky blk n)
+
+pub length-merge_rows : (sky blk : List ℕ) (n : ℕ) → length (merge_rows sky blk n) ≡ n
+length-merge_rows sky blk zero = refl
+length-merge_rows sky blk (suc n) =
+    length-append (merge_rows sky blk n) _ ∙ omega (length-merge_rows sky blk n)
+
+pub ruleset default_tactic = (auto, bit_laws, lengths, elements, get_elem?-eq-get_or,
+    elem-eq-at, eqb-zero-of-pos, ltb-of-lt, ltb-of-ge, le-div-mul, strided-in-bounds,
+    length-pack_rows, length-strided_rows, length-unpack_rows, length-merge_layers, length-merge_rows)
+
+pub classify_and_pack_strided_section-returns {𝓁} : classify_and_pack_strided_section-returns-goal {𝓁}
+classify_and_pack_strided_section-returns known =
+    let hr : known.loop-r.r ≡ 256 = grind_qf (known.loop-r.invariant, known.loop-r-test.is) in
+    let hne0 : eqb known.args.valid_y 0 ≡ false = grind_qf known.if-valid_y-eq0.is in
+    let hbounds : known.args.base + (known.args.valid_y - 1) * known.args.y_stride + 15 * known.args.z_stride + 16 ≤ length known.args.light.now =
+        grind_qf (known.check_strided_bounds.ensures.value, known.if-not-check_strided_bounds.is, known.len.ensures.value) in
+    let hb : known.args.base < length known.args.light.now = omega hbounds in
+    let hf : known.element-light.value ≡ at known.args.light.now known.args.base =
+        elem-eq-at known.args.light.now known.args.base known.element-light.value hb known.element-light.is in
+    let hsky_r : known.loop-r.sky_rows ≡ strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 4 known.loop-r.r =
+        grind_qf known.loop-r.invariant in
+    let hblk_r : known.loop-r.block_rows ≡ strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 0 known.loop-r.r =
+        grind_qf known.loop-r.invariant in
+    let hdiff_r : known.loop-r.diff_byte ≡ strided_diff_prefix known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte known.element-light.value known.loop-r.r =
+        grind_qf known.loop-r.invariant in
+    let hsky : known.loop-r.sky_rows ≡ strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 4 256 =
+        hsky_r ∙ ap (strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 4) hr in
+    let hblk : known.loop-r.block_rows ≡ strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 0 256 =
+        hblk_r ∙ ap (strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 0) hr in
+    let hdiff : known.loop-r.diff_byte ≡ strided_diff_prefix known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte (at known.args.light.now known.args.base) 256 =
+        hdiff_r
+        ∙ ap (λ f. strided_diff_prefix known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte f known.loop-r.r) hf
+        ∙ ap (strided_diff_prefix known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte (at known.args.light.now known.args.base)) hr in
+    let hlen_sky = ap length hsky ∙ length-strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 4 256 in
+    let hlen_blk = ap length hblk ∙ length-strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 0 256 in
+    grind_qf (known.if-valid_y-gt16.is, hbounds, hlen_sky, hlen_blk, hf, hne0, hdiff, hsky, hblk)

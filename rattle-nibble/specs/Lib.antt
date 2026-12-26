@@ -1,0 +1,150 @@
+from Prim.Native.Nat use bit_and, bit_or, bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from native.Bool use eqb, ltb
+from native.List use get_or, length
+from std.Bool use Bool, cond, false, not, true
+from std.List use List, [], ◌++◌, ◌∷◌
+
+-- 0x1111_1111_1111_1111 in decimal: repeats a 4-bit nibble across all 16 lanes of a u64.
+abbrev pub spread_nibble : ℕ → ℕ
+spread_nibble v = v * 1229782938247303441
+
+-- Safe default-0 indexing into a list of natural numbers (matches Rattle's slice model).
+abbrev pub at : List ℕ → ℕ → ℕ
+at xs i = get_or xs i 0
+
+-- Extracts a 4-bit nibble from a byte shifted right by `shift` (< 8).
+abbrev pub nibble_of : ℕ → ℕ → ℕ
+nibble_of byte shift = (byte / (2 ^ shift)) % 16
+
+-- Packs two bytes' shifted nibbles into one byte (low nibble = first byte, high nibble = second byte).
+abbrev pub pack_pair : ℕ → ℕ → ℕ → ℕ
+pack_pair lo hi shift = nibble_of lo shift + nibble_of hi shift * 16
+
+-- Packs four bytes into a little-endian u32.
+abbrev pub pack_u32 : ℕ → ℕ → ℕ → ℕ → ℕ
+pack_u32 b0 b1 b2 b3 = b0 + b1 * 256 + b2 * 65536 + b3 * 16777216
+
+-- Packs two u32 halves into a little-endian u64.
+abbrev pub pack_u64 : ℕ → ℕ → ℕ
+pack_u64 lo hi = lo + hi * 4294967296
+
+-- Packs 16 contiguous bytes starting at `s` into one little-endian u64 row of 16 nibbles.
+abbrev pub pack_row_at : List ℕ → ℕ → ℕ → ℕ
+pack_row_at xs s sh =
+    pack_u64
+      (pack_u32
+        (pack_pair (at xs s) (at xs (s + 1)) sh)
+        (pack_pair (at xs (s + 2)) (at xs (s + 3)) sh)
+        (pack_pair (at xs (s + 4)) (at xs (s + 5)) sh)
+        (pack_pair (at xs (s + 6)) (at xs (s + 7)) sh))
+      (pack_u32
+        (pack_pair (at xs (s + 8)) (at xs (s + 9)) sh)
+        (pack_pair (at xs (s + 10)) (at xs (s + 11)) sh)
+        (pack_pair (at xs (s + 12)) (at xs (s + 13)) sh)
+        (pack_pair (at xs (s + 14)) (at xs (s + 15)) sh))
+
+-- Prefix of `n` packed rows from a contiguous light buffer.
+abbrev pub pack_rows : List ℕ → ℕ → ℕ → List ℕ
+pack_rows xs sh zero = []
+pack_rows xs sh (suc r) = pack_rows xs sh r ++ [ pack_row_at xs (r * 16) sh ]
+
+-- Bitwise OR of `(byte ^ first)` across a 16-byte row starting at `s`.
+abbrev pub row_diff_mask : List ℕ → ℕ → ℕ → ℕ
+row_diff_mask xs s first =
+    bit_or
+      (bit_or
+        (bit_or (bit_or (bit_xor (at xs s) first) (bit_xor (at xs (s + 1)) first))
+                (bit_or (bit_xor (at xs (s + 2)) first) (bit_xor (at xs (s + 3)) first)))
+        (bit_or (bit_or (bit_xor (at xs (s + 4)) first) (bit_xor (at xs (s + 5)) first))
+                (bit_or (bit_xor (at xs (s + 6)) first) (bit_xor (at xs (s + 7)) first))))
+      (bit_or
+        (bit_or (bit_or (bit_xor (at xs (s + 8)) first) (bit_xor (at xs (s + 9)) first))
+                (bit_or (bit_xor (at xs (s + 10)) first) (bit_xor (at xs (s + 11)) first)))
+        (bit_or (bit_or (bit_xor (at xs (s + 12)) first) (bit_xor (at xs (s + 13)) first))
+                (bit_or (bit_xor (at xs (s + 14)) first) (bit_xor (at xs (s + 15)) first))))
+
+-- Byte offset of strided row `r` (`ly = r / 16`, `lz = r % 16`).
+abbrev pub strided_row_off : ℕ → ℕ → ℕ → ℕ → ℕ
+strided_row_off base ys zs r = base + (r / 16) * ys + (r % 16) * zs
+
+-- Single row `r` of a strided section (packed from `light` when `r < valid_y * 16`, else `fill_byte`).
+abbrev pub strided_row : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
+strided_row xs base ys zs valid_y fill_byte sh r =
+    cond (ltb r (valid_y * 16))
+      (pack_row_at xs (strided_row_off base ys zs r) sh)
+      (spread_nibble (nibble_of fill_byte sh))
+
+-- Prefix of `n` strided section rows.
+abbrev pub strided_rows : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → List ℕ
+strided_rows xs base ys zs valid_y fill_byte sh zero = []
+strided_rows xs base ys zs valid_y fill_byte sh (suc r) =
+    strided_rows xs base ys zs valid_y fill_byte sh r ++ [ strided_row xs base ys zs valid_y fill_byte sh r ]
+
+-- Cumulative XOR-OR diff mask across the first `n` rows of a strided section (`valid_y > 0`).
+abbrev pub strided_diff_prefix : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
+strided_diff_prefix xs base ys zs valid_y fill_byte first zero = 0
+strided_diff_prefix xs base ys zs valid_y fill_byte first (suc r) =
+    bit_or
+      (strided_diff_prefix xs base ys zs valid_y fill_byte first r)
+      (cond (ltb r (valid_y * 16))
+        (row_diff_mask xs (strided_row_off base ys zs r) first)
+        (bit_xor fill_byte first))
+
+abbrev pub section_first : List ℕ → ℕ → ℕ → ℕ → ℕ
+section_first xs base valid_y fill_byte = cond (eqb valid_y 0) fill_byte (at xs base)
+
+abbrev pub section_diff : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
+section_diff xs base ys zs valid_y fill_byte =
+    cond (eqb valid_y 0) 0 (strided_diff_prefix xs base ys zs valid_y fill_byte (at xs base) 256)
+
+abbrev pub section_sky_varies : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool
+section_sky_varies xs base ys zs valid_y fill_byte =
+    not (eqb (bit_and (section_diff xs base ys zs valid_y fill_byte) 240) 0)
+
+abbrev pub section_block_varies : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool
+section_block_varies xs base ys zs valid_y fill_byte =
+    not (eqb (bit_and (section_diff xs base ys zs valid_y fill_byte) 15) 0)
+
+-- Unpacks the k-th 4-bit nibble from a 64-bit row and applies `((nib << shift) & 0xFF) | rest`.
+abbrev pub unpack_cell : ℕ → ℕ → ℕ → ℕ → ℕ
+unpack_cell row k shift rest = bit_or ((((row / (2 ^ (k * 4))) % 16) * (2 ^ shift)) % 256) rest
+
+-- Single output byte at index `i` for `unpack_nibble_rows_to_u8`.
+abbrev pub unpack_byte : List ℕ → List ℕ → ℕ → ℕ → ℕ → Bool → ℕ
+unpack_byte rows init i shift rest use_or =
+    let v = unpack_cell (at rows (i / 16)) (i % 16) shift rest in
+    cond use_or (bit_or (at init i) v) v
+
+-- Prefix of `n` unpacked bytes.
+abbrev pub unpack_rows : List ℕ → List ℕ → ℕ → ℕ → Bool → ℕ → List ℕ
+unpack_rows rows init shift rest use_or zero = []
+unpack_rows rows init shift rest use_or (suc i) =
+    unpack_rows rows init shift rest use_or i ++ [ unpack_byte rows init i shift rest use_or ]
+
+-- Merges one sky nibble byte and one block nibble byte into the even (low-nibble) output byte.
+abbrev pub merge_even : ℕ → ℕ → ℕ
+merge_even s b = (s % 16) * 16 + (b % 16)
+
+-- Merges one sky nibble byte and one block nibble byte into the odd (high-nibble) output byte.
+abbrev pub merge_odd : ℕ → ℕ → ℕ
+merge_odd s b = (s / 16) * 16 + (b / 16)
+
+-- Prefix of `2 * n` merged layer bytes from the first `n` paired sky/block DataLayer bytes.
+abbrev pub merge_layers : List ℕ → List ℕ → ℕ → List ℕ
+merge_layers sky blk zero = []
+merge_layers sky blk (suc i) =
+    (merge_layers sky blk i ++ [ merge_even (at sky i) (at blk i) ]) ++ [ merge_odd (at sky i) (at blk i) ]
+
+-- Merges two 4-bit nibbles from u64 rows at lane k into a packed light byte `(sky << 4) | block`.
+abbrev pub merge_row_cell : ℕ → ℕ → ℕ → ℕ
+merge_row_cell sky_row blk_row k = ((sky_row / (2 ^ (k * 4))) % 16) * 16 + ((blk_row / (2 ^ (k * 4))) % 16)
+
+-- Prefix of `n` merged bytes from paired u64 nibble rows.
+abbrev pub merge_rows : List ℕ → List ℕ → ℕ → List ℕ
+merge_rows sky blk zero = []
+merge_rows sky blk (suc i) =
+    merge_rows sky blk i ++ [ merge_row_cell (at sky (i / 16)) (at blk (i / 16)) (i % 16) ]
+
+-- Ceiling division by 16 for row counts.
+abbrev pub rows_needed : ℕ → ℕ
+rows_needed n = (n + 15) / 16

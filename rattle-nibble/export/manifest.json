@@ -1,0 +1,246 @@
+{
+  "made_by": "rattle-litewait export",
+  "format": 1,
+  "crate": "horizon_rattle_nibble",
+  "proof": "PROVED",
+  "proved": true,
+  "covers": "Rattle checked the source of the crate and of the C wrapper around it: every contract that is listed here, of the very functions that the library has, and that they have no undefined behaviour for any argument of their types. An empty program that has the whole library also got a verdict, which it can't if anything in it calls foreign code.",
+  "does_not_cover": [
+    "the machine code: no theorem covers the compiler's output in a library",
+    "the four lines that give the library the standard heap, which a program has by default",
+    "the step that joins that code to a shared object, and the system's linker and C library",
+    "the glue for Node.js and Java, and the package for each language",
+    "that a caller in C passes pointers to memory of the length it says, and leaves it alone during the call",
+    "running out of stack or memory, which ends the process"
+  ],
+  "axioms": [],
+  "trusts": "The standard library's proofs came checked in the bundle, so a PROVED here trusts whoever made that.",
+  "functions": [
+    {
+      "name": "pack_nibbles_from_u8_rows",
+      "symbol": "horizon_rattle_nibble_pack_nibbles_from_u8_rows",
+      "signature": "pub fn pack_nibbles_from_u8_rows(light: &[u8], shift: u32) -> Option<Vec<u64>>",
+      "c_prototype": "horizon_rattle_nibble_pack_nibbles_from_u8_rows_result horizon_rattle_nibble_pack_nibbles_from_u8_rows(const uint8_t *light, size_t light_len, uint32_t shift, uint64_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some rows ↦ (length light.now ≡ 4096) × (shift < 8) × (length rows ≡ 256) × (rows ≡ specs.pack_rows light.now shift 256) | None ↦ (length light.now ≢ 4096) ⊎ (8 ≤ shift) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some rows ↦ (length light.now ≡ 4096) × (shift < 8) × (length rows ≡ 256) × (rows ≡ author_specs.pack_rows light.now shift 256) | None ↦ (length light.now ≢ 4096) ⊎ (8 ≤ shift) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some rows ↦ (length light.now ≡ 4096) × (shift < 8) × (length rows ≡ 256) × (rows ≡ author_specs.pack_rows light.now shift 256) | None ↦ (length light.now ≢ 4096) ⊎ (8 ≤ shift) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:157"
+    },
+    {
+      "name": "pack_both_nibbles_from_u8_rows",
+      "symbol": "horizon_rattle_nibble_pack_both_nibbles_from_u8_rows",
+      "signature": "pub fn pack_both_nibbles_from_u8_rows(light: &[u8]) -> Option<PackedBoth>",
+      "c_prototype": "horizon_rattle_nibble_pack_both_nibbles_from_u8_rows_result horizon_rattle_nibble_pack_both_nibbles_from_u8_rows(const uint8_t *light, size_t light_len, uint64_t *out_value_sky_rows, size_t out_value_sky_rows_room, uint64_t *out_value_block_rows, size_t out_value_block_rows_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some out ↦ (length light.now ≡ 4096) × (length out.sky_rows ≡ 256) × (length out.block_rows ≡ 256) × (out.sky_rows ≡ specs.pack_rows light.now 4 256) × (out.block_rows ≡ specs.pack_rows light.now 0 256) | None ↦ length light.now ≢ 4096 ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option PackedBoth = Some (record { sky_rows = take result.value_sky_rows_len out_value_sky_rows.new; block_rows = take result.value_block_rows_len out_value_block_rows.new }) in elim outcome [ | Some out ↦ (length light.now ≡ 4096) × (length out.sky_rows ≡ 256) × (length out.block_rows ≡ 256) × (out.sky_rows ≡ author_specs.pack_rows light.now 4 256) × (out.block_rows ≡ author_specs.pack_rows light.now 0 256) | None ↦ length light.now ≢ 4096 ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option PackedBoth = None in elim outcome [ | Some out ↦ (length light.now ≡ 4096) × (length out.sky_rows ≡ 256) × (length out.block_rows ≡ 256) × (out.sky_rows ≡ author_specs.pack_rows light.now 4 256) × (out.block_rows ≡ author_specs.pack_rows light.now 0 256) | None ↦ length light.now ≢ 4096 ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:185"
+    },
+    {
+      "name": "classify_and_pack_strided_section",
+      "symbol": "horizon_rattle_nibble_classify_and_pack_strided_section",
+      "signature": "pub fn classify_and_pack_strided_section( light: &[u8], base: usize, y_stride: usize, z_stride: usize, valid_y: usize, fill_byte: u8, ) -> Option<ClassifiedSection>",
+      "c_prototype": "horizon_rattle_nibble_classify_and_pack_strided_section_result horizon_rattle_nibble_classify_and_pack_strided_section(const uint8_t *light, size_t light_len, size_t base, size_t y_stride, size_t z_stride, size_t valid_y, uint8_t fill_byte, uint64_t *out_value_sky_rows, size_t out_value_sky_rows_room, uint64_t *out_value_block_rows, size_t out_value_block_rows_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some out ↦ (valid_y ≤ 16) × (0 < valid_y → base + (valid_y - 1) * y_stride + 15 * z_stride + 16 ≤ length light.now) × (length out.sky_rows ≡ 256) × (length out.block_rows ≡ 256) × (out.first ≡ specs.section_first light.now base valid_y fill_byte) × (out.sky_varies ≡ specs.section_sky_varies light.now base y_stride z_stride valid_y fill_byte) × (out.block_varies ≡ specs.section_block_varies light.now base y_stride z_stride valid_y fill_byte) × (out.sky_rows ≡ specs.strided_rows light.now base y_stride z_stride valid_y fill_byte 4 256) × (out.block_rows ≡ specs.strided_rows light.now base y_stride z_stride valid_y fill_byte 0 256) | None ↦ (16 < valid_y) ⊎ ((0 < valid_y) × (length light.now < base + (valid_y - 1) * y_stride + 15 * z_stride + 16)) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option ClassifiedSection = Some (record { first = result.value_first; sky_varies = result.value_sky_varies; block_varies = result.value_block_varies; sky_rows = take result.value_sky_rows_len out_value_sky_rows.new; block_rows = take result.value_block_rows_len out_value_block_rows.new }) in elim outcome [ | Some out ↦ (valid_y ≤ 16) × (0 < valid_y → base + (valid_y - 1) * y_stride + 15 * z_stride + 16 ≤ length light.now) × (length out.sky_rows ≡ 256) × (length out.block_rows ≡ 256) × (out.first ≡ author_specs.section_first light.now base valid_y fill_byte) × (out.sky_varies ≡ author_specs.section_sky_varies light.now base y_stride z_stride valid_y fill_byte) × (out.block_varies ≡ author_specs.section_block_varies light.now base y_stride z_stride valid_y fill_byte) × (out.sky_rows ≡ author_specs.strided_rows light.now base y_stride z_stride valid_y fill_byte 4 256) × (out.block_rows ≡ author_specs.strided_rows light.now base y_stride z_stride valid_y fill_byte 0 256) | None ↦ (16 < valid_y) ⊎ ((0 < valid_y) × (length light.now < base + (valid_y - 1) * y_stride + 15 * z_stride + 16)) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option ClassifiedSection = None in elim outcome [ | Some out ↦ (valid_y ≤ 16) × (0 < valid_y → base + (valid_y - 1) * y_stride + 15 * z_stride + 16 ≤ length light.now) × (length out.sky_rows ≡ 256) × (length out.block_rows ≡ 256) × (out.first ≡ author_specs.section_first light.now base valid_y fill_byte) × (out.sky_varies ≡ author_specs.section_sky_varies light.now base y_stride z_stride valid_y fill_byte) × (out.block_varies ≡ author_specs.section_block_varies light.now base y_stride z_stride valid_y fill_byte) × (out.sky_rows ≡ author_specs.strided_rows light.now base y_stride z_stride valid_y fill_byte 4 256) × (out.block_rows ≡ author_specs.strided_rows light.now base y_stride z_stride valid_y fill_byte 0 256) | None ↦ (16 < valid_y) ⊎ ((0 < valid_y) × (length light.now < base + (valid_y - 1) * y_stride + 15 * z_stride + 16)) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:274"
+    },
+    {
+      "name": "unpack_nibble_rows_to_u8",
+      "symbol": "horizon_rattle_nibble_unpack_nibble_rows_to_u8",
+      "signature": "pub fn unpack_nibble_rows_to_u8( rows: &[u64], init: &[u8], shift: u32, rest: u8, or: bool, ) -> Option<Vec<u8>>",
+      "c_prototype": "horizon_rattle_nibble_unpack_nibble_rows_to_u8_result horizon_rattle_nibble_unpack_nibble_rows_to_u8(const uint64_t *rows, size_t rows_len, const uint8_t *init, size_t init_len, uint32_t shift, uint8_t rest, bool or_, uint8_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some out ↦ (shift < 8) × (specs.rows_needed (length init.now) ≤ length rows.now) × (length out ≡ length init.now) × (out ≡ specs.unpack_rows rows.now init.now shift rest or (length init.now)) | None ↦ (8 ≤ shift) ⊎ (length rows.now < specs.rows_needed (length init.now)) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (shift < 8) × (author_specs.rows_needed (length init.now) ≤ length rows.now) × (length out ≡ length init.now) × (out ≡ author_specs.unpack_rows rows.now init.now shift rest or (length init.now)) | None ↦ (8 ≤ shift) ⊎ (length rows.now < author_specs.rows_needed (length init.now)) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (shift < 8) × (author_specs.rows_needed (length init.now) ≤ length rows.now) × (length out ≡ length init.now) × (out ≡ author_specs.unpack_rows rows.now init.now shift rest or (length init.now)) | None ↦ (8 ≤ shift) ⊎ (length rows.now < author_specs.rows_needed (length init.now)) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:360"
+    },
+    {
+      "name": "merge_nibble_layers",
+      "symbol": "horizon_rattle_nibble_merge_nibble_layers",
+      "signature": "pub fn merge_nibble_layers(sky: &[u8], block: &[u8]) -> Option<Vec<u8>>",
+      "c_prototype": "horizon_rattle_nibble_merge_nibble_layers_result horizon_rattle_nibble_merge_nibble_layers(const uint8_t *sky, size_t sky_len, const uint8_t *block, size_t block_len, uint8_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some out ↦ (length sky.now ≡ 2048) × (length block.now ≡ 2048) × (length out ≡ 4096) × (out ≡ specs.merge_layers sky.now block.now 2048) | None ↦ (length sky.now ≢ 2048) ⊎ (length block.now ≢ 2048) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (length sky.now ≡ 2048) × (length block.now ≡ 2048) × (length out ≡ 4096) × (out ≡ author_specs.merge_layers sky.now block.now 2048) | None ↦ (length sky.now ≢ 2048) ⊎ (length block.now ≢ 2048) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (length sky.now ≡ 2048) × (length block.now ≡ 2048) × (length out ≡ 4096) × (out ≡ author_specs.merge_layers sky.now block.now 2048) | None ↦ (length sky.now ≢ 2048) ⊎ (length block.now ≢ 2048) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:402"
+    },
+    {
+      "name": "merge_nibble_rows",
+      "symbol": "horizon_rattle_nibble_merge_nibble_rows",
+      "signature": "pub fn merge_nibble_rows(sky: &[u64], block: &[u64], out_len: usize) -> Option<Vec<u8>>",
+      "c_prototype": "horizon_rattle_nibble_merge_nibble_rows_result horizon_rattle_nibble_merge_nibble_rows(const uint64_t *sky, size_t sky_len, const uint64_t *block, size_t block_len, size_t out_len, uint8_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some out ↦ (specs.rows_needed out_len ≤ length sky.now) × (specs.rows_needed out_len ≤ length block.now) × (length out ≡ out_len) × (out ≡ specs.merge_rows sky.now block.now out_len) | None ↦ (length sky.now < specs.rows_needed out_len) ⊎ (length block.now < specs.rows_needed out_len) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (author_specs.rows_needed out_len ≤ length sky.now) × (author_specs.rows_needed out_len ≤ length block.now) × (length out ≡ out_len) × (out ≡ author_specs.merge_rows sky.now block.now out_len) | None ↦ (length sky.now < author_specs.rows_needed out_len) ⊎ (length block.now < author_specs.rows_needed out_len) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (author_specs.rows_needed out_len ≤ length sky.now) × (author_specs.rows_needed out_len ≤ length block.now) × (length out ≡ out_len) × (out ≡ author_specs.merge_rows sky.now block.now out_len) | None ↦ (length sky.now < author_specs.rows_needed out_len) ⊎ (length block.now < author_specs.rows_needed out_len) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:433"
+    }
+  ],
+  "languages": [
+    "rust"
+  ],
+  "optimized": "O3",
+  "platform": {
+    "os": "linux",
+    "arch": "x86-64",
+    "glibc": "2.34 or later"
+  },
+  "upstream": {
+    "repository": "https://github.com/anthropics/rattle",
+    "commit": "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+  },
+  "compiler_sha256": "f5f6452a01e1d6d631bf33719774c6e4e755175ffd7ebe7e048e336e353f92f1",
+  "gcc": "13.3.0",
+  "date": "2026-12-26",
+  "source_sha256": {
+    "horizon_rattle_nibble": {
+      "proofs/Invariants.antt": "afb449743daa51cd32ef15aa9e0b3fcaf5d97995fa79d46cf991ceacd071acf4",
+      "proofs/Lib.antt": "40d8acb579d808cf76e86db78c67e502b61c4c1f340403bdb51621a49ccc2fc0",
+      "rattle-litewait.conf": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "specs/Lib.antt": "5e6b39f2736d3484ece89c77faa77af99b69dbfae484fab7f56c5569b1e39551",
+      "src/lib.rt": "f9bba83b0bf1cc5824cfec5ec13282bdd8b3e8343dc51d0c3caed45f8be46ab1"
+    }
+  },
+  "files_sha256": {
+    "README.md": "ce2902e6a3e075f7a5604aa7185778a146709b11dc0ad77d88f15acca12f0767",
+    "rust/Cargo.toml": "22dc0fbff1515c4d73a34442fddaef9fd9f9dd591feec5bd8722524304334949",
+    "rust/libhorizon_rattle_nibble.so": "d986703ad42a2a0454403d3a051a4e9d7683bd93e49ad6656b2f74a3572f756f",
+    "rust/src/lib.rs": "e89358514e0795726380d2d68e4450cf4884e1b51abcb86578385b23b80286a5",
+    "wrapper/heap/lib.rt": "0554bb4c5ba02f5b90140192b471efe4254bc28d0450bf5daf6b4241ddc0e236",
+    "wrapper/proofs/Lib.antt": "99fa53c995ce42a1b13dddafff5ef709117b5587b0f991d7d5fbcefed44ea14c",
+    "wrapper/src/lib.rt": "f3d4d466b6f8bc177a41238f55ab3cd6b2c0b3113b609ae29aeca54e08607105"
+  }
+}

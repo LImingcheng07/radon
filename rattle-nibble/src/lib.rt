@@ -1,0 +1,524 @@
+//! Formally verified rewrite of Horizon's `horizon-simd::nibble` Minecraft 4-bit light nibble kernels.
+//!
+//! Covers all 6 public operations of `crates/horizon-simd/src/nibble.rs`:
+//! - `pack_nibbles_from_u8_rows`
+//! - `pack_both_nibbles_from_u8_rows`
+//! - `classify_and_pack_strided_section`
+//! - `unpack_nibble_rows_to_u8`
+//! - `merge_nibble_layers`
+//! - `merge_nibble_rows`
+//!
+//! Written in plain Rattle (no `#![dialect(Rust)]`): every arithmetic operation, bit shift, and
+//! slice index is mathematically proved free of overflow, shift UB, and out-of-bounds access,
+//! and every output bit is proved equal to its AnTT functional specification in `specs/Lib.antt`.
+
+#[derive(Drop)]
+pub struct PackedBoth {
+    pub sky_rows: Vec<u64>,
+    pub block_rows: Vec<u64>,
+}
+
+#[derive(Drop)]
+pub struct ClassifiedSection {
+    pub first: u8,
+    pub sky_varies: bool,
+    pub block_varies: bool,
+    pub sky_rows: Vec<u64>,
+    pub block_rows: Vec<u64>,
+}
+
+/// Repeats a 4-bit nibble `v` (< 16) into all 16 nibble slots of a `u64`.
+#[total]
+fn spread_nibble(v: u8) -> u64
+    requires { v < 16 }
+    ensures { result ≡ specs.spread_nibble v }
+{
+    (v as u64) * 0x1111_1111_1111_1111u64
+}
+
+/// Extracts a 4-bit nibble `(byte >> shift) & 0x0F`.
+#[total]
+fn extract_nibble(byte: u8, shift: u32) -> u8
+    requires { shift < 8 }
+    ensures { (result ≡ specs.nibble_of byte shift) × (result < 16) }
+{
+    (byte >> shift) & 0x0Fu8
+}
+
+/// Packs two bytes' shifted nibbles into one byte (`lo | (hi << 4)`).
+#[total]
+fn pack_pair(lo_byte: u8, hi_byte: u8, shift: u32) -> u8
+    requires { shift < 8 }
+    ensures { result ≡ specs.pack_pair lo_byte hi_byte shift }
+{
+    let lo = extract_nibble(lo_byte, shift);
+    let hi = extract_nibble(hi_byte, shift);
+    lo | (hi << 4u32)
+}
+
+/// Packs 4 bytes into a little-endian `u32`.
+#[total]
+fn pack_u32(b0: u8, b1: u8, b2: u8, b3: u8) -> u32
+    ensures { result ≡ specs.pack_u32 b0 b1 b2 b3 }
+{
+    let lo = (b0 as u32) | ((b1 as u32) << 8u32);
+    let hi = ((b2 as u32) << 16u32) | ((b3 as u32) << 24u32);
+    lo | hi
+}
+
+/// Packs two `u32` halves into a little-endian `u64`.
+#[total]
+fn pack_u64(lo: u32, hi: u32) -> u64
+    ensures { result ≡ specs.pack_u64 lo hi }
+{
+    (lo as u64) | ((hi as u64) << 32u32)
+}
+
+/// Packs 16 contiguous light bytes at `light[start..start + 16]` into one little-endian `u64` row.
+#[total]
+fn pack_row_at(light: &[u8], start: usize, shift: u32) -> u64
+    requires { (start + 16 ≤ length light.now) × (shift < 8) }
+    ensures { result ≡ specs.pack_row_at light.now start shift }
+{
+    let p0 = pack_pair(light[start], light[start + 1], shift);
+    let p1 = pack_pair(light[start + 2], light[start + 3], shift);
+    let p2 = pack_pair(light[start + 4], light[start + 5], shift);
+    let p3 = pack_pair(light[start + 6], light[start + 7], shift);
+    let p4 = pack_pair(light[start + 8], light[start + 9], shift);
+    let p5 = pack_pair(light[start + 10], light[start + 11], shift);
+    let p6 = pack_pair(light[start + 12], light[start + 13], shift);
+    let p7 = pack_pair(light[start + 14], light[start + 15], shift);
+    pack_u64(pack_u32(p0, p1, p2, p3), pack_u32(p4, p5, p6, p7))
+}
+
+/// Computes the bitwise OR of `(light[start + x] ^ first)` over a 16-byte X-row.
+#[total]
+fn row_diff_mask(light: &[u8], start: usize, first: u8) -> u8
+    requires { start + 16 ≤ length light.now }
+    ensures { result ≡ specs.row_diff_mask light.now start first }
+{
+    let q0 = ((light[start] ^ first) | (light[start + 1] ^ first))
+        | ((light[start + 2] ^ first) | (light[start + 3] ^ first));
+    let q1 = ((light[start + 4] ^ first) | (light[start + 5] ^ first))
+        | ((light[start + 6] ^ first) | (light[start + 7] ^ first));
+    let q2 = ((light[start + 8] ^ first) | (light[start + 9] ^ first))
+        | ((light[start + 10] ^ first) | (light[start + 11] ^ first));
+    let q3 = ((light[start + 12] ^ first) | (light[start + 13] ^ first))
+        | ((light[start + 14] ^ first) | (light[start + 15] ^ first));
+    (q0 | q1) | (q2 | q3)
+}
+
+/// Unpacks the `k`-th 4-bit nibble (`k < 16`) from `row` and applies `((nib << shift) & 0xFF) | rest`.
+#[total]
+fn unpack_nibble_cell(row: u64, k: usize, shift: u32, rest: u8) -> u8
+    requires { (k < 16) × (shift < 8) }
+    ensures { result ≡ specs.unpack_cell row k shift rest }
+{
+    let bit_shift = (k * 4) as u32;
+    let nib = ((row >> bit_shift) & 0x0Fu64) as u8;
+    (nib << shift) | rest
+}
+
+/// Merges one pair of packed DataLayer bytes `(sky, block)` into two light bytes `(even, odd)`.
+#[total]
+fn merge_layer_pair(s: u8, b: u8) -> (u8, u8)
+    ensures { (result.0 ≡ specs.merge_even s b) × (result.1 ≡ specs.merge_odd s b) }
+{
+    let even = ((s & 0x0Fu8) << 4u32) | (b & 0x0Fu8);
+    let odd = ((s >> 4u32) << 4u32) | (b >> 4u32);
+    (even, odd)
+}
+
+/// Merges the `k`-th 4-bit nibble (`k < 16`) from paired sky and block `u64` rows.
+#[total]
+fn merge_row_nibble_cell(sky_row: u64, blk_row: u64, k: usize) -> u8
+    requires { k < 16 }
+    ensures { result ≡ specs.merge_row_cell sky_row blk_row k }
+{
+    let bit_shift = (k * 4) as u32;
+    let sn = ((sky_row >> bit_shift) & 0x0Fu64) as u8;
+    let bn = ((blk_row >> bit_shift) & 0x0Fu64) as u8;
+    (sn << 4u32) | bn
+}
+
+/// Overflow-free `div_ceil(len, 16)`.
+#[total]
+fn rows_needed(len: usize) -> usize
+    ensures { result ≡ specs.rows_needed len }
+{
+    let q = len / 16;
+    if len % 16 != 0 { q + 1 } else { q }
+}
+
+/// Packs one 4-bit nibble `(light[i] >> shift) & 15` from a 4,096-byte light section into 256 `u64` rows.
+/// Returns `None` iff `light.len() != 4096 || shift >= 8`.
+//@ export
+#[total]
+pub fn pack_nibbles_from_u8_rows(light: &[u8], shift: u32) -> Option<Vec<u64>>
+    ensures {
+        elim result [
+          | Some rows ↦ (length light.now ≡ 4096) × (shift < 8) × (length rows ≡ 256)
+              × (rows ≡ specs.pack_rows light.now shift 256)
+          | None ↦ (length light.now ≢ 4096) ⊎ (8 ≤ shift)
+        ]
+    }
+{
+    if light.len() != 4096 {
+        return None;
+    }
+    if shift >= 8 {
+        return None;
+    }
+    let mut rows: Vec<u64> = Vec::with_capacity(256);
+    let mut r: usize = 0;
+    while r < 256 {
+        rows.push(pack_row_at(light, r * 16, shift));
+        r += 1;
+    }
+    Some(rows)
+}
+
+/// Fused single-pass packing of both high (`>> 4`, sky) and low (`& 15`, block) nibbles from 4,096 bytes.
+/// Returns `None` iff `light.len() != 4096`.
+//@ export
+#[total]
+pub fn pack_both_nibbles_from_u8_rows(light: &[u8]) -> Option<PackedBoth>
+    ensures {
+        elim result [
+          | Some out ↦ (length light.now ≡ 4096)
+              × (length out.sky_rows ≡ 256) × (length out.block_rows ≡ 256)
+              × (out.sky_rows ≡ specs.pack_rows light.now 4 256)
+              × (out.block_rows ≡ specs.pack_rows light.now 0 256)
+          | None ↦ length light.now ≢ 4096
+        ]
+    }
+{
+    if light.len() != 4096 {
+        return None;
+    }
+    let mut sky_rows: Vec<u64> = Vec::with_capacity(256);
+    let mut block_rows: Vec<u64> = Vec::with_capacity(256);
+    let mut r: usize = 0;
+    while r < 256 {
+        let start = r * 16;
+        sky_rows.push(pack_row_at(light, start, 4));
+        block_rows.push(pack_row_at(light, start, 0));
+        r += 1;
+    }
+    Some(PackedBoth { sky_rows, block_rows })
+}
+
+/// Checks overflow-safe strided section bounds for `valid_y > 0`.
+#[total]
+fn check_strided_bounds(
+    len: usize,
+    base: usize,
+    y_stride: usize,
+    z_stride: usize,
+    valid_y: usize,
+) -> bool
+    requires { (0 < valid_y) × (valid_y ≤ 16) }
+    ensures {
+        elim result [
+          | true ↦ base + (valid_y - 1) * y_stride + 15 * z_stride + 16 ≤ len
+          | false ↦ len < base + (valid_y - 1) * y_stride + 15 * z_stride + 16
+        ]
+    }
+{
+    if base > len {
+        return false;
+    }
+    let rem0 = len - base;
+    if rem0 < 16 {
+        return false;
+    }
+    let rem1 = rem0 - 16;
+    if z_stride > rem1 / 15 {
+        return false;
+    }
+    let rem2 = rem1 - 15 * z_stride;
+    if valid_y > 1 {
+        let y_steps = valid_y - 1;
+        if y_stride > rem2 / y_steps {
+            return false;
+        }
+    }
+    true
+}
+
+/// Computes the byte offset of row `r` in a validated strided section, proving `result + 16 ≤ len`.
+#[total]
+fn strided_row_offset(
+    len: usize,
+    base: usize,
+    y_stride: usize,
+    z_stride: usize,
+    valid_y: usize,
+    r: usize,
+) -> usize
+    requires {
+        (0 < valid_y) × (r < valid_y * 16)
+        × (base + (valid_y - 1) * y_stride + 15 * z_stride + 16 ≤ len)
+    }
+    ensures { (result ≡ specs.strided_row_off base y_stride z_stride r) × (result + 16 ≤ len) }
+{
+    let ly = r / 16;
+    let lz = r % 16;
+    base + ly * y_stride + lz * z_stride
+}
+
+/// Classifies a 16x16x16 light section from a strided 3D light buffer and packs sky & block nibbles.
+/// Returns `None` iff `valid_y > 16`, or `valid_y > 0` and the furthest accessed row overflows or exceeds `light.len()`.
+//@ export
+#[total]
+pub fn classify_and_pack_strided_section(
+    light: &[u8],
+    base: usize,
+    y_stride: usize,
+    z_stride: usize,
+    valid_y: usize,
+    fill_byte: u8,
+) -> Option<ClassifiedSection>
+    ensures {
+        elim result [
+          | Some out ↦ (valid_y ≤ 16)
+              × (0 < valid_y → base + (valid_y - 1) * y_stride + 15 * z_stride + 16 ≤ length light.now)
+              × (length out.sky_rows ≡ 256) × (length out.block_rows ≡ 256)
+              × (out.first ≡ specs.section_first light.now base valid_y fill_byte)
+              × (out.sky_varies ≡ specs.section_sky_varies light.now base y_stride z_stride valid_y fill_byte)
+              × (out.block_varies ≡ specs.section_block_varies light.now base y_stride z_stride valid_y fill_byte)
+              × (out.sky_rows ≡ specs.strided_rows light.now base y_stride z_stride valid_y fill_byte 4 256)
+              × (out.block_rows ≡ specs.strided_rows light.now base y_stride z_stride valid_y fill_byte 0 256)
+          | None ↦ (16 < valid_y) ⊎ ((0 < valid_y) × (length light.now < base + (valid_y - 1) * y_stride + 15 * z_stride + 16))
+        ]
+    }
+{
+    if valid_y > 16 {
+        return None;
+    }
+    let fill_sky = spread_nibble(extract_nibble(fill_byte, 4));
+    let fill_blk = spread_nibble(extract_nibble(fill_byte, 0));
+
+    if valid_y == 0 {
+        let mut sky_rows: Vec<u64> = Vec::with_capacity(256);
+        let mut block_rows: Vec<u64> = Vec::with_capacity(256);
+        let mut zr: usize = 0;
+        while zr < 256 {
+            sky_rows.push(fill_sky);
+            block_rows.push(fill_blk);
+            zr += 1;
+        }
+        return Some(ClassifiedSection {
+            first: fill_byte,
+            sky_varies: false,
+            block_varies: false,
+            sky_rows,
+            block_rows,
+        });
+    }
+
+    if !check_strided_bounds(light.len(), base, y_stride, z_stride, valid_y) {
+        return None;
+    }
+
+    let first = light[base];
+    let fill_diff = fill_byte ^ first;
+    let valid_rows = valid_y * 16;
+    let mut diff_byte: u8 = 0;
+    let mut sky_rows: Vec<u64> = Vec::with_capacity(256);
+    let mut block_rows: Vec<u64> = Vec::with_capacity(256);
+
+    let mut r: usize = 0;
+    while r < 256 {
+        if r < valid_rows {
+            let p = strided_row_offset(light.len(), base, y_stride, z_stride, valid_y, r);
+            diff_byte |= row_diff_mask(light, p, first);
+            sky_rows.push(pack_row_at(light, p, 4));
+            block_rows.push(pack_row_at(light, p, 0));
+        } else {
+            diff_byte |= fill_diff;
+            sky_rows.push(fill_sky);
+            block_rows.push(fill_blk);
+        }
+        r += 1;
+    }
+
+    Some(ClassifiedSection {
+        first,
+        sky_varies: (diff_byte & 0xF0u8) != 0,
+        block_varies: (diff_byte & 0x0Fu8) != 0,
+        sky_rows,
+        block_rows,
+    })
+}
+
+/// Unpacks 4-bit nibble rows into a byte vector matching `init.len()`:
+/// `v = ((nibble << shift) & 0xFF) | rest`, returning `init[i] | v` when `or`, else `v`.
+/// Returns `None` iff `shift >= 8 || rows.len() < div_ceil(init.len(), 16)`.
+//@ export
+#[total]
+pub fn unpack_nibble_rows_to_u8(
+    rows: &[u64],
+    init: &[u8],
+    shift: u32,
+    rest: u8,
+    or: bool,
+) -> Option<Vec<u8>>
+    ensures {
+        elim result [
+          | Some out ↦ (shift < 8)
+              × (specs.rows_needed (length init.now) ≤ length rows.now)
+              × (length out ≡ length init.now)
+              × (out ≡ specs.unpack_rows rows.now init.now shift rest or (length init.now))
+          | None ↦ (8 ≤ shift) ⊎ (length rows.now < specs.rows_needed (length init.now))
+        ]
+    }
+{
+    if shift >= 8 {
+        return None;
+    }
+    let needed = rows_needed(init.len());
+    if rows.len() < needed {
+        return None;
+    }
+    let mut out: Vec<u8> = Vec::with_capacity(init.len());
+    let mut i: usize = 0;
+    while i < init.len() {
+        let v = unpack_nibble_cell(rows[i / 16], i % 16, shift, rest);
+        if or {
+            out.push(init[i] | v);
+        } else {
+            out.push(v);
+        }
+        i += 1;
+    }
+    Some(out)
+}
+
+/// Merges two 2,048-byte DataLayer arrays (`sky`, `block`) into 4,096 packed light bytes.
+/// Returns `None` iff `sky.len() != 2048 || block.len() != 2048`.
+//@ export
+#[total]
+pub fn merge_nibble_layers(sky: &[u8], block: &[u8]) -> Option<Vec<u8>>
+    ensures {
+        elim result [
+          | Some out ↦ (length sky.now ≡ 2048) × (length block.now ≡ 2048)
+              × (length out ≡ 4096)
+              × (out ≡ specs.merge_layers sky.now block.now 2048)
+          | None ↦ (length sky.now ≢ 2048) ⊎ (length block.now ≢ 2048)
+        ]
+    }
+{
+    if sky.len() != 2048 {
+        return None;
+    }
+    if block.len() != 2048 {
+        return None;
+    }
+    let mut out: Vec<u8> = Vec::with_capacity(4096);
+    let mut i: usize = 0;
+    while i < 2048 {
+        let (even, odd) = merge_layer_pair(sky[i], block[i]);
+        out.push(even);
+        out.push(odd);
+        i += 1;
+    }
+    Some(out)
+}
+
+/// Merges paired 4-bit nibble `u64` rows into `out_len` packed light bytes `(sky << 4) | block`.
+/// Returns `None` iff `sky.len() < div_ceil(out_len, 16) || block.len() < div_ceil(out_len, 16)`.
+//@ export
+#[total]
+pub fn merge_nibble_rows(sky: &[u64], block: &[u64], out_len: usize) -> Option<Vec<u8>>
+    ensures {
+        elim result [
+          | Some out ↦ (specs.rows_needed out_len ≤ length sky.now)
+              × (specs.rows_needed out_len ≤ length block.now)
+              × (length out ≡ out_len)
+              × (out ≡ specs.merge_rows sky.now block.now out_len)
+          | None ↦ (length sky.now < specs.rows_needed out_len) ⊎ (length block.now < specs.rows_needed out_len)
+        ]
+    }
+{
+    let needed = rows_needed(out_len);
+    if sky.len() < needed {
+        return None;
+    }
+    if block.len() < needed {
+        return None;
+    }
+    let mut out: Vec<u8> = Vec::with_capacity(out_len);
+    let mut i: usize = 0;
+    while i < out_len {
+        let r = i / 16;
+        out.push(merge_row_nibble_cell(sky[r], block[r], i % 16));
+        i += 1;
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        classify_and_pack_strided_section, merge_nibble_layers, merge_nibble_rows,
+        pack_both_nibbles_from_u8_rows, pack_nibbles_from_u8_rows, unpack_nibble_rows_to_u8,
+    };
+
+    #[test]
+    fn round_trip_pack_unpack_and_merge() {
+        let mut light = Vec::with_capacity(4096);
+        let mut i: usize = 0;
+        while i < 4096 {
+            light.push(((i * 37 + 13) & 0xFF) as u8);
+            i += 1;
+        }
+        let Some(both) = pack_both_nibbles_from_u8_rows(&light) else {
+            panic!("pack_both failed");
+        };
+        let Some(sky_only) = pack_nibbles_from_u8_rows(&light, 4) else {
+            panic!("pack_nibbles shift 4 failed");
+        };
+        let Some(blk_only) = pack_nibbles_from_u8_rows(&light, 0) else {
+            panic!("pack_nibbles shift 0 failed");
+        };
+        assert_eq!(both.sky_rows, sky_only);
+        assert_eq!(both.block_rows, blk_only);
+
+        let Some(merged) = merge_nibble_rows(&both.sky_rows, &both.block_rows, 4096) else {
+            panic!("merge_nibble_rows failed");
+        };
+        assert_eq!(merged, light);
+
+        let zeros = vec![0u8; 4096];
+        let Some(unpacked_sky) = unpack_nibble_rows_to_u8(&both.sky_rows, &zeros, 4, 0, false) else {
+            panic!("unpack sky failed");
+        };
+        let Some(rebuilt) = unpack_nibble_rows_to_u8(&both.block_rows, &unpacked_sky, 0, 0, true) else {
+            panic!("unpack block or failed");
+        };
+        assert_eq!(rebuilt, light);
+    }
+
+    #[test]
+    fn merge_layers_and_classify_edges() {
+        let sky = vec![0x21u8; 2048];
+        let blk = vec![0x43u8; 2048];
+        let Some(merged) = merge_nibble_layers(&sky, &blk) else {
+            panic!("merge_nibble_layers failed");
+        };
+        assert_eq!(merged.len(), 4096);
+        assert_eq!(merged[0], 0x13u8);
+        assert_eq!(merged[1], 0x24u8);
+
+        let empty: Vec<u8> = Vec::new();
+        let Some(zero_sec) = classify_and_pack_strided_section(&empty, 999, 999, 999, 0, 0xA5) else {
+            panic!("valid_y=0 should succeed");
+        };
+        assert_eq!(zero_sec.first, 0xA5);
+        assert!(!zero_sec.sky_varies);
+        assert!(!zero_sec.block_varies);
+        assert_eq!(zero_sec.sky_rows[0], 0xAAAA_AAAA_AAAA_AAAAu64);
+        assert_eq!(zero_sec.block_rows[0], 0x5555_5555_5555_5555u64);
+    }
+}

@@ -1,0 +1,5 @@
+// Written by rattle-litewait export. A program's `main` gets this heap by default, and a library has to name it.
+use std::alloc::Heap;
+
+#[global_allocator]
+static HEAP: Heap = Heap;

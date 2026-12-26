@@ -1,0 +1,20 @@
+[package]
+name = "horizon-simd"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-3.0-or-later"
+rust-version = "1.95"
+description = "Portable SIMD and runtime CPU dispatch for Horizon"
+
+[target.'cfg(all(target_os = "linux", target_arch = "x86_64"))'.dependencies]
+# Cargo resolves optional manifests before feature selection.
+horizon_rattle_nibble = { path = "rattle-export", optional = true }
+
+[features]
+rattle-verified = ["dep:horizon_rattle_nibble"]
+
+[lints.clippy]
+too_many_arguments = "allow"
+type_complexity = "allow"
+needless_range_loop = "allow"
+large_enum_variant = "allow"

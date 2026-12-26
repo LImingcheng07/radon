@@ -1,0 +1,223 @@
+// Written by rattle-litewait export: C functions for the crate `horizon_rattle_nibble`.
+// Rattle proved that they are safe to call with any arguments, as far as their types allow.
+//
+// An error gives a `status`: 1 is None or Err, 2 is text that isn't UTF-8, 3 is too little room for an output, whose
+// length then says how much it needs, and 4 is a number that stands for no variant.
+
+ghost { use Rattle.horizon_rattle_nibble.specs as author_specs };
+ghost { from Rattle.horizon_rattle_nibble.types use PackedBoth };
+ghost { from Rattle.horizon_rattle_nibble.types use ClassifiedSection };
+
+/// Copies all of `source`, or nothing if there is too little room.
+#[total]
+fn put<T: Copy>(source: &[T], to: &mut [T]) -> usize
+    ensures size { result ≡ length source.now }
+    ensures stored { length source.now ≤ length to.old → take (length source.now) to.new ≡ source.now }
+{
+    let size = source.len();
+    if size <= to.len() {
+        to.split_at_mut(size).0.copy_from_slice(source);
+    }
+    size
+}
+
+/// Whether the crate and these functions were proved when this library was made.
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_nibble_is_proved() -> bool {
+    true
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleNibblePackNibblesFromU8RowsResult {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_nibble_pack_nibbles_from_u8_rows(light: &[u8], shift: u32, out_value: &mut [u64]) -> HorizonRattleNibblePackNibblesFromU8RowsResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some rows ↦ (length light.now ≡ 4096) × (shift < 8) × (length rows ≡ 256) × (rows ≡ author_specs.pack_rows light.now shift 256) | None ↦ (length light.now ≢ 4096) ⊎ (8 ≤ shift) ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some rows ↦ (length light.now ≡ 4096) × (shift < 8) × (length rows ≡ 256) × (rows ≡ author_specs.pack_rows light.now shift 256) | None ↦ (length light.now ≢ 4096) ⊎ (8 ≤ shift) ] }
+{
+    let rl_room_value = out_value.len();
+    match horizon_rattle_nibble::pack_nibbles_from_u8_rows(light, shift) {
+        Some(rl_it) => {
+            let rl_value = rl_it;
+            let rl_size_value = put(rl_value.as_slice(), out_value);
+            HorizonRattleNibblePackNibblesFromU8RowsResult {
+                status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+                value_len: rl_size_value,
+            }
+        }
+        None => {
+            HorizonRattleNibblePackNibblesFromU8RowsResult { status: 1, value_len: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleNibblePackBothNibblesFromU8RowsResult {
+    pub status: u32,
+    pub value_sky_rows_len: usize,
+    pub value_block_rows_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_nibble_pack_both_nibbles_from_u8_rows(light: &[u8], out_value_sky_rows: &mut [u64], out_value_block_rows: &mut [u64]) -> HorizonRattleNibblePackBothNibblesFromU8RowsResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option PackedBoth = Some (record { sky_rows = take result.value_sky_rows_len out_value_sky_rows.new; block_rows = take result.value_block_rows_len out_value_block_rows.new }) in elim outcome [ | Some out ↦ (length light.now ≡ 4096) × (length out.sky_rows ≡ 256) × (length out.block_rows ≡ 256) × (out.sky_rows ≡ author_specs.pack_rows light.now 4 256) × (out.block_rows ≡ author_specs.pack_rows light.now 0 256) | None ↦ length light.now ≢ 4096 ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option PackedBoth = None in elim outcome [ | Some out ↦ (length light.now ≡ 4096) × (length out.sky_rows ≡ 256) × (length out.block_rows ≡ 256) × (out.sky_rows ≡ author_specs.pack_rows light.now 4 256) × (out.block_rows ≡ author_specs.pack_rows light.now 0 256) | None ↦ length light.now ≢ 4096 ] }
+{
+    let rl_room_value_sky_rows = out_value_sky_rows.len();
+    let rl_room_value_block_rows = out_value_block_rows.len();
+    match horizon_rattle_nibble::pack_both_nibbles_from_u8_rows(light) {
+        Some(rl_it) => {
+            let horizon_rattle_nibble::PackedBoth { sky_rows: rl_value_sky_rows, block_rows: rl_value_block_rows } = rl_it;
+            let rl_size_value_sky_rows = put(rl_value_sky_rows.as_slice(), out_value_sky_rows);
+            let rl_size_value_block_rows = put(rl_value_block_rows.as_slice(), out_value_block_rows);
+            HorizonRattleNibblePackBothNibblesFromU8RowsResult {
+                status: if rl_size_value_sky_rows <= rl_room_value_sky_rows && rl_size_value_block_rows <= rl_room_value_block_rows { 0 } else { 3 },
+                value_sky_rows_len: rl_size_value_sky_rows,
+                value_block_rows_len: rl_size_value_block_rows,
+            }
+        }
+        None => {
+            HorizonRattleNibblePackBothNibblesFromU8RowsResult { status: 1, value_sky_rows_len: 0, value_block_rows_len: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleNibbleClassifyAndPackStridedSectionResult {
+    pub status: u32,
+    pub value_first: u8,
+    pub value_sky_varies: bool,
+    pub value_block_varies: bool,
+    pub value_sky_rows_len: usize,
+    pub value_block_rows_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_nibble_classify_and_pack_strided_section(light: &[u8], base: usize, y_stride: usize, z_stride: usize, valid_y: usize, fill_byte: u8, out_value_sky_rows: &mut [u64], out_value_block_rows: &mut [u64]) -> HorizonRattleNibbleClassifyAndPackStridedSectionResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option ClassifiedSection = Some (record { first = result.value_first; sky_varies = result.value_sky_varies; block_varies = result.value_block_varies; sky_rows = take result.value_sky_rows_len out_value_sky_rows.new; block_rows = take result.value_block_rows_len out_value_block_rows.new }) in elim outcome [ | Some out ↦ (valid_y ≤ 16) × (0 < valid_y → base + (valid_y - 1) * y_stride + 15 * z_stride + 16 ≤ length light.now) × (length out.sky_rows ≡ 256) × (length out.block_rows ≡ 256) × (out.first ≡ author_specs.section_first light.now base valid_y fill_byte) × (out.sky_varies ≡ author_specs.section_sky_varies light.now base y_stride z_stride valid_y fill_byte) × (out.block_varies ≡ author_specs.section_block_varies light.now base y_stride z_stride valid_y fill_byte) × (out.sky_rows ≡ author_specs.strided_rows light.now base y_stride z_stride valid_y fill_byte 4 256) × (out.block_rows ≡ author_specs.strided_rows light.now base y_stride z_stride valid_y fill_byte 0 256) | None ↦ (16 < valid_y) ⊎ ((0 < valid_y) × (length light.now < base + (valid_y - 1) * y_stride + 15 * z_stride + 16)) ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option ClassifiedSection = None in elim outcome [ | Some out ↦ (valid_y ≤ 16) × (0 < valid_y → base + (valid_y - 1) * y_stride + 15 * z_stride + 16 ≤ length light.now) × (length out.sky_rows ≡ 256) × (length out.block_rows ≡ 256) × (out.first ≡ author_specs.section_first light.now base valid_y fill_byte) × (out.sky_varies ≡ author_specs.section_sky_varies light.now base y_stride z_stride valid_y fill_byte) × (out.block_varies ≡ author_specs.section_block_varies light.now base y_stride z_stride valid_y fill_byte) × (out.sky_rows ≡ author_specs.strided_rows light.now base y_stride z_stride valid_y fill_byte 4 256) × (out.block_rows ≡ author_specs.strided_rows light.now base y_stride z_stride valid_y fill_byte 0 256) | None ↦ (16 < valid_y) ⊎ ((0 < valid_y) × (length light.now < base + (valid_y - 1) * y_stride + 15 * z_stride + 16)) ] }
+{
+    let rl_room_value_sky_rows = out_value_sky_rows.len();
+    let rl_room_value_block_rows = out_value_block_rows.len();
+    match horizon_rattle_nibble::classify_and_pack_strided_section(light, base, y_stride, z_stride, valid_y, fill_byte) {
+        Some(rl_it) => {
+            let horizon_rattle_nibble::ClassifiedSection { first: rl_value_first, sky_varies: rl_value_sky_varies, block_varies: rl_value_block_varies, sky_rows: rl_value_sky_rows, block_rows: rl_value_block_rows } = rl_it;
+            let rl_size_value_sky_rows = put(rl_value_sky_rows.as_slice(), out_value_sky_rows);
+            let rl_size_value_block_rows = put(rl_value_block_rows.as_slice(), out_value_block_rows);
+            HorizonRattleNibbleClassifyAndPackStridedSectionResult {
+                status: if rl_size_value_sky_rows <= rl_room_value_sky_rows && rl_size_value_block_rows <= rl_room_value_block_rows { 0 } else { 3 },
+                value_first: rl_value_first,
+                value_sky_varies: rl_value_sky_varies,
+                value_block_varies: rl_value_block_varies,
+                value_sky_rows_len: rl_size_value_sky_rows,
+                value_block_rows_len: rl_size_value_block_rows,
+            }
+        }
+        None => {
+            HorizonRattleNibbleClassifyAndPackStridedSectionResult { status: 1, value_first: 0, value_sky_varies: false, value_block_varies: false, value_sky_rows_len: 0, value_block_rows_len: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleNibbleUnpackNibbleRowsToU8Result {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_nibble_unpack_nibble_rows_to_u8(rows: &[u64], init: &[u8], shift: u32, rest: u8, or: bool, out_value: &mut [u8]) -> HorizonRattleNibbleUnpackNibbleRowsToU8Result
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (shift < 8) × (author_specs.rows_needed (length init.now) ≤ length rows.now) × (length out ≡ length init.now) × (out ≡ author_specs.unpack_rows rows.now init.now shift rest or (length init.now)) | None ↦ (8 ≤ shift) ⊎ (length rows.now < author_specs.rows_needed (length init.now)) ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (shift < 8) × (author_specs.rows_needed (length init.now) ≤ length rows.now) × (length out ≡ length init.now) × (out ≡ author_specs.unpack_rows rows.now init.now shift rest or (length init.now)) | None ↦ (8 ≤ shift) ⊎ (length rows.now < author_specs.rows_needed (length init.now)) ] }
+{
+    let rl_room_value = out_value.len();
+    match horizon_rattle_nibble::unpack_nibble_rows_to_u8(rows, init, shift, rest, or) {
+        Some(rl_it) => {
+            let rl_value = rl_it;
+            let rl_size_value = put(rl_value.as_slice(), out_value);
+            HorizonRattleNibbleUnpackNibbleRowsToU8Result {
+                status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+                value_len: rl_size_value,
+            }
+        }
+        None => {
+            HorizonRattleNibbleUnpackNibbleRowsToU8Result { status: 1, value_len: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleNibbleMergeNibbleLayersResult {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_nibble_merge_nibble_layers(sky: &[u8], block: &[u8], out_value: &mut [u8]) -> HorizonRattleNibbleMergeNibbleLayersResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (length sky.now ≡ 2048) × (length block.now ≡ 2048) × (length out ≡ 4096) × (out ≡ author_specs.merge_layers sky.now block.now 2048) | None ↦ (length sky.now ≢ 2048) ⊎ (length block.now ≢ 2048) ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (length sky.now ≡ 2048) × (length block.now ≡ 2048) × (length out ≡ 4096) × (out ≡ author_specs.merge_layers sky.now block.now 2048) | None ↦ (length sky.now ≢ 2048) ⊎ (length block.now ≢ 2048) ] }
+{
+    let rl_room_value = out_value.len();
+    match horizon_rattle_nibble::merge_nibble_layers(sky, block) {
+        Some(rl_it) => {
+            let rl_value = rl_it;
+            let rl_size_value = put(rl_value.as_slice(), out_value);
+            HorizonRattleNibbleMergeNibbleLayersResult {
+                status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+                value_len: rl_size_value,
+            }
+        }
+        None => {
+            HorizonRattleNibbleMergeNibbleLayersResult { status: 1, value_len: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleNibbleMergeNibbleRowsResult {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_nibble_merge_nibble_rows(sky: &[u64], block: &[u64], out_len: usize, out_value: &mut [u8]) -> HorizonRattleNibbleMergeNibbleRowsResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (author_specs.rows_needed out_len ≤ length sky.now) × (author_specs.rows_needed out_len ≤ length block.now) × (length out ≡ out_len) × (out ≡ author_specs.merge_rows sky.now block.now out_len) | None ↦ (length sky.now < author_specs.rows_needed out_len) ⊎ (length block.now < author_specs.rows_needed out_len) ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (author_specs.rows_needed out_len ≤ length sky.now) × (author_specs.rows_needed out_len ≤ length block.now) × (length out ≡ out_len) × (out ≡ author_specs.merge_rows sky.now block.now out_len) | None ↦ (length sky.now < author_specs.rows_needed out_len) ⊎ (length block.now < author_specs.rows_needed out_len) ] }
+{
+    let rl_room_value = out_value.len();
+    match horizon_rattle_nibble::merge_nibble_rows(sky, block, out_len) {
+        Some(rl_it) => {
+            let rl_value = rl_it;
+            let rl_size_value = put(rl_value.as_slice(), out_value);
+            HorizonRattleNibbleMergeNibbleRowsResult {
+                status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+                value_len: rl_size_value,
+            }
+        }
+        None => {
+            HorizonRattleNibbleMergeNibbleRowsResult { status: 1, value_len: 0 }
+        }
+    }
+}

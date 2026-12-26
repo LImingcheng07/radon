@@ -1,0 +1,70 @@
+from Prim.Native.Nat use ℕ, ◌*◌, ◌-◌, ◌≤◌
+from RattleGenerated.Prelude use ThisTarget, length, ◌≡◌
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.horizon_rattle_nibble.crate.given use
+    classify_and_pack_strided_section-given,
+    merge_nibble_layers-given,
+    merge_nibble_rows-given,
+    pack_both_nibbles_from_u8_rows-given,
+    pack_nibbles_from_u8_rows-given,
+    unpack_nibble_rows_to_u8-given
+from Rattle.horizon_rattle_nibble.specs use
+    merge_layers, merge_rows, pack_rows, strided_diff_prefix, strided_rows, unpack_rows
+
+abbrev pub pack_nibbles_from_u8_rows {𝓁} : pack_nibbles_from_u8_rows-given {𝓁, _}
+pack_nibbles_from_u8_rows = record {
+  loop-r = λ now.
+      (now.r ≤ 256)
+      × (now.rows ≡ pack_rows now.light.now now.shift now.r);
+  loop-r-measure = λ now. 256 - now.r;
+}
+
+abbrev pub pack_both_nibbles_from_u8_rows {𝓁} : pack_both_nibbles_from_u8_rows-given {𝓁, _}
+pack_both_nibbles_from_u8_rows = record {
+  loop-r = λ now.
+      (now.r ≤ 256)
+      × (now.sky_rows ≡ pack_rows now.light.now 4 now.r)
+      × (now.block_rows ≡ pack_rows now.light.now 0 now.r);
+  loop-r-measure = λ now. 256 - now.r;
+}
+
+abbrev pub classify_and_pack_strided_section {𝓁} : classify_and_pack_strided_section-given {𝓁, _}
+classify_and_pack_strided_section = record {
+  loop-zr = λ now.
+      (now.zr ≤ 256)
+      × (now.sky_rows ≡ strided_rows now.light.now now.base now.y_stride now.z_stride now.valid_y now.fill_byte 4 now.zr)
+      × (now.block_rows ≡ strided_rows now.light.now now.base now.y_stride now.z_stride now.valid_y now.fill_byte 0 now.zr);
+  loop-zr-measure = λ now. 256 - now.zr;
+  loop-r = λ now.
+      (now.r ≤ 256)
+      × (now.diff_byte ≡ strided_diff_prefix now.light.now now.base now.y_stride now.z_stride now.valid_y now.fill_byte now.first now.r)
+      × (now.sky_rows ≡ strided_rows now.light.now now.base now.y_stride now.z_stride now.valid_y now.fill_byte 4 now.r)
+      × (now.block_rows ≡ strided_rows now.light.now now.base now.y_stride now.z_stride now.valid_y now.fill_byte 0 now.r);
+  loop-r-measure = λ now. 256 - now.r;
+}
+
+abbrev pub unpack_nibble_rows_to_u8 {𝓁} : unpack_nibble_rows_to_u8-given {𝓁, _}
+unpack_nibble_rows_to_u8 = record {
+  loop-i = λ now.
+      (now.i ≤ length now.init.now)
+      × (now.out ≡ unpack_rows now.rows.now now.init.now now.shift now.rest now.or now.i);
+  loop-i-measure = λ now. length now.init - now.i;
+}
+
+abbrev pub merge_nibble_layers {𝓁} : merge_nibble_layers-given {𝓁, _}
+merge_nibble_layers = record {
+  loop-i = λ now.
+      (now.i ≤ 2048)
+      × (length now.out ≡ 2 * now.i)
+      × (now.out ≡ merge_layers now.sky.now now.block.now now.i);
+  loop-i-measure = λ now. 2048 - now.i;
+}
+
+abbrev pub merge_nibble_rows {𝓁} : merge_nibble_rows-given {𝓁, _}
+merge_nibble_rows = record {
+  loop-i = λ now.
+      (now.i ≤ now.out_len)
+      × (now.out ≡ merge_rows now.sky.now now.block.now now.i);
+  loop-i-measure = λ now. now.out_len - now.i;
+}
