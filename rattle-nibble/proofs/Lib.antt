@@ -1,21 +1,49 @@
-from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use bit_and, bit_or, bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.core.specs.Lemmas.Auto use auto
 from Rattle.horizon_rattle_nibble.specs use
-    at, merge_even, merge_layers, merge_odd, merge_rows, pack_rows, strided_diff_prefix,
-    strided_rows, unpack_rows
+    at, byte_at, fold_u64_or_bytes, merge_byte, merge_even, merge_layers, merge_odd, merge_row_cell, merge_rows,
+    merge_span, nib_at, pack_oct_spec, pack_pair, pack_rows, spread_byte, strided_diff_prefix, strided_rows,
+    unpack_byte, unpack_cell, unpack_rows, unpack_span
 from RattleGenerated.Prelude use ThisTarget
-from native.Bits use bit_laws
+from native.Bits use
+    bit_and-two-pow-sub-one, bit_and-zero, bit_laws, bit_or-zero, eq_of_test_bit-eq, test_bit, test_bit-bit_and,
+    test_bit-bit_or, test_bit-bit_xor, test_bit-div-two-pow, test_bit-mod-two-pow, test_bit-mul-two-pow,
+    test_bit-two-pow-sub-one, test_bit_of_lt-two-pow, zero-bit_or, zero-test_bit
 from native.Bool use eqb, ltb
 from native.List use elements, get_elem?, get_elem?-eq-get_or, length, length-append, lengths
-from native.Nat use div-add-mod, le_refl, mul_comm
+from native.Nat use div-add-mod, le_refl, mod-eq_of_lt, mul_comm
 from std.Bool use Bool, false, true
-from std.List use List, [], ◌++◌, ◌∷◌
+from std.List use List, append-nil, append_assoc, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr
 from std.Option use some as Some
-from std.Path use ap, refl, ◌∙◌, ◌≡◌
+from std.Path use ap, ap₂, refl, sym, ◌∙◌, ◌≡◌
 
 mod proofs ⦃this_target : ThisTarget⦄ where
 
-from Rattle.horizon_rattle_nibble.crate.needs use classify_and_pack_strided_section-returns-goal
+from Rattle.horizon_rattle_nibble.crate.needs use
+    classify_and_pack_strided_section-loop-rv-preserved-goal,
+    classify_and_pack_strided_section-returns-goal,
+    fold_u64_or_bytes-returns-goal,
+    merge_half_word-returns-goal,
+    merge_nibble_rows-loop-r-preserved-goal,
+    merge_row-returns-goal,
+    pack_nibbles_from_u8_rows-returns-goal,
+    pack_oct_block-returns-goal,
+    pack_oct_both-returns-goal,
+    pack_oct_sky-returns-goal,
+    pack_planes_64-returns-goal,
+    unpack_half_sh0-returns-goal,
+    unpack_half_sh4-returns-goal,
+    unpack_nibble_rows_to_u8-loop-r-preserved-goal,
+    unpack_nibble_rows_to_u8-loop-r0o-preserved-goal,
+    unpack_nibble_rows_to_u8-loop-r0s-preserved-goal,
+    unpack_nibble_rows_to_u8-loop-r4o-preserved-goal,
+    unpack_nibble_rows_to_u8-loop-r4s-preserved-goal,
+    unpack_nibbles_u32-returns-goal,
+    unpack_row_sh0_or-returns-goal,
+    unpack_row_sh0_set-returns-goal,
+    unpack_row_sh4_or-returns-goal,
+    unpack_row_sh4_set-returns-goal
 
 pub elem-eq-at : (xs : List ℕ) (i v : ℕ) → i < length xs → get_elem? xs i ≡ Some v → v ≡ at xs i
 elem-eq-at xs i v hi he = grind_qf (get_elem?-eq-get_or xs 0 hi)
@@ -79,33 +107,1272 @@ length-merge_rows sky blk zero = refl
 length-merge_rows sky blk (suc n) =
     length-append (merge_rows sky blk n) _ ∙ omega (length-merge_rows sky blk n)
 
+-- A whole-array append is equivalent to n successive single-byte appends.
+pub unpack-span :
+    (rows init : List ℕ) (sh rest : ℕ) (use_or : Bool) (i n : ℕ)
+    → unpack_rows rows init sh rest use_or i ++ unpack_span rows init sh rest use_or i n
+        ≡ unpack_rows rows init sh rest use_or (i + n)
+unpack-span rows init sh rest use_or i zero =
+    let hi : i ≡ i + 0 = omega in
+    append-nil (unpack_rows rows init sh rest use_or i) ∙ ap (unpack_rows rows init sh rest use_or) hi
+unpack-span rows init sh rest use_or i (suc n) =
+    let hi : suc i + n ≡ i + suc n = omega in
+    sym (append_assoc (unpack_rows rows init sh rest use_or i)
+        [ unpack_byte rows init i sh rest use_or ] (unpack_span rows init sh rest use_or (suc i) n))
+    ∙ unpack-span rows init sh rest use_or (suc i) n
+    ∙ ap (unpack_rows rows init sh rest use_or) hi
+
+pub merge-span :
+    (sky blk : List ℕ) (i n : ℕ)
+    → merge_rows sky blk i ++ merge_span sky blk i n ≡ merge_rows sky blk (i + n)
+merge-span sky blk i zero =
+    let hi : i ≡ i + 0 = omega in
+    append-nil (merge_rows sky blk i) ∙ ap (merge_rows sky blk) hi
+merge-span sky blk i (suc n) =
+    let hi : suc i + n ≡ i + suc n = omega in
+    sym (append_assoc (merge_rows sky blk i)
+        [ merge_row_cell (at sky (i / 16)) (at blk (i / 16)) (i % 16) ] (merge_span sky blk (suc i) n))
+    ∙ merge-span sky blk (suc i) n
+    ∙ ap (merge_rows sky blk) hi
+
+-- ---- Byte-level SWAR bit-extensionality lemmas
+
+pub mask-m0f-even : (m : ℕ) → m < 4 → byte_at 4222189076152335 (2 * m) ≡ 15
+mask-m0f-even zero _ = refl
+mask-m0f-even (suc zero) _ = refl
+mask-m0f-even (suc (suc zero)) _ = refl
+mask-m0f-even (suc (suc (suc zero))) _ = refl
+mask-m0f-even (suc (suc (suc (suc _)))) h = absurd omega
+
+pub mask-mf0-even : (m : ℕ) → m < 4 → byte_at 67555025218437360 (2 * m) ≡ 240
+mask-mf0-even zero _ = refl
+mask-mf0-even (suc zero) _ = refl
+mask-mf0-even (suc (suc zero)) _ = refl
+mask-mf0-even (suc (suc (suc zero))) _ = refl
+mask-mf0-even (suc (suc (suc (suc _)))) h = absurd omega
+
+pub mask-u32-byte : (k : ℕ) → k < 4 → byte_at 4294967295 k ≡ 255
+mask-u32-byte zero _ = refl
+mask-u32-byte (suc zero) _ = refl
+mask-u32-byte (suc (suc zero)) _ = refl
+mask-u32-byte (suc (suc (suc zero))) _ = refl
+mask-u32-byte (suc (suc (suc (suc _)))) h = absurd omega
+
+pub byte-at-bit_or : (a b k : ℕ) → byte_at (bit_or a b) k ≡ bit_or (byte_at a k) (byte_at b k)
+byte-at-bit_or a b k =
+    eq_of_test_bit-eq _ _ (λ i.
+        grind_qf (
+            test_bit-mod-two-pow 8 (bit_or a b / 2 ^ (k * 8)) i,
+            test_bit-div-two-pow (k * 8) (bit_or a b) i,
+            test_bit-bit_or a b (k * 8 + i),
+            test_bit-bit_or (byte_at a k) (byte_at b k) i,
+            test_bit-mod-two-pow 8 (a / 2 ^ (k * 8)) i,
+            test_bit-div-two-pow (k * 8) a i,
+            test_bit-mod-two-pow 8 (b / 2 ^ (k * 8)) i,
+            test_bit-div-two-pow (k * 8) b i))
+
+pub byte-at-bit_and : (a b k : ℕ) → byte_at (bit_and a b) k ≡ bit_and (byte_at a k) (byte_at b k)
+byte-at-bit_and a b k =
+    eq_of_test_bit-eq _ _ (λ i.
+        grind_qf (
+            test_bit-mod-two-pow 8 (bit_and a b / 2 ^ (k * 8)) i,
+            test_bit-div-two-pow (k * 8) (bit_and a b) i,
+            test_bit-bit_and a b (k * 8 + i),
+            test_bit-bit_and (byte_at a k) (byte_at b k) i,
+            test_bit-mod-two-pow 8 (a / 2 ^ (k * 8)) i,
+            test_bit-div-two-pow (k * 8) a i,
+            test_bit-mod-two-pow 8 (b / 2 ^ (k * 8)) i,
+            test_bit-div-two-pow (k * 8) b i))
+
+pub byte-at-bit_xor : (a b k : ℕ) → byte_at (bit_xor a b) k ≡ bit_xor (byte_at a k) (byte_at b k)
+byte-at-bit_xor a b k =
+    eq_of_test_bit-eq _ _ (λ i.
+        grind_qf (
+            test_bit-mod-two-pow 8 (bit_xor a b / 2 ^ (k * 8)) i,
+            test_bit-div-two-pow (k * 8) (bit_xor a b) i,
+            test_bit-bit_xor a b (k * 8 + i),
+            test_bit-bit_xor (byte_at a k) (byte_at b k) i,
+            test_bit-mod-two-pow 8 (a / 2 ^ (k * 8)) i,
+            test_bit-div-two-pow (k * 8) a i,
+            test_bit-mod-two-pow 8 (b / 2 ^ (k * 8)) i,
+            test_bit-div-two-pow (k * 8) b i))
+
+pub byte-at-shr-bytes : (a m k : ℕ) → byte_at (a / 2 ^ (m * 8)) k ≡ byte_at a (m + k)
+byte-at-shr-bytes a m k =
+    eq_of_test_bit-eq _ _ (λ i.
+        let h : m * 8 + (k * 8 + i) ≡ (m + k) * 8 + i = omega in
+        grind_qf (
+            test_bit-mod-two-pow 8 (a / 2 ^ (m * 8) / 2 ^ (k * 8)) i,
+            test_bit-div-two-pow (k * 8) (a / 2 ^ (m * 8)) i,
+            test_bit-div-two-pow (m * 8) a (k * 8 + i),
+            test_bit-mod-two-pow 8 (a / 2 ^ ((m + k) * 8)) i,
+            test_bit-div-two-pow ((m + k) * 8) a i,
+            h))
+
+pub byte-at-shl-bytes-ge : (a m k : ℕ) → m ≤ k → byte_at (a * 2 ^ (m * 8)) k ≡ byte_at a (k - m)
+byte-at-shl-bytes-ge a m k hmk =
+    eq_of_test_bit-eq _ _ (λ i.
+        let h1 : m * 8 ≤ k * 8 + i = omega hmk in
+        let h2 : k * 8 + i - m * 8 ≡ (k - m) * 8 + i = omega hmk in
+        grind_qf (
+            test_bit-mod-two-pow 8 (a * 2 ^ (m * 8) / 2 ^ (k * 8)) i,
+            test_bit-div-two-pow (k * 8) (a * 2 ^ (m * 8)) i,
+            test_bit-mul-two-pow (m * 8) a (k * 8 + i),
+            test_bit-mod-two-pow 8 (a / 2 ^ ((k - m) * 8)) i,
+            test_bit-div-two-pow ((k - m) * 8) a i,
+            h1, h2))
+
+pub byte-at-shl-bytes-lt : (a m k : ℕ) → k < m → byte_at (a * 2 ^ (m * 8)) k ≡ 0
+byte-at-shl-bytes-lt a m k hkm =
+    eq_of_test_bit-eq _ _ (λ i.
+        grind_qf (
+            test_bit-mod-two-pow 8 (a * 2 ^ (m * 8) / 2 ^ (k * 8)) i,
+            test_bit-div-two-pow (k * 8) (a * 2 ^ (m * 8)) i,
+            test_bit-mul-two-pow (m * 8) a (k * 8 + i),
+            zero-test_bit i,
+            hkm))
+
+pub byte-at-mod-u64 : (a k : ℕ) → k < 8 → byte_at (a % 2 ^ 64) k ≡ byte_at a k
+byte-at-mod-u64 a k hk =
+    eq_of_test_bit-eq _ _ (λ i.
+        grind_qf (
+            test_bit-mod-two-pow 8 (a % 2 ^ 64 / 2 ^ (k * 8)) i,
+            test_bit-div-two-pow (k * 8) (a % 2 ^ 64) i,
+            test_bit-mod-two-pow 64 a (k * 8 + i),
+            test_bit-mod-two-pow 8 (a / 2 ^ (k * 8)) i,
+            test_bit-div-two-pow (k * 8) a i,
+            hk))
+
+pub bit_and-255-of-lt : (a : ℕ) → a < 256 → bit_and a 255 ≡ a
+bit_and-255-of-lt a ha = bit_and-two-pow-sub-one 8 a ∙ mod-eq_of_lt ha
+
+pub bit_and-bit_or-dist : (a b m : ℕ) → bit_and (bit_or a b) m ≡ bit_or (bit_and a m) (bit_and b m)
+bit_and-bit_or-dist a b m =
+    eq_of_test_bit-eq _ _ (λ i.
+        grind_qf (
+            test_bit-bit_and (bit_or a b) m i,
+            test_bit-bit_or a b i,
+            test_bit-bit_or (bit_and a m) (bit_and b m) i,
+            test_bit-bit_and a m i,
+            test_bit-bit_and b m i))
+
+pub bit_or-disjoint-nibs : (lo hi : ℕ) → lo < 16 → hi < 16 → bit_or lo (hi * 16) ≡ lo + hi * 16
+bit_or-disjoint-nibs lo hi hlo hhi = grind bit_laws
+
+pub bit_or-disjoint-nibs-rev : (hi lo : ℕ) → hi < 16 → lo < 16 → bit_or (hi * 16) lo ≡ hi * 16 + lo
+bit_or-disjoint-nibs-rev hi lo hhi hlo = grind bit_laws
+
+pub byte-at-shr4-lo : (a k : ℕ) → bit_and (byte_at (a / 16) k) 15 ≡ byte_at a k / 16
+byte-at-shr4-lo a k =
+    eq_of_test_bit-eq _ _ (λ i.
+        let h : 4 + (k * 8 + i) ≡ k * 8 + (4 + i) = omega in
+        grind_qf (
+            test_bit-bit_and (byte_at (a / 16) k) 15 i,
+            test_bit-two-pow-sub-one 4 i,
+            test_bit-mod-two-pow 8 (a / 16 / 2 ^ (k * 8)) i,
+            test_bit-div-two-pow (k * 8) (a / 16) i,
+            test_bit-div-two-pow 4 a (k * 8 + i),
+            test_bit-div-two-pow 4 (byte_at a k) i,
+            test_bit-mod-two-pow 8 (a / 2 ^ (k * 8)) (4 + i),
+            test_bit-div-two-pow (k * 8) a (4 + i),
+            h))
+
+pub byte-at-shr4-hi : (a k : ℕ) → bit_and (byte_at (a / 16) k) 240 ≡ (byte_at a (k + 1) % 16) * 16
+byte-at-shr4-hi a k = eq_of_test_bit-eq _ _ go
+  where
+    go : (i : ℕ) → test_bit (bit_and (byte_at (a / 16) k) 240) i ≡ test_bit ((byte_at a (k + 1) % 16) * 16) i
+    go zero = grind_qf (test_bit-bit_and (byte_at (a / 16) k) 240 0, test_bit-mul-two-pow 4 15 0, test_bit-mul-two-pow 4 (byte_at a (k + 1) % 16) 0)
+    go (suc zero) = grind_qf (test_bit-bit_and (byte_at (a / 16) k) 240 1, test_bit-mul-two-pow 4 15 1, test_bit-mul-two-pow 4 (byte_at a (k + 1) % 16) 1)
+    go (suc (suc zero)) = grind_qf (test_bit-bit_and (byte_at (a / 16) k) 240 2, test_bit-mul-two-pow 4 15 2, test_bit-mul-two-pow 4 (byte_at a (k + 1) % 16) 2)
+    go (suc (suc (suc zero))) = grind_qf (test_bit-bit_and (byte_at (a / 16) k) 240 3, test_bit-mul-two-pow 4 15 3, test_bit-mul-two-pow 4 (byte_at a (k + 1) % 16) 3)
+    go (suc (suc (suc (suc j)))) =
+        let h : 4 + (k * 8 + suc (suc (suc (suc j)))) ≡ (k + 1) * 8 + j = omega in
+        grind_qf (
+            test_bit-bit_and (byte_at (a / 16) k) 240 (suc (suc (suc (suc j)))),
+            test_bit-mul-two-pow 4 15 (suc (suc (suc (suc j)))),
+            test_bit-two-pow-sub-one 4 j,
+            test_bit-mod-two-pow 8 (a / 16 / 2 ^ (k * 8)) (suc (suc (suc (suc j)))),
+            test_bit-div-two-pow (k * 8) (a / 16) (suc (suc (suc (suc j)))),
+            test_bit-div-two-pow 4 a (k * 8 + suc (suc (suc (suc j)))),
+            test_bit-mul-two-pow 4 (byte_at a (k + 1) % 16) (suc (suc (suc (suc j)))),
+            test_bit-mod-two-pow 4 (byte_at a (k + 1)) j,
+            test_bit-mod-two-pow 8 (a / 2 ^ ((k + 1) * 8)) j,
+            test_bit-div-two-pow ((k + 1) * 8) a j,
+            h)
+
+pub bit_and-240-byte : (b : ℕ) → b < 256 → bit_and b 240 ≡ (b / 16) * 16
+bit_and-240-byte b hb = eq_of_test_bit-eq _ _ go
+  where
+    go : (i : ℕ) → test_bit (bit_and b 240) i ≡ test_bit ((b / 16) * 16) i
+    go zero = grind_qf (test_bit-bit_and b 240 0, test_bit-mul-two-pow 4 15 0, test_bit-mul-two-pow 4 (b / 16) 0)
+    go (suc zero) = grind_qf (test_bit-bit_and b 240 1, test_bit-mul-two-pow 4 15 1, test_bit-mul-two-pow 4 (b / 16) 1)
+    go (suc (suc zero)) = grind_qf (test_bit-bit_and b 240 2, test_bit-mul-two-pow 4 15 2, test_bit-mul-two-pow 4 (b / 16) 2)
+    go (suc (suc (suc zero))) = grind_qf (test_bit-bit_and b 240 3, test_bit-mul-two-pow 4 15 3, test_bit-mul-two-pow 4 (b / 16) 3)
+    go (suc (suc (suc (suc j)))) =
+        let h : 4 + j ≡ suc (suc (suc (suc j))) = omega in
+        let hm : b % 256 ≡ b = mod-eq_of_lt hb in
+        grind_qf (
+            test_bit-bit_and b 240 (suc (suc (suc (suc j)))),
+            test_bit-mul-two-pow 4 15 (suc (suc (suc (suc j)))),
+            test_bit-two-pow-sub-one 4 j,
+            test_bit-mul-two-pow 4 (b / 16) (suc (suc (suc (suc j)))),
+            test_bit-div-two-pow 4 b j,
+            test_bit-mod-two-pow 8 b (4 + j),
+            hm, h)
+
+pub byte-at-shr8-hi : (a k : ℕ) → bit_and (byte_at (a / 256) k) 240 ≡ (byte_at a (k + 1) / 16) * 16
+byte-at-shr8-hi a k =
+    let hk : 1 + k ≡ k + 1 = omega in
+    let h1 : byte_at (a / 256) k ≡ byte_at a (k + 1) = byte-at-shr-bytes a 1 k ∙ ap (byte_at a) hk in
+    ap (λ x. bit_and x 240) h1 ∙ bit_and-240-byte (byte_at a (k + 1)) omega
+
+pub byte-at-shl4-0-lo : (a : ℕ) → bit_and (byte_at (a * 16) 0) 15 ≡ 0
+byte-at-shl4-0-lo a = eq_of_test_bit-eq _ _ go
+  where
+    go : (i : ℕ) → test_bit (bit_and (byte_at (a * 16) 0) 15) i ≡ test_bit 0 i
+    go zero = grind_qf (test_bit-bit_and (byte_at (a * 16) 0) 15 0, test_bit-mod-two-pow 8 (a * 16 / 1) 0, test_bit-mul-two-pow 4 a 0, zero-test_bit 0)
+    go (suc zero) = grind_qf (test_bit-bit_and (byte_at (a * 16) 0) 15 1, test_bit-mod-two-pow 8 (a * 16 / 1) 1, test_bit-mul-two-pow 4 a 1, zero-test_bit 1)
+    go (suc (suc zero)) = grind_qf (test_bit-bit_and (byte_at (a * 16) 0) 15 2, test_bit-mod-two-pow 8 (a * 16 / 1) 2, test_bit-mul-two-pow 4 a 2, zero-test_bit 2)
+    go (suc (suc (suc zero))) = grind_qf (test_bit-bit_and (byte_at (a * 16) 0) 15 3, test_bit-mod-two-pow 8 (a * 16 / 1) 3, test_bit-mul-two-pow 4 a 3, zero-test_bit 3)
+    go (suc (suc (suc (suc j)))) =
+        grind_qf (test_bit-bit_and (byte_at (a * 16) 0) 15 (suc (suc (suc (suc j)))), test_bit-two-pow-sub-one 4 (suc (suc (suc (suc j)))), zero-test_bit (suc (suc (suc (suc j)))))
+
+pub byte-at-shl4-suc-lo : (a k : ℕ) → bit_and (byte_at (a * 16) (suc k)) 15 ≡ byte_at a k / 16
+byte-at-shl4-suc-lo a k =
+    eq_of_test_bit-eq _ _ (λ i.
+        let h1 : 4 ≤ suc k * 8 + i = omega in
+        let h2 : suc k * 8 + i - 4 ≡ k * 8 + (4 + i) = omega in
+        grind_qf (
+            test_bit-bit_and (byte_at (a * 16) (suc k)) 15 i,
+            test_bit-two-pow-sub-one 4 i,
+            test_bit-mod-two-pow 8 (a * 16 / 2 ^ (suc k * 8)) i,
+            test_bit-div-two-pow (suc k * 8) (a * 16) i,
+            test_bit-mul-two-pow 4 a (suc k * 8 + i),
+            test_bit-div-two-pow 4 (byte_at a k) i,
+            test_bit-mod-two-pow 8 (a / 2 ^ (k * 8)) (4 + i),
+            test_bit-div-two-pow (k * 8) a (4 + i),
+            h1, h2))
+
+pub byte-at-shl4-small-0 : (a : ℕ) → byte_at a 0 < 16 → byte_at (a * 16) 0 ≡ byte_at a 0 * 16
+byte-at-shl4-small-0 a ha = eq_of_test_bit-eq _ _ go
+  where
+    go : (i : ℕ) → test_bit (byte_at (a * 16) 0) i ≡ test_bit (byte_at a 0 * 16) i
+    go zero = grind_qf (test_bit-mod-two-pow 8 (a * 16 / 1) 0, test_bit-mul-two-pow 4 a 0, test_bit-mul-two-pow 4 (byte_at a 0) 0)
+    go (suc zero) = grind_qf (test_bit-mod-two-pow 8 (a * 16 / 1) 1, test_bit-mul-two-pow 4 a 1, test_bit-mul-two-pow 4 (byte_at a 0) 1)
+    go (suc (suc zero)) = grind_qf (test_bit-mod-two-pow 8 (a * 16 / 1) 2, test_bit-mul-two-pow 4 a 2, test_bit-mul-two-pow 4 (byte_at a 0) 2)
+    go (suc (suc (suc zero))) = grind_qf (test_bit-mod-two-pow 8 (a * 16 / 1) 3, test_bit-mul-two-pow 4 a 3, test_bit-mul-two-pow 4 (byte_at a 0) 3)
+    go (suc (suc (suc (suc j)))) =
+        let hm : byte_at a 0 % 16 ≡ byte_at a 0 = mod-eq_of_lt ha in
+        grind_qf (
+            test_bit-mod-two-pow 8 (a * 16 / 1) (suc (suc (suc (suc j)))),
+            test_bit-mul-two-pow 4 a (suc (suc (suc (suc j)))),
+            test_bit-mul-two-pow 4 (byte_at a 0) (suc (suc (suc (suc j)))),
+            test_bit-mod-two-pow 4 (byte_at a 0) j,
+            test_bit-mod-two-pow 8 (a / 1) j,
+            hm)
+
+pub byte-at-shl4-small-suc :
+    (a k : ℕ) → byte_at a k < 16 → byte_at a (suc k) < 16
+    → byte_at (a * 16) (suc k) ≡ byte_at a (suc k) * 16
+byte-at-shl4-small-suc a k hk hsk = eq_of_test_bit-eq _ _ go
+  where
+    go : (i : ℕ) → test_bit (byte_at (a * 16) (suc k)) i ≡ test_bit (byte_at a (suc k) * 16) i
+    go zero =
+        let h1 : suc k * 8 + 0 - 4 ≡ k * 8 + 4 = omega in
+        grind_qf (
+            test_bit-mod-two-pow 8 (a * 16 / 2 ^ (suc k * 8)) 0,
+            test_bit-div-two-pow (suc k * 8) (a * 16) 0,
+            test_bit-mul-two-pow 4 a (suc k * 8 + 0),
+            test_bit-mul-two-pow 4 (byte_at a (suc k)) 0,
+            test_bit_of_lt-two-pow 4 (byte_at a k) 4 hk omega,
+            test_bit-mod-two-pow 8 (a / 2 ^ (k * 8)) 4,
+            test_bit-div-two-pow (k * 8) a 4,
+            h1)
+    go (suc zero) =
+        let h1 : suc k * 8 + 1 - 4 ≡ k * 8 + 5 = omega in
+        grind_qf (
+            test_bit-mod-two-pow 8 (a * 16 / 2 ^ (suc k * 8)) 1,
+            test_bit-div-two-pow (suc k * 8) (a * 16) 1,
+            test_bit-mul-two-pow 4 a (suc k * 8 + 1),
+            test_bit-mul-two-pow 4 (byte_at a (suc k)) 1,
+            test_bit_of_lt-two-pow 4 (byte_at a k) 5 hk omega,
+            test_bit-mod-two-pow 8 (a / 2 ^ (k * 8)) 5,
+            test_bit-div-two-pow (k * 8) a 5,
+            h1)
+    go (suc (suc zero)) =
+        let h1 : suc k * 8 + 2 - 4 ≡ k * 8 + 6 = omega in
+        grind_qf (
+            test_bit-mod-two-pow 8 (a * 16 / 2 ^ (suc k * 8)) 2,
+            test_bit-div-two-pow (suc k * 8) (a * 16) 2,
+            test_bit-mul-two-pow 4 a (suc k * 8 + 2),
+            test_bit-mul-two-pow 4 (byte_at a (suc k)) 2,
+            test_bit_of_lt-two-pow 4 (byte_at a k) 6 hk omega,
+            test_bit-mod-two-pow 8 (a / 2 ^ (k * 8)) 6,
+            test_bit-div-two-pow (k * 8) a 6,
+            h1)
+    go (suc (suc (suc zero))) =
+        let h1 : suc k * 8 + 3 - 4 ≡ k * 8 + 7 = omega in
+        grind_qf (
+            test_bit-mod-two-pow 8 (a * 16 / 2 ^ (suc k * 8)) 3,
+            test_bit-div-two-pow (suc k * 8) (a * 16) 3,
+            test_bit-mul-two-pow 4 a (suc k * 8 + 3),
+            test_bit-mul-two-pow 4 (byte_at a (suc k)) 3,
+            test_bit_of_lt-two-pow 4 (byte_at a k) 7 hk omega,
+            test_bit-mod-two-pow 8 (a / 2 ^ (k * 8)) 7,
+            test_bit-div-two-pow (k * 8) a 7,
+            h1)
+    go (suc (suc (suc (suc j)))) =
+        let h1 : suc k * 8 + suc (suc (suc (suc j))) - 4 ≡ suc k * 8 + j = omega in
+        let hm : byte_at a (suc k) % 16 ≡ byte_at a (suc k) = mod-eq_of_lt hsk in
+        grind_qf (
+            test_bit-mod-two-pow 8 (a * 16 / 2 ^ (suc k * 8)) (suc (suc (suc (suc j)))),
+            test_bit-div-two-pow (suc k * 8) (a * 16) (suc (suc (suc (suc j)))),
+            test_bit-mul-two-pow 4 a (suc k * 8 + suc (suc (suc (suc j)))),
+            test_bit-mul-two-pow 4 (byte_at a (suc k)) (suc (suc (suc (suc j)))),
+            test_bit-mod-two-pow 4 (byte_at a (suc k)) j,
+            test_bit-mod-two-pow 8 (a / 2 ^ (suc k * 8)) j,
+            test_bit-div-two-pow (suc k * 8) a j,
+            hm, h1)
+
+pub nib-from-byte-even : (p m : ℕ) → byte_at p m % 16 ≡ nib_at p (2 * m)
+nib-from-byte-even p m =
+    eq_of_test_bit-eq _ _ (λ i.
+        let h : m * 8 + i ≡ 2 * m * 4 + i = omega in
+        grind_qf (
+            test_bit-mod-two-pow 4 (byte_at p m) i,
+            test_bit-mod-two-pow 8 (p / 2 ^ (m * 8)) i,
+            test_bit-div-two-pow (m * 8) p i,
+            test_bit-mod-two-pow 4 (p / 2 ^ (2 * m * 4)) i,
+            test_bit-div-two-pow (2 * m * 4) p i,
+            h))
+
+pub nib-from-byte-odd : (p m : ℕ) → byte_at p m / 16 ≡ nib_at p (2 * m + 1)
+nib-from-byte-odd p m =
+    eq_of_test_bit-eq _ _ (λ i.
+        let h : m * 8 + (4 + i) ≡ (2 * m + 1) * 4 + i = omega in
+        grind_qf (
+            test_bit-div-two-pow 4 (byte_at p m) i,
+            test_bit-mod-two-pow 8 (p / 2 ^ (m * 8)) (4 + i),
+            test_bit-div-two-pow (m * 8) p (4 + i),
+            test_bit-mod-two-pow 4 (p / 2 ^ ((2 * m + 1) * 4)) i,
+            test_bit-div-two-pow ((2 * m + 1) * 4) p i,
+            h))
+
+pub nib-lo-half : (w k : ℕ) → k < 8 → nib_at (bit_and w 4294967295) k ≡ nib_at w k
+nib-lo-half w k hk =
+    let hmod : bit_and w 4294967295 ≡ w % 2 ^ 32 = bit_and-two-pow-sub-one 32 w in
+    eq_of_test_bit-eq _ _ (λ i.
+        grind_qf (
+            hmod,
+            test_bit-mod-two-pow 4 (w % 2 ^ 32 / 2 ^ (k * 4)) i,
+            test_bit-div-two-pow (k * 4) (w % 2 ^ 32) i,
+            test_bit-mod-two-pow 32 w (k * 4 + i),
+            test_bit-mod-two-pow 4 (w / 2 ^ (k * 4)) i,
+            test_bit-div-two-pow (k * 4) w i,
+            hk))
+
+pub nib-hi-half : (w k : ℕ) → nib_at (w / 2 ^ 32) k ≡ nib_at w (k + 8)
+nib-hi-half w k =
+    eq_of_test_bit-eq _ _ (λ i.
+        let h : 32 + (k * 4 + i) ≡ (k + 8) * 4 + i = omega in
+        grind_qf (
+            test_bit-mod-two-pow 4 (w / 2 ^ 32 / 2 ^ (k * 4)) i,
+            test_bit-div-two-pow (k * 4) (w / 2 ^ 32) i,
+            test_bit-div-two-pow 32 w (k * 4 + i),
+            test_bit-mod-two-pow 4 (w / 2 ^ ((k + 8) * 4)) i,
+            test_bit-div-two-pow ((k + 8) * 4) w i,
+            h))
+
+pub byte-at-spread : (b k : ℕ) → b < 256 → k < 8 → byte_at (spread_byte b) k ≡ b
+byte-at-spread b zero hb _ = omega hb
+byte-at-spread b (suc zero) hb _ = omega hb
+byte-at-spread b (suc (suc zero)) hb _ = omega hb
+byte-at-spread b (suc (suc (suc zero))) hb _ = omega hb
+byte-at-spread b (suc (suc (suc (suc zero)))) hb _ = omega hb
+byte-at-spread b (suc (suc (suc (suc (suc zero))))) hb _ = omega hb
+byte-at-spread b (suc (suc (suc (suc (suc (suc zero)))))) hb _ = omega hb
+byte-at-spread b (suc (suc (suc (suc (suc (suc (suc zero))))))) hb _ = omega hb
+byte-at-spread b (suc (suc (suc (suc (suc (suc (suc (suc _)))))))) _ h = absurd omega
+
+pub eq-u32-by-bytes :
+    (a b : ℕ) → a < 2 ^ 32 → b < 2 ^ 32
+    → byte_at a 0 ≡ byte_at b 0 → byte_at a 1 ≡ byte_at b 1
+    → byte_at a 2 ≡ byte_at b 2 → byte_at a 3 ≡ byte_at b 3
+    → a ≡ b
+eq-u32-by-bytes a b ha hb h0 h1 h2 h3 = omega (h0, h1, h2, h3, ha, hb)
+
+pub fold-u64-or-dist : (a b : ℕ)
+    → fold_u64_or_bytes (bit_or a b) ≡ bit_or (fold_u64_or_bytes a) (fold_u64_or_bytes b)
+fold-u64-or-dist a b =
+    let h0 = byte-at-bit_or a b 0 in
+    let h1 = byte-at-bit_or a b 1 in
+    let h2 = byte-at-bit_or a b 2 in
+    let h3 = byte-at-bit_or a b 3 in
+    let h4 = byte-at-bit_or a b 4 in
+    let h5 = byte-at-bit_or a b 5 in
+    let h6 = byte-at-bit_or a b 6 in
+    let h7 = byte-at-bit_or a b 7 in
+    eq_of_test_bit-eq _ _ (λ i. grind only (h0, h1, h2, h3, h4, h5, h6, h7, test_bit-bit_or))
+
+pub list16-eq :
+    {a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15
+     b0 b1 b2 b3 b4 b5 b6 b7 b8 b9 b10 b11 b12 b13 b14 b15 : ℕ}
+    → a0 ≡ b0 → a1 ≡ b1 → a2 ≡ b2 → a3 ≡ b3
+    → a4 ≡ b4 → a5 ≡ b5 → a6 ≡ b6 → a7 ≡ b7
+    → a8 ≡ b8 → a9 ≡ b9 → a10 ≡ b10 → a11 ≡ b11
+    → a12 ≡ b12 → a13 ≡ b13 → a14 ≡ b14 → a15 ≡ b15
+    → [ a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15 ]
+      ≡ [ b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15 ]
+list16-eq e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 =
+    ap₂ (◌∷◌) e0 (ap₂ (◌∷◌) e1 (ap₂ (◌∷◌) e2 (ap₂ (◌∷◌) e3
+    (ap₂ (◌∷◌) e4 (ap₂ (◌∷◌) e5 (ap₂ (◌∷◌) e6 (ap₂ (◌∷◌) e7
+    (ap₂ (◌∷◌) e8 (ap₂ (◌∷◌) e9 (ap₂ (◌∷◌) e10 (ap₂ (◌∷◌) e11
+    (ap₂ (◌∷◌) e12 (ap₂ (◌∷◌) e13 (ap₂ (◌∷◌) e14 (ap₂ (◌∷◌) e15 refl)))))))))))))))
+
+pub unpack-lane-lo :
+    (rows init : List ℕ) (r k i w sh rest : ℕ) → k < 8 → i ≡ r * 16 + k → w ≡ at rows r
+    → unpack_cell (bit_and w 4294967295) k sh rest ≡ unpack_byte rows init i sh rest false
+unpack-lane-lo rows init r k i w sh rest hk hi hw =
+    let hdiv : i / 16 ≡ r = omega (hk, hi) in
+    let hmod : i % 16 ≡ k = omega (hk, hi) in
+    grind_qf only (hw, hdiv, hmod, nib-lo-half w k hk)
+
+pub unpack-lane-hi :
+    (rows init : List ℕ) (r k i w sh rest : ℕ) → k < 8 → i ≡ r * 16 + (k + 8) → w ≡ at rows r
+    → unpack_cell (w / 2 ^ 32) k sh rest ≡ unpack_byte rows init i sh rest false
+unpack-lane-hi rows init r k i w sh rest hk hi hw =
+    let hdiv : i / 16 ≡ r = omega (hk, hi) in
+    let hmod : i % 16 ≡ k + 8 = omega (hk, hi) in
+    grind_qf only (hw, hdiv, hmod, nib-hi-half w k)
+
+pub unpack-lane-lo-or :
+    (rows init : List ℕ) (r k i w sh rest : ℕ) → k < 8 → i ≡ r * 16 + k → w ≡ at rows r
+    → bit_or (at init i) (unpack_cell (bit_and w 4294967295) k sh rest)
+      ≡ unpack_byte rows init i sh rest true
+unpack-lane-lo-or rows init r k i w sh rest hk hi hw =
+    ap (bit_or (at init i)) (unpack-lane-lo rows init r k i w sh rest hk hi hw)
+
+pub unpack-lane-hi-or :
+    (rows init : List ℕ) (r k i w sh rest : ℕ) → k < 8 → i ≡ r * 16 + (k + 8) → w ≡ at rows r
+    → bit_or (at init i) (unpack_cell (w / 2 ^ 32) k sh rest)
+      ≡ unpack_byte rows init i sh rest true
+unpack-lane-hi-or rows init r k i w sh rest hk hi hw =
+    ap (bit_or (at init i)) (unpack-lane-hi rows init r k i w sh rest hk hi hw)
+
+pub merge-lane-lo :
+    (sky blk : List ℕ) (r k i s b : ℕ) → k < 8 → i ≡ r * 16 + k → s ≡ at sky r → b ≡ at blk r
+    → merge_row_cell (bit_and s 4294967295) (bit_and b 4294967295) k ≡ merge_byte sky blk i
+merge-lane-lo sky blk r k i s b hk hi hs hb =
+    let hdiv : i / 16 ≡ r = omega (hk, hi) in
+    let hmod : i % 16 ≡ k = omega (hk, hi) in
+    grind_qf only (hs, hb, hdiv, hmod, nib-lo-half s k hk, nib-lo-half b k hk)
+
+pub merge-lane-hi :
+    (sky blk : List ℕ) (r k i s b : ℕ) → k < 8 → i ≡ r * 16 + (k + 8) → s ≡ at sky r → b ≡ at blk r
+    → merge_row_cell (s / 2 ^ 32) (b / 2 ^ 32) k ≡ merge_byte sky blk i
+merge-lane-hi sky blk r k i s b hk hi hs hb =
+    let hdiv : i / 16 ≡ r = omega (hk, hi) in
+    let hmod : i % 16 ≡ k + 8 = omega (hk, hi) in
+    grind_qf only (hs, hb, hdiv, hmod, nib-hi-half s k, nib-hi-half b k)
+
+-- Reusable SWAR packing correctness lemmas (4-byte extensionality on u32)
+pub pack-oct-sky-eq :
+    (x p q res : ℕ)
+    → p ≡ bit_or (bit_and (x / 16) 4222189076152335) (bit_and (x / 256) 67555025218437360)
+    → q ≡ bit_and (bit_or p (p / 256)) 281470681808895
+    → res ≡ bit_and (bit_or q (q / 65536)) 4294967295
+    → res < 2 ^ 32
+    → res ≡ pack_oct_spec x 4
+pack-oct-sky-eq x p q res hp hq hres hlt =
+    let p_even : (m : ℕ) → m < 4 → byte_at p (2 * m) ≡ pack_pair (byte_at x (2 * m)) (byte_at x (2 * m + 1)) 4 =
+        λ m hm.
+            let c1 = byte-at-bit_or (bit_and (x / 16) 4222189076152335) (bit_and (x / 256) 67555025218437360) (2 * m) in
+            let c2 = byte-at-bit_and (x / 16) 4222189076152335 (2 * m) in
+            let c3 = byte-at-bit_and (x / 256) 67555025218437360 (2 * m) in
+            let c4 = byte-at-shr4-lo x (2 * m) in
+            let c5 = byte-at-shr8-hi x (2 * m) in
+            let c6 = bit_or-disjoint-nibs (byte_at x (2 * m) / 16) (byte_at x (2 * m + 1) / 16) omega omega in
+            grind_qf (hp, c1, c2, c3, c4, c5, c6, mask-m0f-even m hm, mask-mf0-even m hm) in
+    let p_odd : (k : ℕ) → byte_at 4222189076152335 k ≡ 0 → byte_at 67555025218437360 k ≡ 0 → byte_at p k ≡ 0 =
+        λ k h1 h2.
+            grind_qf (hp,
+                byte-at-bit_or (bit_and (x / 16) 4222189076152335) (bit_and (x / 256) 67555025218437360) k,
+                byte-at-bit_and (x / 16) 4222189076152335 k,
+                byte-at-bit_and (x / 256) 67555025218437360 k,
+                bit_and-zero (byte_at (x / 16) k), bit_and-zero (byte_at (x / 256) k),
+                bit_or-zero 0, h1, h2) in
+    let hp0 = p_even 0 omega in
+    let hp1 = p_odd 1 refl refl in
+    let hp2 = p_even 1 omega in
+    let hp3 = p_odd 3 refl refl in
+    let hp4 = p_even 2 omega in
+    let hp5 = p_odd 5 refl refl in
+    let hp6 = p_even 3 omega in
+    let hq0 : byte_at q 0 ≡ byte_at p 0 =
+        grind_qf (hq, byte-at-bit_and (bit_or p (p / 256)) 281470681808895 0,
+            byte-at-bit_or p (p / 256) 0, byte-at-shr-bytes p 1 0,
+            hp1, bit_or-zero (byte_at p 0), bit_and-255-of-lt (byte_at p 0) omega) in
+    let hq1 : byte_at q 1 ≡ byte_at p 2 =
+        grind_qf (hq, byte-at-bit_and (bit_or p (p / 256)) 281470681808895 1,
+            byte-at-bit_or p (p / 256) 1, byte-at-shr-bytes p 1 1,
+            hp1, zero-bit_or (byte_at p 2), bit_and-255-of-lt (byte_at p 2) omega) in
+    let hq2 : byte_at q 2 ≡ 0 =
+        grind_qf (hq, byte-at-bit_and (bit_or p (p / 256)) 281470681808895 2,
+            bit_and-zero (byte_at (bit_or p (p / 256)) 2)) in
+    let hq3 : byte_at q 3 ≡ 0 =
+        grind_qf (hq, byte-at-bit_and (bit_or p (p / 256)) 281470681808895 3,
+            bit_and-zero (byte_at (bit_or p (p / 256)) 3)) in
+    let hq4 : byte_at q 4 ≡ byte_at p 4 =
+        grind_qf (hq, byte-at-bit_and (bit_or p (p / 256)) 281470681808895 4,
+            byte-at-bit_or p (p / 256) 4, byte-at-shr-bytes p 1 4,
+            hp5, bit_or-zero (byte_at p 4), bit_and-255-of-lt (byte_at p 4) omega) in
+    let hq5 : byte_at q 5 ≡ byte_at p 6 =
+        grind_qf (hq, byte-at-bit_and (bit_or p (p / 256)) 281470681808895 5,
+            byte-at-bit_or p (p / 256) 5, byte-at-shr-bytes p 1 5,
+            hp5, zero-bit_or (byte_at p 6), bit_and-255-of-lt (byte_at p 6) omega) in
+    let hr0 : byte_at res 0 ≡ byte_at (pack_oct_spec x 4) 0 =
+        grind_qf (hres, byte-at-bit_and (bit_or q (q / 65536)) 4294967295 0,
+            byte-at-bit_or q (q / 65536) 0, byte-at-shr-bytes q 2 0,
+            hq0, hq2, hp0, bit_or-zero (byte_at p 0), bit_and-255-of-lt (byte_at p 0) omega) in
+    let hr1 : byte_at res 1 ≡ byte_at (pack_oct_spec x 4) 1 =
+        grind_qf (hres, byte-at-bit_and (bit_or q (q / 65536)) 4294967295 1,
+            byte-at-bit_or q (q / 65536) 1, byte-at-shr-bytes q 2 1,
+            hq1, hq3, hp2, bit_or-zero (byte_at p 2), bit_and-255-of-lt (byte_at p 2) omega) in
+    let hr2 : byte_at res 2 ≡ byte_at (pack_oct_spec x 4) 2 =
+        grind_qf (hres, byte-at-bit_and (bit_or q (q / 65536)) 4294967295 2,
+            byte-at-bit_or q (q / 65536) 2, byte-at-shr-bytes q 2 2,
+            hq2, hq4, hp4, zero-bit_or (byte_at p 4), bit_and-255-of-lt (byte_at p 4) omega) in
+    let hr3 : byte_at res 3 ≡ byte_at (pack_oct_spec x 4) 3 =
+        grind_qf (hres, byte-at-bit_and (bit_or q (q / 65536)) 4294967295 3,
+            byte-at-bit_or q (q / 65536) 3, byte-at-shr-bytes q 2 3,
+            hq3, hq5, hp6, zero-bit_or (byte_at p 6), bit_and-255-of-lt (byte_at p 6) omega) in
+    eq-u32-by-bytes res (pack_oct_spec x 4) hlt omega hr0 hr1 hr2 hr3
+
+pub pack-oct-block-eq :
+    (x p q res : ℕ)
+    → p ≡ bit_or (bit_and x 4222189076152335) (bit_and (x / 16) 67555025218437360)
+    → q ≡ bit_and (bit_or p (p / 256)) 281470681808895
+    → res ≡ bit_and (bit_or q (q / 65536)) 4294967295
+    → res < 2 ^ 32
+    → res ≡ pack_oct_spec x 0
+pack-oct-block-eq x p q res hp hq hres hlt =
+    let p_even : (m : ℕ) → m < 4 → byte_at p (2 * m) ≡ pack_pair (byte_at x (2 * m)) (byte_at x (2 * m + 1)) 0 =
+        λ m hm.
+            let c1 = byte-at-bit_or (bit_and x 4222189076152335) (bit_and (x / 16) 67555025218437360) (2 * m) in
+            let c2 = byte-at-bit_and x 4222189076152335 (2 * m) in
+            let c3 = byte-at-bit_and (x / 16) 67555025218437360 (2 * m) in
+            let c4 = bit_and-two-pow-sub-one 4 (byte_at x (2 * m)) in
+            let c5 = byte-at-shr4-hi x (2 * m) in
+            let c6 = bit_or-disjoint-nibs (byte_at x (2 * m) % 16) (byte_at x (2 * m + 1) % 16) omega omega in
+            grind_qf (hp, c1, c2, c3, c4, c5, c6, mask-m0f-even m hm, mask-mf0-even m hm) in
+    let p_odd : (k : ℕ) → byte_at 4222189076152335 k ≡ 0 → byte_at 67555025218437360 k ≡ 0 → byte_at p k ≡ 0 =
+        λ k h1 h2.
+            grind_qf (hp,
+                byte-at-bit_or (bit_and x 4222189076152335) (bit_and (x / 16) 67555025218437360) k,
+                byte-at-bit_and x 4222189076152335 k,
+                byte-at-bit_and (x / 16) 67555025218437360 k,
+                bit_and-zero (byte_at x k), bit_and-zero (byte_at (x / 16) k),
+                bit_or-zero 0, h1, h2) in
+    let hp0 = p_even 0 omega in
+    let hp1 = p_odd 1 refl refl in
+    let hp2 = p_even 1 omega in
+    let hp3 = p_odd 3 refl refl in
+    let hp4 = p_even 2 omega in
+    let hp5 = p_odd 5 refl refl in
+    let hp6 = p_even 3 omega in
+    let hq0 : byte_at q 0 ≡ byte_at p 0 =
+        grind_qf (hq, byte-at-bit_and (bit_or p (p / 256)) 281470681808895 0,
+            byte-at-bit_or p (p / 256) 0, byte-at-shr-bytes p 1 0,
+            hp1, bit_or-zero (byte_at p 0), bit_and-255-of-lt (byte_at p 0) omega) in
+    let hq1 : byte_at q 1 ≡ byte_at p 2 =
+        grind_qf (hq, byte-at-bit_and (bit_or p (p / 256)) 281470681808895 1,
+            byte-at-bit_or p (p / 256) 1, byte-at-shr-bytes p 1 1,
+            hp1, zero-bit_or (byte_at p 2), bit_and-255-of-lt (byte_at p 2) omega) in
+    let hq2 : byte_at q 2 ≡ 0 =
+        grind_qf (hq, byte-at-bit_and (bit_or p (p / 256)) 281470681808895 2,
+            bit_and-zero (byte_at (bit_or p (p / 256)) 2)) in
+    let hq3 : byte_at q 3 ≡ 0 =
+        grind_qf (hq, byte-at-bit_and (bit_or p (p / 256)) 281470681808895 3,
+            bit_and-zero (byte_at (bit_or p (p / 256)) 3)) in
+    let hq4 : byte_at q 4 ≡ byte_at p 4 =
+        grind_qf (hq, byte-at-bit_and (bit_or p (p / 256)) 281470681808895 4,
+            byte-at-bit_or p (p / 256) 4, byte-at-shr-bytes p 1 4,
+            hp5, bit_or-zero (byte_at p 4), bit_and-255-of-lt (byte_at p 4) omega) in
+    let hq5 : byte_at q 5 ≡ byte_at p 6 =
+        grind_qf (hq, byte-at-bit_and (bit_or p (p / 256)) 281470681808895 5,
+            byte-at-bit_or p (p / 256) 5, byte-at-shr-bytes p 1 5,
+            hp5, zero-bit_or (byte_at p 6), bit_and-255-of-lt (byte_at p 6) omega) in
+    let hr0 : byte_at res 0 ≡ byte_at (pack_oct_spec x 0) 0 =
+        grind_qf (hres, byte-at-bit_and (bit_or q (q / 65536)) 4294967295 0,
+            byte-at-bit_or q (q / 65536) 0, byte-at-shr-bytes q 2 0,
+            hq0, hq2, hp0, bit_or-zero (byte_at p 0), bit_and-255-of-lt (byte_at p 0) omega) in
+    let hr1 : byte_at res 1 ≡ byte_at (pack_oct_spec x 0) 1 =
+        grind_qf (hres, byte-at-bit_and (bit_or q (q / 65536)) 4294967295 1,
+            byte-at-bit_or q (q / 65536) 1, byte-at-shr-bytes q 2 1,
+            hq1, hq3, hp2, bit_or-zero (byte_at p 2), bit_and-255-of-lt (byte_at p 2) omega) in
+    let hr2 : byte_at res 2 ≡ byte_at (pack_oct_spec x 0) 2 =
+        grind_qf (hres, byte-at-bit_and (bit_or q (q / 65536)) 4294967295 2,
+            byte-at-bit_or q (q / 65536) 2, byte-at-shr-bytes q 2 2,
+            hq2, hq4, hp4, zero-bit_or (byte_at p 4), bit_and-255-of-lt (byte_at p 4) omega) in
+    let hr3 : byte_at res 3 ≡ byte_at (pack_oct_spec x 0) 3 =
+        grind_qf (hres, byte-at-bit_and (bit_or q (q / 65536)) 4294967295 3,
+            byte-at-bit_or q (q / 65536) 3, byte-at-shr-bytes q 2 3,
+            hq3, hq5, hp6, zero-bit_or (byte_at p 6), bit_and-255-of-lt (byte_at p 6) omega) in
+    eq-u32-by-bytes res (pack_oct_spec x 0) hlt omega hr0 hr1 hr2 hr3
+
 pub ruleset default_tactic = (auto, bit_laws, lengths, elements, get_elem?-eq-get_or,
     elem-eq-at, eqb-zero-of-pos, ltb-of-lt, ltb-of-ge, le-div-mul, strided-in-bounds,
+    fold-u64-or-dist,
     length-pack_rows, length-strided_rows, length-unpack_rows, length-merge_layers, length-merge_rows)
+
+-- ---- Goal proofs
+
+pub pack_oct_sky-returns {𝓁} : pack_oct_sky-returns-goal {𝓁}
+pack_oct_sky-returns known =
+    pack-oct-sky-eq known.args.x known.p.result known.q.result
+        (bit_and (bit_or known.q.result (known.q.result / 65536)) 4294967295)
+        known.p.is known.q.is refl (grind bit_laws)
+
+pub pack_oct_block-returns {𝓁} : pack_oct_block-returns-goal {𝓁}
+pack_oct_block-returns known =
+    pack-oct-block-eq known.args.x known.p.result known.q.result
+        (bit_and (bit_or known.q.result (known.q.result / 65536)) 4294967295)
+        known.p.is known.q.is refl (grind bit_laws)
+
+pub pack_oct_both-returns {𝓁} : pack_oct_both-returns-goal {𝓁}
+pack_oct_both-returns known =
+    let hsky = pack-oct-sky-eq known.args.x known.sp.result known.sq.result known.sky.result
+        (grind_qf (known.x4.is, known.sp.is)) known.sq.is known.sky.is known.sky.range in
+    let hblk = pack-oct-block-eq known.args.x known.bp.result known.bq.result known.blk.result
+        (grind_qf (known.x4.is, known.bp.is)) known.bq.is known.blk.is known.blk.range in
+    grind_qf (hsky, hblk)
+
+pub fold_u64_or_bytes-returns {𝓁} : fold_u64_or_bytes-returns-goal {𝓁}
+fold_u64_or_bytes-returns known =
+    let w = known.args.w in
+    let w32 = known.w32.result in
+    let w16 = known.w16.result in
+    let res = bit_or (bit_and w16 255) (w16 / 256) in
+    let hw32 : (k : ℕ) → k < 4 → byte_at w32 k ≡ bit_or (byte_at w k) (byte_at w (4 + k)) =
+        λ k hk.
+            grind_qf (known.w32.is,
+                byte-at-bit_or (bit_and w 4294967295) (w / 4294967296) k,
+                byte-at-bit_and w 4294967295 k, mask-u32-byte k hk,
+                bit_and-255-of-lt (byte_at w k) omega,
+                byte-at-shr-bytes w 4 k) in
+    let hw16_0 : byte_at w16 0 ≡ bit_or (byte_at w32 0) (byte_at w32 2) =
+        grind_qf (known.w16.is,
+            byte-at-bit_or (bit_and w32 65535) (w32 / 65536) 0,
+            byte-at-bit_and w32 65535 0,
+            bit_and-255-of-lt (byte_at w32 0) omega,
+            byte-at-shr-bytes w32 2 0) in
+    let hw16_1 : byte_at w16 1 ≡ bit_or (byte_at w32 1) (byte_at w32 3) =
+        grind_qf (known.w16.is,
+            byte-at-bit_or (bit_and w32 65535) (w32 / 65536) 1,
+            byte-at-bit_and w32 65535 1,
+            bit_and-255-of-lt (byte_at w32 1) omega,
+            byte-at-shr-bytes w32 2 1) in
+    let hres : res ≡ bit_or (byte_at w16 0) (byte_at w16 1) =
+        let hlo : bit_and w16 255 ≡ byte_at w16 0 = omega (bit_and-two-pow-sub-one 8 w16) in
+        let hhi : w16 / 256 ≡ byte_at w16 1 = sym (mod-eq_of_lt (omega known.w16.range)) in
+        grind_qf (hlo, hhi) in
+    let h0 = hw32 0 omega in
+    let h1 = hw32 1 omega in
+    let h2 = hw32 2 omega in
+    let h3 = hw32 3 omega in
+    eq_of_test_bit-eq _ _ (λ i. grind only (hres, hw16_0, hw16_1, h0, h1, h2, h3, test_bit-bit_or))
+
+pub pack_planes_64-returns {𝓁} : pack_planes_64-returns-goal {𝓁}
+pack_planes_64-returns known =
+    let x0 = known.load_u64_le-x0.result in
+    let x1 = known.load_u64_le-x1.result in
+    let f = known.args.first in
+    let f8 = known.args.first8 in
+    let hf : f < 256 = known.ranges.first in
+    let hdist = fold-u64-or-dist (bit_xor x0 f8) (bit_xor x1 f8) in
+    let hxor0_0 = byte-at-bit_xor x0 f8 0 in
+    let hxor0_1 = byte-at-bit_xor x0 f8 1 in
+    let hxor0_2 = byte-at-bit_xor x0 f8 2 in
+    let hxor0_3 = byte-at-bit_xor x0 f8 3 in
+    let hxor0_4 = byte-at-bit_xor x0 f8 4 in
+    let hxor0_5 = byte-at-bit_xor x0 f8 5 in
+    let hxor0_6 = byte-at-bit_xor x0 f8 6 in
+    let hxor0_7 = byte-at-bit_xor x0 f8 7 in
+    let hxor1_0 = byte-at-bit_xor x1 f8 0 in
+    let hxor1_1 = byte-at-bit_xor x1 f8 1 in
+    let hxor1_2 = byte-at-bit_xor x1 f8 2 in
+    let hxor1_3 = byte-at-bit_xor x1 f8 3 in
+    let hxor1_4 = byte-at-bit_xor x1 f8 4 in
+    let hxor1_5 = byte-at-bit_xor x1 f8 5 in
+    let hxor1_6 = byte-at-bit_xor x1 f8 6 in
+    let hxor1_7 = byte-at-bit_xor x1 f8 7 in
+    let hs0 = byte-at-spread f 0 hf omega in
+    let hs1 = byte-at-spread f 1 hf omega in
+    let hs2 = byte-at-spread f 2 hf omega in
+    let hs3 = byte-at-spread f 3 hf omega in
+    let hs4 = byte-at-spread f 4 hf omega in
+    let hs5 = byte-at-spread f 5 hf omega in
+    let hs6 = byte-at-spread f 6 hf omega in
+    let hs7 = byte-at-spread f 7 hf omega in
+    grind_qf (known.requires, known.load_u64_le-x0.ensures.value, known.load_u64_le-x1.ensures.value,
+        known.pack_oct_both-s0.ensures.value, known.pack_oct_both-s1.ensures.value,
+        known.d.is, known.pack_u64.ensures.value, known.pack_u64-2.ensures.value,
+        hdist,
+        hxor0_0, hxor0_1, hxor0_2, hxor0_3, hxor0_4, hxor0_5, hxor0_6, hxor0_7,
+        hxor1_0, hxor1_1, hxor1_2, hxor1_3, hxor1_4, hxor1_5, hxor1_6, hxor1_7,
+        hs0, hs1, hs2, hs3, hs4, hs5, hs6, hs7)
+
+pub unpack_nibbles_u32-returns {𝓁} : unpack_nibbles_u32-returns-goal {𝓁}
+unpack_nibbles_u32-returns known =
+    let p = known.args.packed4 in
+    let hp = known.ranges.packed4 in
+    let x0 = known.x.result in
+    let x1 = known.x-2.result in
+    let x2 = known.x-3.result in
+    let x3 = bit_and (bit_or x2 ((x2 * 16) % 2 ^ 64)) 1085102592571150095 in
+    let hx0_4 : byte_at x0 4 ≡ 0 = omega (known.x.is, hp) in
+    let hx0_5 : byte_at x0 5 ≡ 0 = omega (known.x.is, hp) in
+    let hx1_0 : byte_at x1 0 ≡ byte_at p 0 =
+        grind_qf (known.x.is, known.x-2.is,
+            byte-at-bit_and (bit_or x0 ((x0 * 65536) % 2 ^ 64)) 281470681808895 0,
+            byte-at-bit_or x0 ((x0 * 65536) % 2 ^ 64) 0,
+            byte-at-mod-u64 (x0 * 65536) 0 omega,
+            byte-at-shl-bytes-lt x0 2 0 omega,
+            bit_or-zero (byte_at p 0), bit_and-255-of-lt (byte_at p 0) omega) in
+    let hx1_1 : byte_at x1 1 ≡ byte_at p 1 =
+        grind_qf (known.x.is, known.x-2.is,
+            byte-at-bit_and (bit_or x0 ((x0 * 65536) % 2 ^ 64)) 281470681808895 1,
+            byte-at-bit_or x0 ((x0 * 65536) % 2 ^ 64) 1,
+            byte-at-mod-u64 (x0 * 65536) 1 omega,
+            byte-at-shl-bytes-lt x0 2 1 omega,
+            bit_or-zero (byte_at p 1), bit_and-255-of-lt (byte_at p 1) omega) in
+    let hx1_2 : byte_at x1 2 ≡ 0 =
+        grind_qf (known.x-2.is,
+            byte-at-bit_and (bit_or x0 ((x0 * 65536) % 2 ^ 64)) 281470681808895 2,
+            bit_and-zero (byte_at (bit_or x0 ((x0 * 65536) % 2 ^ 64)) 2)) in
+    let hx1_4 : byte_at x1 4 ≡ byte_at p 2 =
+        grind_qf (known.x.is, known.x-2.is, hx0_4,
+            byte-at-bit_and (bit_or x0 ((x0 * 65536) % 2 ^ 64)) 281470681808895 4,
+            byte-at-bit_or x0 ((x0 * 65536) % 2 ^ 64) 4,
+            byte-at-mod-u64 (x0 * 65536) 4 omega,
+            byte-at-shl-bytes-ge x0 2 4 omega,
+            zero-bit_or (byte_at p 2), bit_and-255-of-lt (byte_at p 2) omega) in
+    let hx1_5 : byte_at x1 5 ≡ byte_at p 3 =
+        grind_qf (known.x.is, known.x-2.is, hx0_5,
+            byte-at-bit_and (bit_or x0 ((x0 * 65536) % 2 ^ 64)) 281470681808895 5,
+            byte-at-bit_or x0 ((x0 * 65536) % 2 ^ 64) 5,
+            byte-at-mod-u64 (x0 * 65536) 5 omega,
+            byte-at-shl-bytes-ge x0 2 5 omega,
+            zero-bit_or (byte_at p 3), bit_and-255-of-lt (byte_at p 3) omega) in
+    let hx1_6 : byte_at x1 6 ≡ 0 =
+        grind_qf (known.x-2.is,
+            byte-at-bit_and (bit_or x0 ((x0 * 65536) % 2 ^ 64)) 281470681808895 6,
+            bit_and-zero (byte_at (bit_or x0 ((x0 * 65536) % 2 ^ 64)) 6)) in
+    let hx2_0 : byte_at x2 0 ≡ byte_at p 0 =
+        grind_qf (known.x-3.is, hx1_0,
+            byte-at-bit_and (bit_or x1 ((x1 * 256) % 2 ^ 64)) 71777214294589695 0,
+            byte-at-bit_or x1 ((x1 * 256) % 2 ^ 64) 0,
+            byte-at-mod-u64 (x1 * 256) 0 omega,
+            byte-at-shl-bytes-lt x1 1 0 omega,
+            bit_or-zero (byte_at p 0), bit_and-255-of-lt (byte_at p 0) omega) in
+    let hx2_1 : byte_at x2 1 ≡ 0 =
+        grind_qf (known.x-3.is,
+            byte-at-bit_and (bit_or x1 ((x1 * 256) % 2 ^ 64)) 71777214294589695 1,
+            bit_and-zero (byte_at (bit_or x1 ((x1 * 256) % 2 ^ 64)) 1)) in
+    let hx2_2 : byte_at x2 2 ≡ byte_at p 1 =
+        grind_qf (known.x-3.is, hx1_1, hx1_2,
+            byte-at-bit_and (bit_or x1 ((x1 * 256) % 2 ^ 64)) 71777214294589695 2,
+            byte-at-bit_or x1 ((x1 * 256) % 2 ^ 64) 2,
+            byte-at-mod-u64 (x1 * 256) 2 omega,
+            byte-at-shl-bytes-ge x1 1 2 omega,
+            zero-bit_or (byte_at p 1), bit_and-255-of-lt (byte_at p 1) omega) in
+    let hx2_3 : byte_at x2 3 ≡ 0 =
+        grind_qf (known.x-3.is,
+            byte-at-bit_and (bit_or x1 ((x1 * 256) % 2 ^ 64)) 71777214294589695 3,
+            bit_and-zero (byte_at (bit_or x1 ((x1 * 256) % 2 ^ 64)) 3)) in
+    let hx2_4 : byte_at x2 4 ≡ byte_at p 2 =
+        grind_qf (known.x-3.is, hx1_4,
+            byte-at-bit_and (bit_or x1 ((x1 * 256) % 2 ^ 64)) 71777214294589695 4,
+            byte-at-bit_or x1 ((x1 * 256) % 2 ^ 64) 4,
+            byte-at-mod-u64 (x1 * 256) 4 omega,
+            byte-at-shl-bytes-ge x1 1 4 omega,
+            byte-at-bit_and (bit_or x0 ((x0 * 65536) % 2 ^ 64)) 281470681808895 3,
+            bit_and-zero (byte_at (bit_or x0 ((x0 * 65536) % 2 ^ 64)) 3),
+            known.x-2.is,
+            bit_or-zero (byte_at p 2), bit_and-255-of-lt (byte_at p 2) omega) in
+    let hx2_5 : byte_at x2 5 ≡ 0 =
+        grind_qf (known.x-3.is,
+            byte-at-bit_and (bit_or x1 ((x1 * 256) % 2 ^ 64)) 71777214294589695 5,
+            bit_and-zero (byte_at (bit_or x1 ((x1 * 256) % 2 ^ 64)) 5)) in
+    let hx2_6 : byte_at x2 6 ≡ byte_at p 3 =
+        grind_qf (known.x-3.is, hx1_5, hx1_6,
+            byte-at-bit_and (bit_or x1 ((x1 * 256) % 2 ^ 64)) 71777214294589695 6,
+            byte-at-bit_or x1 ((x1 * 256) % 2 ^ 64) 6,
+            byte-at-mod-u64 (x1 * 256) 6 omega,
+            byte-at-shl-bytes-ge x1 1 6 omega,
+            zero-bit_or (byte_at p 3), bit_and-255-of-lt (byte_at p 3) omega) in
+    let hx3_0 : byte_at x3 0 ≡ nib_at p 0 =
+        grind_qf (
+            byte-at-bit_and (bit_or x2 ((x2 * 16) % 2 ^ 64)) 1085102592571150095 0,
+            byte-at-bit_or x2 ((x2 * 16) % 2 ^ 64) 0,
+            byte-at-mod-u64 (x2 * 16) 0 omega,
+            bit_and-bit_or-dist (byte_at x2 0) (byte_at (x2 * 16) 0) 15,
+            hx2_0, bit_and-two-pow-sub-one 4 (byte_at p 0),
+            byte-at-shl4-0-lo x2, bit_or-zero (byte_at p 0 % 16), nib-from-byte-even p 0) in
+    let hx3_1 : byte_at x3 1 ≡ nib_at p 1 =
+        grind_qf (
+            byte-at-bit_and (bit_or x2 ((x2 * 16) % 2 ^ 64)) 1085102592571150095 1,
+            byte-at-bit_or x2 ((x2 * 16) % 2 ^ 64) 1,
+            byte-at-mod-u64 (x2 * 16) 1 omega,
+            hx2_0, hx2_1, zero-bit_or (byte_at (x2 * 16) 1),
+            byte-at-shl4-suc-lo x2 0, nib-from-byte-odd p 0) in
+    let hx3_2 : byte_at x3 2 ≡ nib_at p 2 =
+        grind_qf (
+            byte-at-bit_and (bit_or x2 ((x2 * 16) % 2 ^ 64)) 1085102592571150095 2,
+            byte-at-bit_or x2 ((x2 * 16) % 2 ^ 64) 2,
+            byte-at-mod-u64 (x2 * 16) 2 omega,
+            bit_and-bit_or-dist (byte_at x2 2) (byte_at (x2 * 16) 2) 15,
+            hx2_1, hx2_2, bit_and-two-pow-sub-one 4 (byte_at p 1),
+            byte-at-shl4-suc-lo x2 1, bit_or-zero (byte_at p 1 % 16), nib-from-byte-even p 1) in
+    let hx3_3 : byte_at x3 3 ≡ nib_at p 3 =
+        grind_qf (
+            byte-at-bit_and (bit_or x2 ((x2 * 16) % 2 ^ 64)) 1085102592571150095 3,
+            byte-at-bit_or x2 ((x2 * 16) % 2 ^ 64) 3,
+            byte-at-mod-u64 (x2 * 16) 3 omega,
+            hx2_2, hx2_3, zero-bit_or (byte_at (x2 * 16) 3),
+            byte-at-shl4-suc-lo x2 2, nib-from-byte-odd p 1) in
+    let hx3_4 : byte_at x3 4 ≡ nib_at p 4 =
+        grind_qf (
+            byte-at-bit_and (bit_or x2 ((x2 * 16) % 2 ^ 64)) 1085102592571150095 4,
+            byte-at-bit_or x2 ((x2 * 16) % 2 ^ 64) 4,
+            byte-at-mod-u64 (x2 * 16) 4 omega,
+            bit_and-bit_or-dist (byte_at x2 4) (byte_at (x2 * 16) 4) 15,
+            hx2_3, hx2_4, bit_and-two-pow-sub-one 4 (byte_at p 2),
+            byte-at-shl4-suc-lo x2 3, bit_or-zero (byte_at p 2 % 16), nib-from-byte-even p 2) in
+    let hx3_5 : byte_at x3 5 ≡ nib_at p 5 =
+        grind_qf (
+            byte-at-bit_and (bit_or x2 ((x2 * 16) % 2 ^ 64)) 1085102592571150095 5,
+            byte-at-bit_or x2 ((x2 * 16) % 2 ^ 64) 5,
+            byte-at-mod-u64 (x2 * 16) 5 omega,
+            hx2_4, hx2_5, zero-bit_or (byte_at (x2 * 16) 5),
+            byte-at-shl4-suc-lo x2 4, nib-from-byte-odd p 2) in
+    let hx3_6 : byte_at x3 6 ≡ nib_at p 6 =
+        grind_qf (
+            byte-at-bit_and (bit_or x2 ((x2 * 16) % 2 ^ 64)) 1085102592571150095 6,
+            byte-at-bit_or x2 ((x2 * 16) % 2 ^ 64) 6,
+            byte-at-mod-u64 (x2 * 16) 6 omega,
+            bit_and-bit_or-dist (byte_at x2 6) (byte_at (x2 * 16) 6) 15,
+            hx2_5, hx2_6, bit_and-two-pow-sub-one 4 (byte_at p 3),
+            byte-at-shl4-suc-lo x2 5, bit_or-zero (byte_at p 3 % 16), nib-from-byte-even p 3) in
+    let hx3_7 : byte_at x3 7 ≡ nib_at p 7 =
+        let hx2_7 : byte_at x2 7 ≡ 0 =
+            grind_qf (known.x-3.is,
+                byte-at-bit_and (bit_or x1 ((x1 * 256) % 2 ^ 64)) 71777214294589695 7,
+                bit_and-zero (byte_at (bit_or x1 ((x1 * 256) % 2 ^ 64)) 7)) in
+        grind_qf (
+            byte-at-bit_and (bit_or x2 ((x2 * 16) % 2 ^ 64)) 1085102592571150095 7,
+            byte-at-bit_or x2 ((x2 * 16) % 2 ^ 64) 7,
+            byte-at-mod-u64 (x2 * 16) 7 omega,
+            hx2_6, hx2_7, zero-bit_or (byte_at (x2 * 16) 7),
+            byte-at-shl4-suc-lo x2 6, nib-from-byte-odd p 3) in
+    grind_qf (hx3_0, hx3_1, hx3_2, hx3_3, hx3_4, hx3_5, hx3_6, hx3_7)
+
+pub merge_half_word-returns {𝓁} : merge_half_word-returns-goal {𝓁}
+merge_half_word-returns known =
+    let su = known.unpack_nibbles_u32.result in
+    let bu = known.unpack_nibbles_u32-2.result in
+    let hs = known.unpack_nibbles_u32.ensures.value in
+    let hb = known.unpack_nibbles_u32-2.ensures.value in
+    let sh = known.args.sky_half in
+    let bh = known.args.blk_half in
+    let res = bit_or ((su * 16) % 2 ^ 64) bu in
+    let h0 : byte_at res 0 ≡ merge_row_cell sh bh 0 = grind_qf (hs, hb,
+        byte-at-bit_or ((su * 16) % 2 ^ 64) bu 0,
+        byte-at-mod-u64 (su * 16) 0 omega,
+        byte-at-shl4-small-0 su (omega hs),
+        bit_or-disjoint-nibs-rev (nib_at sh 0) (nib_at bh 0) omega omega) in
+    let h1 : byte_at res 1 ≡ merge_row_cell sh bh 1 = grind_qf (hs, hb,
+        byte-at-bit_or ((su * 16) % 2 ^ 64) bu 1,
+        byte-at-mod-u64 (su * 16) 1 omega,
+        byte-at-shl4-small-suc su 0 (omega hs) (omega hs),
+        bit_or-disjoint-nibs-rev (nib_at sh 1) (nib_at bh 1) omega omega) in
+    let h2 : byte_at res 2 ≡ merge_row_cell sh bh 2 = grind_qf (hs, hb,
+        byte-at-bit_or ((su * 16) % 2 ^ 64) bu 2,
+        byte-at-mod-u64 (su * 16) 2 omega,
+        byte-at-shl4-small-suc su 1 (omega hs) (omega hs),
+        bit_or-disjoint-nibs-rev (nib_at sh 2) (nib_at bh 2) omega omega) in
+    let h3 : byte_at res 3 ≡ merge_row_cell sh bh 3 = grind_qf (hs, hb,
+        byte-at-bit_or ((su * 16) % 2 ^ 64) bu 3,
+        byte-at-mod-u64 (su * 16) 3 omega,
+        byte-at-shl4-small-suc su 2 (omega hs) (omega hs),
+        bit_or-disjoint-nibs-rev (nib_at sh 3) (nib_at bh 3) omega omega) in
+    let h4 : byte_at res 4 ≡ merge_row_cell sh bh 4 = grind_qf (hs, hb,
+        byte-at-bit_or ((su * 16) % 2 ^ 64) bu 4,
+        byte-at-mod-u64 (su * 16) 4 omega,
+        byte-at-shl4-small-suc su 3 (omega hs) (omega hs),
+        bit_or-disjoint-nibs-rev (nib_at sh 4) (nib_at bh 4) omega omega) in
+    let h5 : byte_at res 5 ≡ merge_row_cell sh bh 5 = grind_qf (hs, hb,
+        byte-at-bit_or ((su * 16) % 2 ^ 64) bu 5,
+        byte-at-mod-u64 (su * 16) 5 omega,
+        byte-at-shl4-small-suc su 4 (omega hs) (omega hs),
+        bit_or-disjoint-nibs-rev (nib_at sh 5) (nib_at bh 5) omega omega) in
+    let h6 : byte_at res 6 ≡ merge_row_cell sh bh 6 = grind_qf (hs, hb,
+        byte-at-bit_or ((su * 16) % 2 ^ 64) bu 6,
+        byte-at-mod-u64 (su * 16) 6 omega,
+        byte-at-shl4-small-suc su 5 (omega hs) (omega hs),
+        bit_or-disjoint-nibs-rev (nib_at sh 6) (nib_at bh 6) omega omega) in
+    let h7 : byte_at res 7 ≡ merge_row_cell sh bh 7 = grind_qf (hs, hb,
+        byte-at-bit_or ((su * 16) % 2 ^ 64) bu 7,
+        byte-at-mod-u64 (su * 16) 7 omega,
+        byte-at-shl4-small-suc su 6 (omega hs) (omega hs),
+        bit_or-disjoint-nibs-rev (nib_at sh 7) (nib_at bh 7) omega omega) in
+    grind_qf only (h0, h1, h2, h3, h4, h5, h6, h7)
+
+pub unpack_half_sh4-returns {𝓁} : unpack_half_sh4-returns-goal {𝓁}
+unpack_half_sh4-returns known =
+    let u = known.unpack_nibbles_u32.result in
+    let hu = known.unpack_nibbles_u32.ensures.value in
+    let half = known.args.half in
+    let r = known.args.rest in
+    let hr = known.ranges.rest in
+    let r8 = known.args.rest8 in
+    let hreq = known.requires in
+    let res = bit_or ((u * 16) % 2 ^ 64) r8 in
+    let h0 : byte_at res 0 ≡ unpack_cell half 0 4 r = grind_qf (hu, hreq,
+        byte-at-bit_or ((u * 16) % 2 ^ 64) r8 0,
+        byte-at-mod-u64 (u * 16) 0 omega,
+        byte-at-shl4-small-0 u (omega hu),
+        byte-at-spread r 0 hr omega) in
+    let h1 : byte_at res 1 ≡ unpack_cell half 1 4 r = grind_qf (hu, hreq,
+        byte-at-bit_or ((u * 16) % 2 ^ 64) r8 1,
+        byte-at-mod-u64 (u * 16) 1 omega,
+        byte-at-shl4-small-suc u 0 (omega hu) (omega hu),
+        byte-at-spread r 1 hr omega) in
+    let h2 : byte_at res 2 ≡ unpack_cell half 2 4 r = grind_qf (hu, hreq,
+        byte-at-bit_or ((u * 16) % 2 ^ 64) r8 2,
+        byte-at-mod-u64 (u * 16) 2 omega,
+        byte-at-shl4-small-suc u 1 (omega hu) (omega hu),
+        byte-at-spread r 2 hr omega) in
+    let h3 : byte_at res 3 ≡ unpack_cell half 3 4 r = grind_qf (hu, hreq,
+        byte-at-bit_or ((u * 16) % 2 ^ 64) r8 3,
+        byte-at-mod-u64 (u * 16) 3 omega,
+        byte-at-shl4-small-suc u 2 (omega hu) (omega hu),
+        byte-at-spread r 3 hr omega) in
+    let h4 : byte_at res 4 ≡ unpack_cell half 4 4 r = grind_qf (hu, hreq,
+        byte-at-bit_or ((u * 16) % 2 ^ 64) r8 4,
+        byte-at-mod-u64 (u * 16) 4 omega,
+        byte-at-shl4-small-suc u 3 (omega hu) (omega hu),
+        byte-at-spread r 4 hr omega) in
+    let h5 : byte_at res 5 ≡ unpack_cell half 5 4 r = grind_qf (hu, hreq,
+        byte-at-bit_or ((u * 16) % 2 ^ 64) r8 5,
+        byte-at-mod-u64 (u * 16) 5 omega,
+        byte-at-shl4-small-suc u 4 (omega hu) (omega hu),
+        byte-at-spread r 5 hr omega) in
+    let h6 : byte_at res 6 ≡ unpack_cell half 6 4 r = grind_qf (hu, hreq,
+        byte-at-bit_or ((u * 16) % 2 ^ 64) r8 6,
+        byte-at-mod-u64 (u * 16) 6 omega,
+        byte-at-shl4-small-suc u 5 (omega hu) (omega hu),
+        byte-at-spread r 6 hr omega) in
+    let h7 : byte_at res 7 ≡ unpack_cell half 7 4 r = grind_qf (hu, hreq,
+        byte-at-bit_or ((u * 16) % 2 ^ 64) r8 7,
+        byte-at-mod-u64 (u * 16) 7 omega,
+        byte-at-shl4-small-suc u 6 (omega hu) (omega hu),
+        byte-at-spread r 7 hr omega) in
+    grind_qf only (h0, h1, h2, h3, h4, h5, h6, h7)
+
+pub unpack_half_sh0-returns {𝓁} : unpack_half_sh0-returns-goal {𝓁}
+unpack_half_sh0-returns known =
+    let u = known.unpack_nibbles_u32.result in
+    let hu = known.unpack_nibbles_u32.ensures.value in
+    let half = known.args.half in
+    let r = known.args.rest in
+    let hr = known.ranges.rest in
+    let r8 = known.args.rest8 in
+    let hreq = known.requires in
+    let res = bit_or u r8 in
+    let h0 : byte_at res 0 ≡ unpack_cell half 0 0 r = grind_qf (hu, hreq, byte-at-bit_or u r8 0, byte-at-spread r 0 hr omega) in
+    let h1 : byte_at res 1 ≡ unpack_cell half 1 0 r = grind_qf (hu, hreq, byte-at-bit_or u r8 1, byte-at-spread r 1 hr omega) in
+    let h2 : byte_at res 2 ≡ unpack_cell half 2 0 r = grind_qf (hu, hreq, byte-at-bit_or u r8 2, byte-at-spread r 2 hr omega) in
+    let h3 : byte_at res 3 ≡ unpack_cell half 3 0 r = grind_qf (hu, hreq, byte-at-bit_or u r8 3, byte-at-spread r 3 hr omega) in
+    let h4 : byte_at res 4 ≡ unpack_cell half 4 0 r = grind_qf (hu, hreq, byte-at-bit_or u r8 4, byte-at-spread r 4 hr omega) in
+    let h5 : byte_at res 5 ≡ unpack_cell half 5 0 r = grind_qf (hu, hreq, byte-at-bit_or u r8 5, byte-at-spread r 5 hr omega) in
+    let h6 : byte_at res 6 ≡ unpack_cell half 6 0 r = grind_qf (hu, hreq, byte-at-bit_or u r8 6, byte-at-spread r 6 hr omega) in
+    let h7 : byte_at res 7 ≡ unpack_cell half 7 0 r = grind_qf (hu, hreq, byte-at-bit_or u r8 7, byte-at-spread r 7 hr omega) in
+    grind_qf only (h0, h1, h2, h3, h4, h5, h6, h7)
+
+pub unpack_row_sh4_set-returns {𝓁} : unpack_row_sh4_set-returns-goal {𝓁}
+unpack_row_sh4_set-returns known =
+    let rows = known.args.rows.now in
+    let init = known.args.init.now in
+    let r = known.args.r in
+    let rest = known.args.rest in
+    let w = known.element-rows.value in
+    let hw = elem-eq-at rows r w (omega known.requires) known.element-rows.is in
+    let hlo = known.unpack_half_sh4-lo.ensures.value in
+    let hhi = known.unpack_half_sh4-hi.ensures.value in
+    let lo = known.unpack_half_sh4-lo.result in
+    let hi = known.unpack_half_sh4-hi.result in
+    let b = r * 16 in
+    let e0 : byte_at lo 0 ≡ unpack_byte rows init b 4 rest false = grind_qf only (hlo, unpack-lane-lo rows init r 0 b w 4 rest omega omega hw) in
+    let e1 : byte_at lo 1 ≡ unpack_byte rows init (suc b) 4 rest false = grind_qf only (hlo, unpack-lane-lo rows init r 1 (suc b) w 4 rest omega omega hw) in
+    let e2 : byte_at lo 2 ≡ unpack_byte rows init (suc (suc b)) 4 rest false = grind_qf only (hlo, unpack-lane-lo rows init r 2 (suc (suc b)) w 4 rest omega omega hw) in
+    let e3 : byte_at lo 3 ≡ unpack_byte rows init (suc (suc (suc b))) 4 rest false = grind_qf only (hlo, unpack-lane-lo rows init r 3 (suc (suc (suc b))) w 4 rest omega omega hw) in
+    let e4 : byte_at lo 4 ≡ unpack_byte rows init (suc (suc (suc (suc b)))) 4 rest false = grind_qf only (hlo, unpack-lane-lo rows init r 4 (suc (suc (suc (suc b)))) w 4 rest omega omega hw) in
+    let e5 : byte_at lo 5 ≡ unpack_byte rows init (suc (suc (suc (suc (suc b))))) 4 rest false = grind_qf only (hlo, unpack-lane-lo rows init r 5 (suc (suc (suc (suc (suc b))))) w 4 rest omega omega hw) in
+    let e6 : byte_at lo 6 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc b)))))) 4 rest false = grind_qf only (hlo, unpack-lane-lo rows init r 6 (suc (suc (suc (suc (suc (suc b)))))) w 4 rest omega omega hw) in
+    let e7 : byte_at lo 7 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc b))))))) 4 rest false = grind_qf only (hlo, unpack-lane-lo rows init r 7 (suc (suc (suc (suc (suc (suc (suc b))))))) w 4 rest omega omega hw) in
+    let e8 : byte_at hi 0 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc b)))))))) 4 rest false = grind_qf only (hhi, unpack-lane-hi rows init r 0 (suc (suc (suc (suc (suc (suc (suc (suc b)))))))) w 4 rest omega omega hw) in
+    let e9 : byte_at hi 1 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))) 4 rest false = grind_qf only (hhi, unpack-lane-hi rows init r 1 (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))) w 4 rest omega omega hw) in
+    let e10 : byte_at hi 2 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))) 4 rest false = grind_qf only (hhi, unpack-lane-hi rows init r 2 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))) w 4 rest omega omega hw) in
+    let e11 : byte_at hi 3 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))) 4 rest false = grind_qf only (hhi, unpack-lane-hi rows init r 3 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))) w 4 rest omega omega hw) in
+    let e12 : byte_at hi 4 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))))) 4 rest false = grind_qf only (hhi, unpack-lane-hi rows init r 4 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))))) w 4 rest omega omega hw) in
+    let e13 : byte_at hi 5 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))))) 4 rest false = grind_qf only (hhi, unpack-lane-hi rows init r 5 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))))) w 4 rest omega omega hw) in
+    let e14 : byte_at hi 6 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))))))) 4 rest false = grind_qf only (hhi, unpack-lane-hi rows init r 6 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))))))) w 4 rest omega omega hw) in
+    let e15 : byte_at hi 7 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))))))) 4 rest false = grind_qf only (hhi, unpack-lane-hi rows init r 7 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))))))) w 4 rest omega omega hw) in
+    known.words_to_16_bytes.ensures.value ∙ list16-eq e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15
+
+pub unpack_row_sh4_or-returns {𝓁} : unpack_row_sh4_or-returns-goal {𝓁}
+unpack_row_sh4_or-returns known =
+    let rows = known.args.rows.now in
+    let init = known.args.init.now in
+    let r = known.args.r in
+    let rest = known.args.rest in
+    let w = known.element-rows.value in
+    let hw = elem-eq-at rows r w (omega known.requires) known.element-rows.is in
+    let i0 = known.load_u64_le.result in
+    let v0 = known.unpack_half_sh4.result in
+    let i1 = known.load_u64_le-2.result in
+    let v1 = known.unpack_half_sh4-2.result in
+    let hi0 = known.load_u64_le.ensures.value in
+    let hi1 = known.load_u64_le-2.ensures.value in
+    let hv0 = known.unpack_half_sh4.ensures.value in
+    let hv1 = known.unpack_half_sh4-2.ensures.value in
+    let lo = known.lo.result in
+    let hi = known.hi.result in
+    let hlo = known.lo.is in
+    let hhi = known.hi.is in
+    let hb = known.base.is in
+    let b = r * 16 in
+    let e0 : byte_at lo 0 ≡ unpack_byte rows init b 4 rest true = grind_qf only (hb, hlo, hi0, hv0, byte-at-bit_or i0 v0 0, unpack-lane-lo-or rows init r 0 b w 4 rest omega omega hw) in
+    let e1 : byte_at lo 1 ≡ unpack_byte rows init (suc b) 4 rest true = grind_qf only (hb, hlo, hi0, hv0, byte-at-bit_or i0 v0 1, unpack-lane-lo-or rows init r 1 (suc b) w 4 rest omega omega hw) in
+    let e2 : byte_at lo 2 ≡ unpack_byte rows init (suc (suc b)) 4 rest true = grind_qf only (hb, hlo, hi0, hv0, byte-at-bit_or i0 v0 2, unpack-lane-lo-or rows init r 2 (suc (suc b)) w 4 rest omega omega hw) in
+    let e3 : byte_at lo 3 ≡ unpack_byte rows init (suc (suc (suc b))) 4 rest true = grind_qf only (hb, hlo, hi0, hv0, byte-at-bit_or i0 v0 3, unpack-lane-lo-or rows init r 3 (suc (suc (suc b))) w 4 rest omega omega hw) in
+    let e4 : byte_at lo 4 ≡ unpack_byte rows init (suc (suc (suc (suc b)))) 4 rest true = grind_qf only (hb, hlo, hi0, hv0, byte-at-bit_or i0 v0 4, unpack-lane-lo-or rows init r 4 (suc (suc (suc (suc b)))) w 4 rest omega omega hw) in
+    let e5 : byte_at lo 5 ≡ unpack_byte rows init (suc (suc (suc (suc (suc b))))) 4 rest true = grind_qf only (hb, hlo, hi0, hv0, byte-at-bit_or i0 v0 5, unpack-lane-lo-or rows init r 5 (suc (suc (suc (suc (suc b))))) w 4 rest omega omega hw) in
+    let e6 : byte_at lo 6 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc b)))))) 4 rest true = grind_qf only (hb, hlo, hi0, hv0, byte-at-bit_or i0 v0 6, unpack-lane-lo-or rows init r 6 (suc (suc (suc (suc (suc (suc b)))))) w 4 rest omega omega hw) in
+    let e7 : byte_at lo 7 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc b))))))) 4 rest true = grind_qf only (hb, hlo, hi0, hv0, byte-at-bit_or i0 v0 7, unpack-lane-lo-or rows init r 7 (suc (suc (suc (suc (suc (suc (suc b))))))) w 4 rest omega omega hw) in
+    let e8 : byte_at hi 0 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc b)))))))) 4 rest true = grind_qf only (hb, hhi, hi1, hv1, byte-at-bit_or i1 v1 0, unpack-lane-hi-or rows init r 0 (suc (suc (suc (suc (suc (suc (suc (suc b)))))))) w 4 rest omega omega hw) in
+    let e9 : byte_at hi 1 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))) 4 rest true = grind_qf only (hb, hhi, hi1, hv1, byte-at-bit_or i1 v1 1, unpack-lane-hi-or rows init r 1 (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))) w 4 rest omega omega hw) in
+    let e10 : byte_at hi 2 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))) 4 rest true = grind_qf only (hb, hhi, hi1, hv1, byte-at-bit_or i1 v1 2, unpack-lane-hi-or rows init r 2 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))) w 4 rest omega omega hw) in
+    let e11 : byte_at hi 3 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))) 4 rest true = grind_qf only (hb, hhi, hi1, hv1, byte-at-bit_or i1 v1 3, unpack-lane-hi-or rows init r 3 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))) w 4 rest omega omega hw) in
+    let e12 : byte_at hi 4 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))))) 4 rest true = grind_qf only (hb, hhi, hi1, hv1, byte-at-bit_or i1 v1 4, unpack-lane-hi-or rows init r 4 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))))) w 4 rest omega omega hw) in
+    let e13 : byte_at hi 5 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))))) 4 rest true = grind_qf only (hb, hhi, hi1, hv1, byte-at-bit_or i1 v1 5, unpack-lane-hi-or rows init r 5 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))))) w 4 rest omega omega hw) in
+    let e14 : byte_at hi 6 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))))))) 4 rest true = grind_qf only (hb, hhi, hi1, hv1, byte-at-bit_or i1 v1 6, unpack-lane-hi-or rows init r 6 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))))))) w 4 rest omega omega hw) in
+    let e15 : byte_at hi 7 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))))))) 4 rest true = grind_qf only (hb, hhi, hi1, hv1, byte-at-bit_or i1 v1 7, unpack-lane-hi-or rows init r 7 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))))))) w 4 rest omega omega hw) in
+    known.words_to_16_bytes.ensures.value ∙ list16-eq e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15
+
+pub unpack_row_sh0_set-returns {𝓁} : unpack_row_sh0_set-returns-goal {𝓁}
+unpack_row_sh0_set-returns known =
+    let rows = known.args.rows.now in
+    let init = known.args.init.now in
+    let r = known.args.r in
+    let rest = known.args.rest in
+    let w = known.element-rows.value in
+    let hw = elem-eq-at rows r w (omega known.requires) known.element-rows.is in
+    let hlo = known.unpack_half_sh0-lo.ensures.value in
+    let hhi = known.unpack_half_sh0-hi.ensures.value in
+    let lo = known.unpack_half_sh0-lo.result in
+    let hi = known.unpack_half_sh0-hi.result in
+    let b = r * 16 in
+    let e0 : byte_at lo 0 ≡ unpack_byte rows init b 0 rest false = grind_qf only (hlo, unpack-lane-lo rows init r 0 b w 0 rest omega omega hw) in
+    let e1 : byte_at lo 1 ≡ unpack_byte rows init (suc b) 0 rest false = grind_qf only (hlo, unpack-lane-lo rows init r 1 (suc b) w 0 rest omega omega hw) in
+    let e2 : byte_at lo 2 ≡ unpack_byte rows init (suc (suc b)) 0 rest false = grind_qf only (hlo, unpack-lane-lo rows init r 2 (suc (suc b)) w 0 rest omega omega hw) in
+    let e3 : byte_at lo 3 ≡ unpack_byte rows init (suc (suc (suc b))) 0 rest false = grind_qf only (hlo, unpack-lane-lo rows init r 3 (suc (suc (suc b))) w 0 rest omega omega hw) in
+    let e4 : byte_at lo 4 ≡ unpack_byte rows init (suc (suc (suc (suc b)))) 0 rest false = grind_qf only (hlo, unpack-lane-lo rows init r 4 (suc (suc (suc (suc b)))) w 0 rest omega omega hw) in
+    let e5 : byte_at lo 5 ≡ unpack_byte rows init (suc (suc (suc (suc (suc b))))) 0 rest false = grind_qf only (hlo, unpack-lane-lo rows init r 5 (suc (suc (suc (suc (suc b))))) w 0 rest omega omega hw) in
+    let e6 : byte_at lo 6 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc b)))))) 0 rest false = grind_qf only (hlo, unpack-lane-lo rows init r 6 (suc (suc (suc (suc (suc (suc b)))))) w 0 rest omega omega hw) in
+    let e7 : byte_at lo 7 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc b))))))) 0 rest false = grind_qf only (hlo, unpack-lane-lo rows init r 7 (suc (suc (suc (suc (suc (suc (suc b))))))) w 0 rest omega omega hw) in
+    let e8 : byte_at hi 0 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc b)))))))) 0 rest false = grind_qf only (hhi, unpack-lane-hi rows init r 0 (suc (suc (suc (suc (suc (suc (suc (suc b)))))))) w 0 rest omega omega hw) in
+    let e9 : byte_at hi 1 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))) 0 rest false = grind_qf only (hhi, unpack-lane-hi rows init r 1 (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))) w 0 rest omega omega hw) in
+    let e10 : byte_at hi 2 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))) 0 rest false = grind_qf only (hhi, unpack-lane-hi rows init r 2 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))) w 0 rest omega omega hw) in
+    let e11 : byte_at hi 3 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))) 0 rest false = grind_qf only (hhi, unpack-lane-hi rows init r 3 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))) w 0 rest omega omega hw) in
+    let e12 : byte_at hi 4 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))))) 0 rest false = grind_qf only (hhi, unpack-lane-hi rows init r 4 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))))) w 0 rest omega omega hw) in
+    let e13 : byte_at hi 5 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))))) 0 rest false = grind_qf only (hhi, unpack-lane-hi rows init r 5 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))))) w 0 rest omega omega hw) in
+    let e14 : byte_at hi 6 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))))))) 0 rest false = grind_qf only (hhi, unpack-lane-hi rows init r 6 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))))))) w 0 rest omega omega hw) in
+    let e15 : byte_at hi 7 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))))))) 0 rest false = grind_qf only (hhi, unpack-lane-hi rows init r 7 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))))))) w 0 rest omega omega hw) in
+    known.words_to_16_bytes.ensures.value ∙ list16-eq e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15
+
+pub unpack_row_sh0_or-returns {𝓁} : unpack_row_sh0_or-returns-goal {𝓁}
+unpack_row_sh0_or-returns known =
+    let rows = known.args.rows.now in
+    let init = known.args.init.now in
+    let r = known.args.r in
+    let rest = known.args.rest in
+    let w = known.element-rows.value in
+    let hw = elem-eq-at rows r w (omega known.requires) known.element-rows.is in
+    let i0 = known.load_u64_le.result in
+    let v0 = known.unpack_half_sh0.result in
+    let i1 = known.load_u64_le-2.result in
+    let v1 = known.unpack_half_sh0-2.result in
+    let hi0 = known.load_u64_le.ensures.value in
+    let hi1 = known.load_u64_le-2.ensures.value in
+    let hv0 = known.unpack_half_sh0.ensures.value in
+    let hv1 = known.unpack_half_sh0-2.ensures.value in
+    let lo = known.lo.result in
+    let hi = known.hi.result in
+    let hlo = known.lo.is in
+    let hhi = known.hi.is in
+    let hb = known.base.is in
+    let b = r * 16 in
+    let e0 : byte_at lo 0 ≡ unpack_byte rows init b 0 rest true = grind_qf only (hb, hlo, hi0, hv0, byte-at-bit_or i0 v0 0, unpack-lane-lo-or rows init r 0 b w 0 rest omega omega hw) in
+    let e1 : byte_at lo 1 ≡ unpack_byte rows init (suc b) 0 rest true = grind_qf only (hb, hlo, hi0, hv0, byte-at-bit_or i0 v0 1, unpack-lane-lo-or rows init r 1 (suc b) w 0 rest omega omega hw) in
+    let e2 : byte_at lo 2 ≡ unpack_byte rows init (suc (suc b)) 0 rest true = grind_qf only (hb, hlo, hi0, hv0, byte-at-bit_or i0 v0 2, unpack-lane-lo-or rows init r 2 (suc (suc b)) w 0 rest omega omega hw) in
+    let e3 : byte_at lo 3 ≡ unpack_byte rows init (suc (suc (suc b))) 0 rest true = grind_qf only (hb, hlo, hi0, hv0, byte-at-bit_or i0 v0 3, unpack-lane-lo-or rows init r 3 (suc (suc (suc b))) w 0 rest omega omega hw) in
+    let e4 : byte_at lo 4 ≡ unpack_byte rows init (suc (suc (suc (suc b)))) 0 rest true = grind_qf only (hb, hlo, hi0, hv0, byte-at-bit_or i0 v0 4, unpack-lane-lo-or rows init r 4 (suc (suc (suc (suc b)))) w 0 rest omega omega hw) in
+    let e5 : byte_at lo 5 ≡ unpack_byte rows init (suc (suc (suc (suc (suc b))))) 0 rest true = grind_qf only (hb, hlo, hi0, hv0, byte-at-bit_or i0 v0 5, unpack-lane-lo-or rows init r 5 (suc (suc (suc (suc (suc b))))) w 0 rest omega omega hw) in
+    let e6 : byte_at lo 6 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc b)))))) 0 rest true = grind_qf only (hb, hlo, hi0, hv0, byte-at-bit_or i0 v0 6, unpack-lane-lo-or rows init r 6 (suc (suc (suc (suc (suc (suc b)))))) w 0 rest omega omega hw) in
+    let e7 : byte_at lo 7 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc b))))))) 0 rest true = grind_qf only (hb, hlo, hi0, hv0, byte-at-bit_or i0 v0 7, unpack-lane-lo-or rows init r 7 (suc (suc (suc (suc (suc (suc (suc b))))))) w 0 rest omega omega hw) in
+    let e8 : byte_at hi 0 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc b)))))))) 0 rest true = grind_qf only (hb, hhi, hi1, hv1, byte-at-bit_or i1 v1 0, unpack-lane-hi-or rows init r 0 (suc (suc (suc (suc (suc (suc (suc (suc b)))))))) w 0 rest omega omega hw) in
+    let e9 : byte_at hi 1 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))) 0 rest true = grind_qf only (hb, hhi, hi1, hv1, byte-at-bit_or i1 v1 1, unpack-lane-hi-or rows init r 1 (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))) w 0 rest omega omega hw) in
+    let e10 : byte_at hi 2 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))) 0 rest true = grind_qf only (hb, hhi, hi1, hv1, byte-at-bit_or i1 v1 2, unpack-lane-hi-or rows init r 2 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))) w 0 rest omega omega hw) in
+    let e11 : byte_at hi 3 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))) 0 rest true = grind_qf only (hb, hhi, hi1, hv1, byte-at-bit_or i1 v1 3, unpack-lane-hi-or rows init r 3 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))) w 0 rest omega omega hw) in
+    let e12 : byte_at hi 4 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))))) 0 rest true = grind_qf only (hb, hhi, hi1, hv1, byte-at-bit_or i1 v1 4, unpack-lane-hi-or rows init r 4 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))))) w 0 rest omega omega hw) in
+    let e13 : byte_at hi 5 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))))) 0 rest true = grind_qf only (hb, hhi, hi1, hv1, byte-at-bit_or i1 v1 5, unpack-lane-hi-or rows init r 5 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))))) w 0 rest omega omega hw) in
+    let e14 : byte_at hi 6 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))))))) 0 rest true = grind_qf only (hb, hhi, hi1, hv1, byte-at-bit_or i1 v1 6, unpack-lane-hi-or rows init r 6 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b)))))))))))))) w 0 rest omega omega hw) in
+    let e15 : byte_at hi 7 ≡ unpack_byte rows init (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))))))) 0 rest true = grind_qf only (hb, hhi, hi1, hv1, byte-at-bit_or i1 v1 7, unpack-lane-hi-or rows init r 7 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc b))))))))))))))) w 0 rest omega omega hw) in
+    known.words_to_16_bytes.ensures.value ∙ list16-eq e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15
+
+pub merge_row-returns {𝓁} : merge_row-returns-goal {𝓁}
+merge_row-returns known =
+    let sky = known.args.sky.now in
+    let blk = known.args.block.now in
+    let r = known.args.r in
+    let s = known.element-sky.value in
+    let b = known.element-block.value in
+    let hs = elem-eq-at sky r s (omega known.requires) known.element-sky.is in
+    let hb = elem-eq-at blk r b (omega known.requires) known.element-block.is in
+    let hlo = known.merge_half_word-lo.ensures.value in
+    let hhi = known.merge_half_word-hi.ensures.value in
+    let lo = known.merge_half_word-lo.result in
+    let hi = known.merge_half_word-hi.result in
+    let base = r * 16 in
+    let e0 : byte_at lo 0 ≡ merge_byte sky blk base = grind_qf only (hlo, merge-lane-lo sky blk r 0 base s b omega omega hs hb) in
+    let e1 : byte_at lo 1 ≡ merge_byte sky blk (suc base) = grind_qf only (hlo, merge-lane-lo sky blk r 1 (suc base) s b omega omega hs hb) in
+    let e2 : byte_at lo 2 ≡ merge_byte sky blk (suc (suc base)) = grind_qf only (hlo, merge-lane-lo sky blk r 2 (suc (suc base)) s b omega omega hs hb) in
+    let e3 : byte_at lo 3 ≡ merge_byte sky blk (suc (suc (suc base))) = grind_qf only (hlo, merge-lane-lo sky blk r 3 (suc (suc (suc base))) s b omega omega hs hb) in
+    let e4 : byte_at lo 4 ≡ merge_byte sky blk (suc (suc (suc (suc base)))) = grind_qf only (hlo, merge-lane-lo sky blk r 4 (suc (suc (suc (suc base)))) s b omega omega hs hb) in
+    let e5 : byte_at lo 5 ≡ merge_byte sky blk (suc (suc (suc (suc (suc base))))) = grind_qf only (hlo, merge-lane-lo sky blk r 5 (suc (suc (suc (suc (suc base))))) s b omega omega hs hb) in
+    let e6 : byte_at lo 6 ≡ merge_byte sky blk (suc (suc (suc (suc (suc (suc base)))))) = grind_qf only (hlo, merge-lane-lo sky blk r 6 (suc (suc (suc (suc (suc (suc base)))))) s b omega omega hs hb) in
+    let e7 : byte_at lo 7 ≡ merge_byte sky blk (suc (suc (suc (suc (suc (suc (suc base))))))) = grind_qf only (hlo, merge-lane-lo sky blk r 7 (suc (suc (suc (suc (suc (suc (suc base))))))) s b omega omega hs hb) in
+    let e8 : byte_at hi 0 ≡ merge_byte sky blk (suc (suc (suc (suc (suc (suc (suc (suc base)))))))) = grind_qf only (hhi, merge-lane-hi sky blk r 0 (suc (suc (suc (suc (suc (suc (suc (suc base)))))))) s b omega omega hs hb) in
+    let e9 : byte_at hi 1 ≡ merge_byte sky blk (suc (suc (suc (suc (suc (suc (suc (suc (suc base))))))))) = grind_qf only (hhi, merge-lane-hi sky blk r 1 (suc (suc (suc (suc (suc (suc (suc (suc (suc base))))))))) s b omega omega hs hb) in
+    let e10 : byte_at hi 2 ≡ merge_byte sky blk (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc base)))))))))) = grind_qf only (hhi, merge-lane-hi sky blk r 2 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc base)))))))))) s b omega omega hs hb) in
+    let e11 : byte_at hi 3 ≡ merge_byte sky blk (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc base))))))))))) = grind_qf only (hhi, merge-lane-hi sky blk r 3 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc base))))))))))) s b omega omega hs hb) in
+    let e12 : byte_at hi 4 ≡ merge_byte sky blk (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc base)))))))))))) = grind_qf only (hhi, merge-lane-hi sky blk r 4 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc base)))))))))))) s b omega omega hs hb) in
+    let e13 : byte_at hi 5 ≡ merge_byte sky blk (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc base))))))))))))) = grind_qf only (hhi, merge-lane-hi sky blk r 5 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc base))))))))))))) s b omega omega hs hb) in
+    let e14 : byte_at hi 6 ≡ merge_byte sky blk (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc base)))))))))))))) = grind_qf only (hhi, merge-lane-hi sky blk r 6 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc base)))))))))))))) s b omega omega hs hb) in
+    let e15 : byte_at hi 7 ≡ merge_byte sky blk (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc base))))))))))))))) = grind_qf only (hhi, merge-lane-hi sky blk r 7 (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc base))))))))))))))) s b omega omega hs hb) in
+    known.words_to_16_bytes.ensures.value ∙ list16-eq e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15
+
+pub pack_nibbles_from_u8_rows-returns {𝓁} : pack_nibbles_from_u8_rows-returns-goal {𝓁}
+pack_nibbles_from_u8_rows-returns known =
+    elim known.if-shift-eq4.branch [
+      | inl w ↦
+          let hr : w.loop-r4.r4 ≡ 256 = grind_qf only (w.loop-r4.invariant, w.loop-r4-test.is) in
+          let h1 : w.loop-r4.rows ≡ pack_rows known.args.light.now 4 w.loop-r4.r4 = grind_qf only (w.loop-r4.invariant) in
+          let h : known.if-shift-eq4.rows ≡ pack_rows known.args.light.now known.args.shift 256 =
+              w.rows-is ∙ h1 ∙ ap (pack_rows known.args.light.now 4) hr
+              ∙ ap (λ sh. pack_rows known.args.light.now sh 256) (sym w.if-shift-eq4.is) in
+          let hl = ap length h ∙ length-pack_rows known.args.light.now known.args.shift 256 in
+          grind_qf only (known.if-len-ne4096.is, known.len.ensures.value, known.if-shift-ge8.is, h, hl)
+      | inr w ↦
+          elim w.if-shift-eq0.branch [
+            | inl w0 ↦
+                let hr : w0.loop-r0.r0 ≡ 256 = grind_qf only (w0.loop-r0.invariant, w0.loop-r0-test.is) in
+                let h1 : w0.loop-r0.rows ≡ pack_rows known.args.light.now 0 w0.loop-r0.r0 = grind_qf only (w0.loop-r0.invariant) in
+                let h : known.if-shift-eq4.rows ≡ pack_rows known.args.light.now known.args.shift 256 =
+                    w.rows-is ∙ w0.rows-is ∙ h1 ∙ ap (pack_rows known.args.light.now 0) hr
+                    ∙ ap (λ sh. pack_rows known.args.light.now sh 256) (sym w0.if-shift-eq0.is) in
+                let hl = ap length h ∙ length-pack_rows known.args.light.now known.args.shift 256 in
+                grind_qf only (known.if-len-ne4096.is, known.len.ensures.value, known.if-shift-ge8.is, h, hl)
+            | inr wr ↦
+                let hr : wr.loop-r.r ≡ 256 = grind_qf only (wr.loop-r.invariant, wr.loop-r-test.is) in
+                let h1 : wr.loop-r.rows ≡ pack_rows known.args.light.now known.args.shift wr.loop-r.r = grind_qf only (wr.loop-r.invariant) in
+                let h : known.if-shift-eq4.rows ≡ pack_rows known.args.light.now known.args.shift 256 =
+                    w.rows-is ∙ wr.rows-is ∙ h1 ∙ ap (pack_rows known.args.light.now known.args.shift) hr in
+                let hl = ap length h ∙ length-pack_rows known.args.light.now known.args.shift 256 in
+                grind_qf only (known.if-len-ne4096.is, known.len.ensures.value, known.if-shift-ge8.is, h, hl)
+          ]
+    ]
+
+pub classify_and_pack_strided_section-loop-rv-preserved {𝓁} : classify_and_pack_strided_section-loop-rv-preserved-goal {𝓁}
+classify_and_pack_strided_section-loop-rv-preserved known =
+    let hdist = fold-u64-or-dist known.loop-rv.diff_u64 known.pack_planes_64-sky.result.2 in
+    let hlt = ltb-of-lt known.loop-rv.rv known.valid_rows.result known.loop-rv-test.is in
+    grind_qf (known.loop-rv.invariant, known.loop-rv-test.is, known.valid_rows.is,
+        known.strided_row_offset-p.ensures.value, known.pack_planes_64-sky.ensures.value,
+        known.diff_u64.is, known.push-2.ensures.value, known.push-3.ensures.value,
+        known.rv.is, hdist, hlt)
 
 pub classify_and_pack_strided_section-returns {𝓁} : classify_and_pack_strided_section-returns-goal {𝓁}
 classify_and_pack_strided_section-returns known =
-    let hr : known.loop-r.r ≡ 256 = grind_qf (known.loop-r.invariant, known.loop-r-test.is) in
+    let hr : known.loop-rf.rf ≡ 256 = grind_qf (known.loop-rf.invariant, known.loop-rf-test.is) in
     let hne0 : eqb known.args.valid_y 0 ≡ false = grind_qf known.if-valid_y-eq0.is in
     let hbounds : known.args.base + (known.args.valid_y - 1) * known.args.y_stride + 15 * known.args.z_stride + 16 ≤ length known.args.light.now =
         grind_qf (known.check_strided_bounds.ensures.value, known.if-not-check_strided_bounds.is, known.len.ensures.value) in
     let hb : known.args.base < length known.args.light.now = omega hbounds in
     let hf : known.element-light.value ≡ at known.args.light.now known.args.base =
         elem-eq-at known.args.light.now known.args.base known.element-light.value hb known.element-light.is in
-    let hsky_r : known.loop-r.sky_rows ≡ strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 4 known.loop-r.r =
-        grind_qf known.loop-r.invariant in
-    let hblk_r : known.loop-r.block_rows ≡ strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 0 known.loop-r.r =
-        grind_qf known.loop-r.invariant in
-    let hdiff_r : known.loop-r.diff_byte ≡ strided_diff_prefix known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte known.element-light.value known.loop-r.r =
-        grind_qf known.loop-r.invariant in
-    let hsky : known.loop-r.sky_rows ≡ strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 4 256 =
+    let hsky_r : known.loop-rf.sky_rows ≡ strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 4 known.loop-rf.rf =
+        grind_qf known.loop-rf.invariant in
+    let hblk_r : known.loop-rf.block_rows ≡ strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 0 known.loop-rf.rf =
+        grind_qf known.loop-rf.invariant in
+    let hdiff_r : known.loop-rf.diff_byte ≡ strided_diff_prefix known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte known.element-light.value known.loop-rf.rf =
+        grind_qf known.loop-rf.invariant in
+    let hsky : known.loop-rf.sky_rows ≡ strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 4 256 =
         hsky_r ∙ ap (strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 4) hr in
-    let hblk : known.loop-r.block_rows ≡ strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 0 256 =
+    let hblk : known.loop-rf.block_rows ≡ strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 0 256 =
         hblk_r ∙ ap (strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 0) hr in
-    let hdiff : known.loop-r.diff_byte ≡ strided_diff_prefix known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte (at known.args.light.now known.args.base) 256 =
+    let hdiff : known.loop-rf.diff_byte ≡ strided_diff_prefix known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte (at known.args.light.now known.args.base) 256 =
         hdiff_r
-        ∙ ap (λ f. strided_diff_prefix known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte f known.loop-r.r) hf
+        ∙ ap (λ f. strided_diff_prefix known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte f known.loop-rf.rf) hf
         ∙ ap (strided_diff_prefix known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte (at known.args.light.now known.args.base)) hr in
     let hlen_sky = ap length hsky ∙ length-strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 4 256 in
     let hlen_blk = ap length hblk ∙ length-strided_rows known.args.light.now known.args.base known.args.y_stride known.args.z_stride known.args.valid_y known.args.fill_byte 0 256 in
     grind_qf (known.if-valid_y-gt16.is, hbounds, hlen_sky, hlen_blk, hf, hne0, hdiff, hsky, hblk)
+
+pub unpack_nibble_rows_to_u8-loop-r4o-preserved {𝓁} : unpack_nibble_rows_to_u8-loop-r4o-preserved-goal {𝓁}
+unpack_nibble_rows_to_u8-loop-r4o-preserved known =
+    let h = unpack-span known.args.rows.now known.args.init.now known.args.shift known.args.rest known.args.or (known.loop-r4o.r4o * 16) 16 in
+    grind_qf (known.loop-r4o.invariant, known.loop-r4o-test.is, known.if-shift-eq4.is, known.if-or.is,
+        known.r4o.is, known.unpack_row_sh4_or-bytes.ensures.value, known.append_bytes.ensures.value, h)
+
+pub unpack_nibble_rows_to_u8-loop-r4s-preserved {𝓁} : unpack_nibble_rows_to_u8-loop-r4s-preserved-goal {𝓁}
+unpack_nibble_rows_to_u8-loop-r4s-preserved known =
+    let h = unpack-span known.args.rows.now known.args.init.now known.args.shift known.args.rest known.args.or (known.loop-r4s.r4s * 16) 16 in
+    grind_qf (known.loop-r4s.invariant, known.loop-r4s-test.is, known.if-shift-eq4.is, known.if-or.is,
+        known.r4s.is, known.unpack_row_sh4_set-bytes.ensures.value, known.append_bytes-else-or.ensures.value, h)
+
+pub unpack_nibble_rows_to_u8-loop-r0o-preserved {𝓁} : unpack_nibble_rows_to_u8-loop-r0o-preserved-goal {𝓁}
+unpack_nibble_rows_to_u8-loop-r0o-preserved known =
+    let h = unpack-span known.args.rows.now known.args.init.now known.args.shift known.args.rest known.args.or (known.loop-r0o.r0o * 16) 16 in
+    grind_qf (known.loop-r0o.invariant, known.loop-r0o-test.is, known.if-shift-eq0.is, known.if-or-then-shift-eq0.is,
+        known.r0o.is, known.unpack_row_sh0_or-bytes.ensures.value, known.append_bytes-then-or.ensures.value, h)
+
+pub unpack_nibble_rows_to_u8-loop-r0s-preserved {𝓁} : unpack_nibble_rows_to_u8-loop-r0s-preserved-goal {𝓁}
+unpack_nibble_rows_to_u8-loop-r0s-preserved known =
+    let h = unpack-span known.args.rows.now known.args.init.now known.args.shift known.args.rest known.args.or (known.loop-r0s.r0s * 16) 16 in
+    grind_qf (known.loop-r0s.invariant, known.loop-r0s-test.is, known.if-shift-eq0.is, known.if-or-then-shift-eq0.is,
+        known.r0s.is, known.unpack_row_sh0_set-bytes.ensures.value, known.append_bytes-else-or-2.ensures.value, h)
+
+pub unpack_nibble_rows_to_u8-loop-r-preserved {𝓁} : unpack_nibble_rows_to_u8-loop-r-preserved-goal {𝓁}
+unpack_nibble_rows_to_u8-loop-r-preserved known =
+    let h = unpack-span known.args.rows.now known.args.init.now known.args.shift known.args.rest known.args.or (known.loop-r.r * 16) 16 in
+    grind_qf (known.loop-r.invariant, known.loop-r-test.is,
+        known.r.is, known.unpack_row-bytes.ensures.value, known.append_bytes-else-shift-eq0.ensures.value, h)
+
+pub merge_nibble_rows-loop-r-preserved {𝓁} : merge_nibble_rows-loop-r-preserved-goal {𝓁}
+merge_nibble_rows-loop-r-preserved known =
+    let h = merge-span known.args.sky.now known.args.block.now (known.loop-r.r * 16) 16 in
+    grind_qf (known.loop-r.invariant, known.loop-r-test.is, known.r.is,
+        known.merge_row-bytes.ensures.value, known.append_bytes.ensures.value, h)
