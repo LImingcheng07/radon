@@ -1,0 +1,442 @@
+//@ export
+#[total]
+pub fn or_byte_slice(xs: &[u8], mask: u8) -> Vec<u8>
+    ensures { (length result ≡ length xs.now) × (result ≡ specs.masked xs.now mask (length xs.now)) }
+{
+    let mut out: Vec<u8> = Vec::with_capacity(xs.len());
+    let mut i: usize = 0;
+    while i < xs.len() {
+        out.push(xs[i] | mask);
+        i += 1;
+    }
+    out
+}
+
+#[total]
+fn square(a: u32, b: u32) -> u32
+    ensures { result ≡ (((a + 4294967296 - b) % 4294967296) ^ 2) % 4294967296 }
+{
+    let d = a.wrapping_sub(b);
+    d.wrapping_mul(d)
+}
+
+//@ export
+#[total]
+pub fn horizontal_sq_12_i32(xs: &[u32], zs: &[u32], x: u32, z: u32) -> Option<Vec<u32>>
+    ensures {
+        elim result [
+          | Some v ↦ (length xs.now ≡ 12) × (length zs.now ≡ 12) × (length v ≡ 12)
+              × (v ≡ specs.horizontal xs.now zs.now x z 12)
+          | None ↦ (length xs.now ≢ 12) ⊎ (length zs.now ≢ 12)
+        ]
+    }
+{
+    if xs.len() != 12 { return None; }
+    if zs.len() != 12 { return None; }
+    let mut out: Vec<u32> = Vec::with_capacity(12);
+    let mut i: usize = 0;
+    while i < 12 {
+        out.push(square(xs[i], x).wrapping_add(square(zs[i], z)));
+        i += 1;
+    }
+    Some(out)
+}
+
+// Four is the fixed-length, allocation-free ABI for four (distance, slot) pairs.
+// Decode a key k with slot = k % 16 and signed bits = (k / 16) XOR 0x80000000.
+#[derive(Drop)]
+pub struct Four {
+    pub a: u64,
+    pub b: u64,
+    pub c: u64,
+    pub d: u64,
+}
+
+#[total]
+fn insert(a: u64, b: u64, c: u64, d: u64, k: u64, n: usize) -> Four
+    requires {
+        specs.valid n a b c d × (k < 68719476736) × (k % 16 ≡ n)
+    }
+    ensures {
+        specs.valid (n + 1) result.a result.b result.c result.d
+        × ((result.a, (result.b, (result.c, result.d))) ≡ specs.place k a b c d)
+    }
+{
+    if k < a { return Four { a: k, b: a, c: b, d: c }; }
+    if k < b { return Four { a, b: k, c: b, d: c }; }
+    if k < c { return Four { a, b, c: k, d: c }; }
+    if k < d { return Four { a, b, c, d: k }; }
+    Four { a, b, c, d }
+}
+
+/// Inputs are i32 bit patterns. Ties use increasing input index. Horizon supplies
+/// the slots in reverse order and maps the returned indices back to vanilla slots.
+//@ export
+#[total]
+pub fn closest4_12_i32(ys: &[u32], hs: &[u32], y: u32) -> Option<Four>
+    ensures {
+        elim result [
+          | Some v ↦ (length ys.now ≡ 12) × (length hs.now ≡ 12)
+              × ((v.a, (v.b, (v.c, v.d))) ≡ specs.top ys.now hs.now y 12)
+              × (v.a < v.b) × (v.b < v.c) × (v.c < v.d) × (v.d < 68719476736)
+              × (v.a % 16 < 12) × (v.b % 16 < 12) × (v.c % 16 < 12) × (v.d % 16 < 12)
+              × (length [ v.a, v.b, v.c, v.d ] ≡ 4)
+          | None ↦ (length ys.now ≢ 12) ⊎ (length hs.now ≢ 12)
+        ]
+    }
+{
+    if ys.len() != 12 { return None; }
+    if hs.len() != 12 { return None; }
+    let mut best = Four { a: 68719476736, b: 68719476737, c: 68719476738, d: 68719476739 };
+    let mut i: usize = 0;
+    while i < 12 {
+        let dist = square(ys[i], y).wrapping_add(hs[i]);
+        let biased = dist.wrapping_add(2147483648u32);
+        let k = (biased as u64) * 16 + (i as u64);
+        best = insert(best.a, best.b, best.c, best.d, k, i);
+        i += 1;
+    }
+    Some(best)
+}
+
+// Check a*b + c in unbounded arithmetic before doing either operation.
+#[total]
+fn fits(a: usize, b: usize, c: usize, len: usize) -> bool
+    ensures { elim result [ true ↦ a * b + c ≤ len | false ↦ len < a * b + c ] }
+{
+    if c > len { return false; }
+    if a > 0 {
+        if b > (len - c) / a { return false; }
+    }
+    true
+}
+
+#[total]
+fn plane_fits(w: usize, x: usize, z: usize, len: usize) -> bool
+    ensures {
+        elim result [
+          | true ↦ (x + 16 ≤ w) × (z + 16 ≤ w) × ((z + 15) * w + x + 16 ≤ len)
+          | false ↦ (w < x + 16) ⊎ (w < z + 16) ⊎ (len < (z + 15) * w + x + 16)
+        ]
+    }
+{
+    if w < 16 { return false; }
+    if x > w - 16 { return false; }
+    if z > w - 16 { return false; }
+    fits(z + 15, w, x + 16, len)
+}
+
+#[total]
+fn chunk_fits(w: usize, x: usize, z: usize, top: usize, len: usize) -> bool
+    ensures {
+        elim result [
+          | true ↦ specs.covered w x z top len (2 ^ usize_bits)
+          | false ↦ specs.outside w x z top len (2 ^ usize_bits)
+        ]
+    }
+{
+    if !plane_fits(w, x, z, len) { return false; }
+    if !fits(w, w, 0, usize::MAX) { return false; }
+    fits(top, w * w, (z + 15) * w + x + 16, len)
+}
+
+#[total]
+fn inside(i: usize, w: usize, x: usize, z: usize, lo: usize, hi: usize) -> bool
+    requires { (x + 16 ≤ w) × (z + 16 ≤ w) }
+    ensures {
+        (result ≡ specs.inside i w x z lo hi)
+        × (result ≡ true → (x ≤ i % w) × (i % w < x + 16)
+          × (z ≤ (i / w) % w) × ((i / w) % w < z + 16)
+          × (lo ≤ (i / w) / w) × ((i / w) / w ≤ hi))
+    }
+{
+    let u = i % w;
+    let v = (i / w) % w;
+    let h = (i / w) / w;
+    u >= x && u < x + 16 && v >= z && v < z + 16 && h >= lo && h <= hi
+}
+
+/// A zero mask or an empty range is a no-op even for an invalid origin.
+//@ export
+#[total]
+pub fn or_chunk_layers_16x16(
+    dst: &[u8], w: usize, x: usize, z: usize, lo: usize, end: usize, mask: u8,
+) -> Option<Vec<u8>>
+    ensures {
+        elim result [
+          | Some v ↦ (length v ≡ length dst.now)
+              × ((((end ≤ lo) ⊎ (mask ≡ 0)) × (v ≡ dst.now))
+              ⊎ ((lo < end) × (0 < mask) × specs.covered w x z (end - 1) (length dst.now) (2 ^ usize_bits)
+                   × (v ≡ specs.layers dst.now w x z lo (end - 1) mask (length dst.now))))
+          | None ↦ (lo < end) × (0 < mask) × specs.outside w x z (end - 1) (length dst.now) (2 ^ usize_bits)
+        ]
+    }
+{
+    if lo >= end { return Some(dst.to_vec()); }
+    if mask == 0 { return Some(dst.to_vec()); }
+    let hi = end - 1;
+    if !chunk_fits(w, x, z, hi, dst.len()) { return None; }
+    let mut out: Vec<u8> = Vec::with_capacity(dst.len());
+    let mut i: usize = 0;
+    while i < dst.len() {
+        let b = dst[i];
+        if inside(i, w, x, z, lo, hi) {
+            out.push(b | mask);
+        } else {
+            out.push(b);
+        }
+        i += 1;
+    }
+    Some(out)
+}
+
+#[total]
+fn emit_row(src: &[u32], base: usize) -> u16
+    requires { base + 16 ≤ length src.now }
+    ensures { result ≡ specs.emit src.now base 16 }
+{
+    let mut mask = 0u16;
+    let mut j: usize = 0;
+    while j < 16 {
+        if src[base + j] > 65535 {
+            mask |= 1u16 << (j as u32);
+        }
+        j += 1;
+    }
+    mask
+}
+
+#[derive(Drop)]
+pub struct Scatter {
+    pub states: Vec<u16>,
+    pub masks: Vec<u16>,
+    pub any: bool,
+}
+
+/// Narrow into a strided region and summarize the high words of all 256 rows.
+//@ export
+#[total]
+pub fn scatter_narrow_section_u32_to_u16(
+    src: &[u32], dst: &[u16], w: usize, x: usize, z: usize, y: usize,
+) -> Option<Scatter>
+    ensures {
+        elim result [
+          | Some v ↦ (length src.now ≡ 4096)
+              × specs.covered w x z (y + 15) (length dst.now) (2 ^ usize_bits)
+              × (length v.states ≡ length dst.now)
+              × (v.states ≡ specs.scattered src.now dst.now w x z y (length dst.now))
+              × (length v.masks ≡ 256) × (v.masks ≡ specs.masks src.now 256)
+              × (v.any ≡ not (eqb (specs.union src.now 256) 0))
+          | None ↦ (length src.now ≢ 4096) ⊎ (2 ^ usize_bits ≤ y + 15)
+              ⊎ specs.outside w x z (y + 15) (length dst.now) (2 ^ usize_bits)
+        ]
+    }
+{
+    if src.len() != 4096 { return None; }
+    if y > usize::MAX - 15 { return None; }
+    if !chunk_fits(w, x, z, y + 15, dst.len()) { return None; }
+
+    let mut states: Vec<u16> = Vec::with_capacity(dst.len());
+    let mut i: usize = 0;
+    while i < dst.len() {
+        if inside(i, w, x, z, y, y + 15) {
+            let j = ((i / w) / w - y) * 256 + ((i / w) % w - z) * 16 + (i % w - x);
+            states.push((src[j] & 65535u32) as u16);
+        } else {
+            states.push(dst[i]);
+        }
+        i += 1;
+    }
+
+    let mut masks: Vec<u16> = Vec::with_capacity(256);
+    let mut combined = 0u16;
+    let mut r: usize = 0;
+    while r < 256 {
+        let mask = emit_row(src, r * 16);
+        masks.push(mask);
+        combined |= mask;
+        r += 1;
+    }
+    Some(Scatter { states, masks, any: combined != 0 })
+}
+
+// Face lookups are lazy: unshaped, dampened, transparent and previously
+// stopped cells cannot cause a spurious rejection for a missing table entry.
+#[total]
+fn face(table: &[u8], types: usize, down: u8, a: u16, b: u16) -> u8
+    ensures { result ≡ specs.face table.now types down a b }
+{
+    if (a | b) < 16 { return 0; }
+    let row = (a >> 4u32) as usize;
+    let col = (b >> 4u32) as usize;
+    if table.len() == 0 { return 2; }
+    if !fits(row, types, col, table.len() - 1) { return 2; }
+    if (table[row * types + col] & down) == 0 { 0 } else { 1 }
+}
+
+#[total]
+fn flag(flags: &[u8], i: usize) -> u8
+    ensures { result ≡ specs.flag flags.now i }
+{
+    if i < flags.len() { flags[i] } else { 0 }
+}
+
+#[total]
+fn check_faces(f: u8, upper: u8, y: usize, start: usize) -> bool
+    ensures { result ≡ specs.check_faces f upper y start }
+{
+    if (f & 3) == 2 { return true; }
+    if y == start { return (upper & 2) != 0; }
+    y % 16 == 0 && (upper & 3) == 2
+}
+
+#[total]
+fn edge(
+    table: &[u8], types: usize, down: u8, f: u8, upper: u8,
+    y: usize, start: usize, a: u16, b: u16,
+) -> u8
+    ensures { result ≡ specs.edge table.now types down f upper y start a b }
+{
+    if (f & 1) == 0 && (b & 15) != 0 { return 1; }
+    if check_faces(f, upper, y, start) { face(table, types, down, a, b) } else { 0 }
+}
+
+// start is the top cell, which is never itself lit. A stop on the edge
+// y -> y-1 records y. Once stopped the state remains fixed.
+#[total]
+fn sample(
+    states: &[u16], flags: &[u8], table: &[u8], types: usize, down: u8,
+    start: usize, stride: usize, col: usize, y: usize,
+) -> u8
+    requires { (0 < y) × (y ≤ start) × (start * stride + col < length states.now) }
+    ensures { result ≡ specs.sample states.now flags.now table.now types down start stride col y }
+{
+    let f = flag(flags, (y - 1) / 16);
+    let upper = flag(flags, y / 16);
+    let a = states[y * stride + col];
+    let b = states[(y - 1) * stride + col];
+    edge(table, types, down, f, upper, y, start, a, b)
+}
+
+#[total]
+fn column(
+    states: &[u16], flags: &[u8], table: &[u8], types: usize, down: u8,
+    start: usize, stride: usize, col: usize,
+) -> (usize, u8)
+    requires { (start ≡ 0) ⊎ (start * stride + col < length states.now) }
+    ensures {
+        (result.0 ≤ start)
+        × ((result.0, result.1) ≡ specs.scan states.now flags.now table.now types down start stride col start)
+    }
+{
+    let mut y = start;
+    let mut status = 0u8;
+    let mut i: usize = 0;
+    while i < start {
+        if status == 0 {
+            status = sample(states, flags, table, types, down, start, stride, col, y);
+            if status == 0 { y -= 1; }
+        }
+        i += 1;
+    }
+    (y, status)
+}
+
+#[total]
+fn column_address(w: usize, x: usize, z: usize, j: usize, len: usize) -> usize
+    requires { (z + 16 ≤ w) × (j < 256) × ((z + 15) * w + x + 16 ≤ len) }
+    ensures { (result ≡ specs.col w x z j) × (result < (z + 15) * w + x + 16) }
+{
+    (z + j / 16) * w + x + j % 16
+}
+
+#[total]
+fn apply_sky(light: &[u8], lows: &[usize], w: usize, x: usize, z: usize, start: usize) -> Vec<u8>
+    requires { (x + 16 ≤ w) × (z + 16 ≤ w) × (length lows.now ≡ 256) }
+    ensures {
+        (length result ≡ length light.now)
+        × (result ≡ specs.lit light.now lows.now w x z start (length light.now))
+    }
+{
+    let mut out: Vec<u8> = Vec::with_capacity(light.len());
+    let mut i: usize = 0;
+    while i < light.len() {
+        let mut b = light[i];
+        if inside(i, w, x, z, 0, start) {
+            let j = ((i / w) % w - z) * 16 + (i % w - x);
+            let y = (i / w) / w;
+            if lows[j] <= y && y < start {
+                b |= 240;
+            }
+        }
+        out.push(b);
+        i += 1;
+    }
+    out
+}
+
+#[total]
+fn sky_fits(
+    w: usize, x: usize, z: usize, start: usize,
+    nl: usize, ns: usize, nb: usize, nf: usize,
+) -> bool
+    ensures {
+        elim result [
+          | true ↦ specs.sky_ok w x z start nl ns nb nf (2 ^ usize_bits)
+          | false ↦ specs.sky_bad w x z start nl ns nb nf (2 ^ usize_bits)
+        ]
+    }
+{
+    if !plane_fits(w, x, z, nl) { return false; }
+    if start == 0 { return true; }
+    if !chunk_fits(w, x, z, start, ns) { return false; }
+    if !chunk_fits(w, x, z, start, nb) { return false; }
+    (start - 1) / 16 < nf
+}
+
+#[derive(Drop)]
+pub struct Sky {
+    pub light: Vec<u8>,
+    pub lowest: Vec<usize>,
+    pub max_lowest: usize,
+}
+
+/// Returns the entire light image and exactly 256 lowest values in Z/X
+/// order. The caller scatters these rows into the validated lowest plane.
+//@ export
+#[total]
+pub fn scan_sky_chunk_16x16(
+    states: &[u16], light: &[u8], lowest_len: usize,
+    w: usize, x: usize, z: usize, start: usize,
+    flags: &[u8], table: &[u8], types: usize, down: u8,
+) -> Option<Sky>
+    ensures {
+        let f = specs.rays states.now flags.now table.now types down start w x z in
+        elim result [
+          | Some v ↦ specs.sky_ok w x z start lowest_len (length states.now) (length light.now) (length flags.now) (2 ^ usize_bits)
+              × specs.sky_image f light.now w x z start v.light v.lowest v.max_lowest
+          | None ↦ specs.sky_bad w x z start lowest_len (length states.now) (length light.now) (length flags.now) (2 ^ usize_bits)
+              ⊎ (specs.rejected f 256 ≡ true)
+        ]
+    }
+{
+    if !sky_fits(w, x, z, start, lowest_len, states.len(), light.len(), flags.len()) {
+        return None;
+    }
+    let stride = if start == 0 { 0 } else { w * w };
+    let mut lowest: Vec<usize> = Vec::with_capacity(256);
+    let mut max_lowest: usize = 0;
+    let mut rejected = false;
+    let mut j: usize = 0;
+    while j < 256 {
+        let col = column_address(w, x, z, j, lowest_len);
+        let (y, status) = column(states, flags, table, types, down, start, stride, col);
+        lowest.push(y);
+        if y > max_lowest { max_lowest = y; }
+        if status == 2 { rejected = true; }
+        j += 1;
+    }
+    if rejected { return None; }
+    let out = apply_sky(light, &lowest, w, x, z, start);
+    Some(Sky { light: out, lowest, max_lowest })
+}

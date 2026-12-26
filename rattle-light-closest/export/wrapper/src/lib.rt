@@ -1,0 +1,219 @@
+// Written by rattle-litewait export: C functions for the crate `horizon_rattle_light_closest`.
+// Rattle proved that they are safe to call with any arguments, as far as their types allow.
+//
+// An error gives a `status`: 1 is None or Err, 2 is text that isn't UTF-8, 3 is too little room for an output, whose
+// length then says how much it needs, and 4 is a number that stands for no variant.
+
+ghost { use Rattle.horizon_rattle_light_closest.specs as author_specs };
+ghost { from Rattle.horizon_rattle_light_closest.types use Four };
+ghost { from Rattle.horizon_rattle_light_closest.types use Scatter };
+ghost { from Rattle.horizon_rattle_light_closest.types use Sky };
+
+/// Copies all of `source`, or nothing if there is too little room.
+#[total]
+fn put<T: Copy>(source: &[T], to: &mut [T]) -> usize
+    ensures size { result ≡ length source.now }
+    ensures stored { length source.now ≤ length to.old → take (length source.now) to.new ≡ source.now }
+{
+    let size = source.len();
+    if size <= to.len() {
+        to.split_at_mut(size).0.copy_from_slice(source);
+    }
+    size
+}
+
+/// Whether the crate and these functions were proved when this library was made.
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_light_closest_is_proved() -> bool {
+    true
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleLightClosestOrByteSliceResult {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_light_closest_or_byte_slice(xs: &[u8], mask: u8, out_value: &mut [u8]) -> HorizonRattleLightClosestOrByteSliceResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : (List ℕ) = (take result.value_len out_value.new) in (length outcome ≡ length xs.now) × (outcome ≡ author_specs.masked xs.now mask (length xs.now)) }
+{
+    let rl_room_value = out_value.len();
+    let rl_it = horizon_rattle_light_closest::or_byte_slice(xs, mask);
+    let rl_value = rl_it;
+    let rl_size_value = put(rl_value.as_slice(), out_value);
+    HorizonRattleLightClosestOrByteSliceResult {
+        status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+        value_len: rl_size_value,
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleLightClosestHorizontalSq12I32Result {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_light_closest_horizontal_sq_12_i32(xs: &[u32], zs: &[u32], x: u32, z: u32, out_value: &mut [u32]) -> HorizonRattleLightClosestHorizontalSq12I32Result
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some v ↦ (length xs.now ≡ 12) × (length zs.now ≡ 12) × (length v ≡ 12) × (v ≡ author_specs.horizontal xs.now zs.now x z 12) | None ↦ (length xs.now ≢ 12) ⊎ (length zs.now ≢ 12) ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some v ↦ (length xs.now ≡ 12) × (length zs.now ≡ 12) × (length v ≡ 12) × (v ≡ author_specs.horizontal xs.now zs.now x z 12) | None ↦ (length xs.now ≢ 12) ⊎ (length zs.now ≢ 12) ] }
+{
+    let rl_room_value = out_value.len();
+    match horizon_rattle_light_closest::horizontal_sq_12_i32(xs, zs, x, z) {
+        Some(rl_it) => {
+            let rl_value = rl_it;
+            let rl_size_value = put(rl_value.as_slice(), out_value);
+            HorizonRattleLightClosestHorizontalSq12I32Result {
+                status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+                value_len: rl_size_value,
+            }
+        }
+        None => {
+            HorizonRattleLightClosestHorizontalSq12I32Result { status: 1, value_len: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleLightClosestClosest412I32Result {
+    pub status: u32,
+    pub value_a: u64,
+    pub value_b: u64,
+    pub value_c: u64,
+    pub value_d: u64,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_light_closest_closest4_12_i32(ys: &[u32], hs: &[u32], y: u32) -> HorizonRattleLightClosestClosest412I32Result
+    ensures status { result.status ≤ 1 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option Four = Some (record { a = result.value_a; b = result.value_b; c = result.value_c; d = result.value_d }) in elim outcome [ | Some v ↦ (length ys.now ≡ 12) × (length hs.now ≡ 12) × ((v.a, (v.b, (v.c, v.d))) ≡ author_specs.top ys.now hs.now y 12) × (v.a < v.b) × (v.b < v.c) × (v.c < v.d) × (v.d < 68719476736) × (v.a % 16 < 12) × (v.b % 16 < 12) × (v.c % 16 < 12) × (v.d % 16 < 12) × (length [ v.a, v.b, v.c, v.d ] ≡ 4) | None ↦ (length ys.now ≢ 12) ⊎ (length hs.now ≢ 12) ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option Four = None in elim outcome [ | Some v ↦ (length ys.now ≡ 12) × (length hs.now ≡ 12) × ((v.a, (v.b, (v.c, v.d))) ≡ author_specs.top ys.now hs.now y 12) × (v.a < v.b) × (v.b < v.c) × (v.c < v.d) × (v.d < 68719476736) × (v.a % 16 < 12) × (v.b % 16 < 12) × (v.c % 16 < 12) × (v.d % 16 < 12) × (length [ v.a, v.b, v.c, v.d ] ≡ 4) | None ↦ (length ys.now ≢ 12) ⊎ (length hs.now ≢ 12) ] }
+{
+    match horizon_rattle_light_closest::closest4_12_i32(ys, hs, y) {
+        Some(rl_it) => {
+            let horizon_rattle_light_closest::Four { a: rl_value_a, b: rl_value_b, c: rl_value_c, d: rl_value_d } = rl_it;
+            HorizonRattleLightClosestClosest412I32Result {
+                status: 0,
+                value_a: rl_value_a,
+                value_b: rl_value_b,
+                value_c: rl_value_c,
+                value_d: rl_value_d,
+            }
+        }
+        None => {
+            HorizonRattleLightClosestClosest412I32Result { status: 1, value_a: 0, value_b: 0, value_c: 0, value_d: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleLightClosestOrChunkLayers16x16Result {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_light_closest_or_chunk_layers_16x16(dst: &[u8], w: usize, x: usize, z: usize, lo: usize, end: usize, mask: u8, out_value: &mut [u8]) -> HorizonRattleLightClosestOrChunkLayers16x16Result
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some v ↦ (length v ≡ length dst.now) × ((((end ≤ lo) ⊎ (mask ≡ 0)) × (v ≡ dst.now)) ⊎ ((lo < end) × (0 < mask) × author_specs.covered w x z (end - 1) (length dst.now) (2 ^ usize_bits) × (v ≡ author_specs.layers dst.now w x z lo (end - 1) mask (length dst.now)))) | None ↦ (lo < end) × (0 < mask) × author_specs.outside w x z (end - 1) (length dst.now) (2 ^ usize_bits) ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some v ↦ (length v ≡ length dst.now) × ((((end ≤ lo) ⊎ (mask ≡ 0)) × (v ≡ dst.now)) ⊎ ((lo < end) × (0 < mask) × author_specs.covered w x z (end - 1) (length dst.now) (2 ^ usize_bits) × (v ≡ author_specs.layers dst.now w x z lo (end - 1) mask (length dst.now)))) | None ↦ (lo < end) × (0 < mask) × author_specs.outside w x z (end - 1) (length dst.now) (2 ^ usize_bits) ] }
+{
+    let rl_room_value = out_value.len();
+    match horizon_rattle_light_closest::or_chunk_layers_16x16(dst, w, x, z, lo, end, mask) {
+        Some(rl_it) => {
+            let rl_value = rl_it;
+            let rl_size_value = put(rl_value.as_slice(), out_value);
+            HorizonRattleLightClosestOrChunkLayers16x16Result {
+                status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+                value_len: rl_size_value,
+            }
+        }
+        None => {
+            HorizonRattleLightClosestOrChunkLayers16x16Result { status: 1, value_len: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleLightClosestScatterNarrowSectionU32ToU16Result {
+    pub status: u32,
+    pub value_states_len: usize,
+    pub value_masks_len: usize,
+    pub value_any: bool,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_light_closest_scatter_narrow_section_u32_to_u16(src: &[u32], dst: &[u16], w: usize, x: usize, z: usize, y: usize, out_value_states: &mut [u16], out_value_masks: &mut [u16]) -> HorizonRattleLightClosestScatterNarrowSectionU32ToU16Result
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option Scatter = Some (record { states = take result.value_states_len out_value_states.new; masks = take result.value_masks_len out_value_masks.new; any = result.value_any }) in elim outcome [ | Some v ↦ (length src.now ≡ 4096) × author_specs.covered w x z (y + 15) (length dst.now) (2 ^ usize_bits) × (length v.states ≡ length dst.now) × (v.states ≡ author_specs.scattered src.now dst.now w x z y (length dst.now)) × (length v.masks ≡ 256) × (v.masks ≡ author_specs.masks src.now 256) × (v.any ≡ not (eqb (author_specs.union src.now 256) 0)) | None ↦ (length src.now ≢ 4096) ⊎ (2 ^ usize_bits ≤ y + 15) ⊎ author_specs.outside w x z (y + 15) (length dst.now) (2 ^ usize_bits) ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option Scatter = None in elim outcome [ | Some v ↦ (length src.now ≡ 4096) × author_specs.covered w x z (y + 15) (length dst.now) (2 ^ usize_bits) × (length v.states ≡ length dst.now) × (v.states ≡ author_specs.scattered src.now dst.now w x z y (length dst.now)) × (length v.masks ≡ 256) × (v.masks ≡ author_specs.masks src.now 256) × (v.any ≡ not (eqb (author_specs.union src.now 256) 0)) | None ↦ (length src.now ≢ 4096) ⊎ (2 ^ usize_bits ≤ y + 15) ⊎ author_specs.outside w x z (y + 15) (length dst.now) (2 ^ usize_bits) ] }
+{
+    let rl_room_value_states = out_value_states.len();
+    let rl_room_value_masks = out_value_masks.len();
+    match horizon_rattle_light_closest::scatter_narrow_section_u32_to_u16(src, dst, w, x, z, y) {
+        Some(rl_it) => {
+            let horizon_rattle_light_closest::Scatter { states: rl_value_states, masks: rl_value_masks, any: rl_value_any } = rl_it;
+            let rl_size_value_states = put(rl_value_states.as_slice(), out_value_states);
+            let rl_size_value_masks = put(rl_value_masks.as_slice(), out_value_masks);
+            HorizonRattleLightClosestScatterNarrowSectionU32ToU16Result {
+                status: if rl_size_value_states <= rl_room_value_states && rl_size_value_masks <= rl_room_value_masks { 0 } else { 3 },
+                value_states_len: rl_size_value_states,
+                value_masks_len: rl_size_value_masks,
+                value_any: rl_value_any,
+            }
+        }
+        None => {
+            HorizonRattleLightClosestScatterNarrowSectionU32ToU16Result { status: 1, value_states_len: 0, value_masks_len: 0, value_any: false }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleLightClosestScanSkyChunk16x16Result {
+    pub status: u32,
+    pub value_light_len: usize,
+    pub value_lowest_len: usize,
+    pub value_max_lowest: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_light_closest_scan_sky_chunk_16x16(states: &[u16], light: &[u8], lowest_len: usize, w: usize, x: usize, z: usize, start: usize, flags: &[u8], table: &[u8], types: usize, down: u8, out_value_light: &mut [u8], out_value_lowest: &mut [usize]) -> HorizonRattleLightClosestScanSkyChunk16x16Result
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option Sky = Some (record { light = take result.value_light_len out_value_light.new; lowest = take result.value_lowest_len out_value_lowest.new; max_lowest = result.value_max_lowest }) in let f = author_specs.rays states.now flags.now table.now types down start w x z in elim outcome [ | Some v ↦ author_specs.sky_ok w x z start lowest_len (length states.now) (length light.now) (length flags.now) (2 ^ usize_bits) × author_specs.sky_image f light.now w x z start v.light v.lowest v.max_lowest | None ↦ author_specs.sky_bad w x z start lowest_len (length states.now) (length light.now) (length flags.now) (2 ^ usize_bits) ⊎ (author_specs.rejected f 256 ≡ true) ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option Sky = None in let f = author_specs.rays states.now flags.now table.now types down start w x z in elim outcome [ | Some v ↦ author_specs.sky_ok w x z start lowest_len (length states.now) (length light.now) (length flags.now) (2 ^ usize_bits) × author_specs.sky_image f light.now w x z start v.light v.lowest v.max_lowest | None ↦ author_specs.sky_bad w x z start lowest_len (length states.now) (length light.now) (length flags.now) (2 ^ usize_bits) ⊎ (author_specs.rejected f 256 ≡ true) ] }
+{
+    let rl_room_value_light = out_value_light.len();
+    let rl_room_value_lowest = out_value_lowest.len();
+    match horizon_rattle_light_closest::scan_sky_chunk_16x16(states, light, lowest_len, w, x, z, start, flags, table, types, down) {
+        Some(rl_it) => {
+            let horizon_rattle_light_closest::Sky { light: rl_value_light, lowest: rl_value_lowest, max_lowest: rl_value_max_lowest } = rl_it;
+            let rl_size_value_light = put(rl_value_light.as_slice(), out_value_light);
+            let rl_size_value_lowest = put(rl_value_lowest.as_slice(), out_value_lowest);
+            HorizonRattleLightClosestScanSkyChunk16x16Result {
+                status: if rl_size_value_light <= rl_room_value_light && rl_size_value_lowest <= rl_room_value_lowest { 0 } else { 3 },
+                value_light_len: rl_size_value_light,
+                value_lowest_len: rl_size_value_lowest,
+                value_max_lowest: rl_value_max_lowest,
+            }
+        }
+        None => {
+            HorizonRattleLightClosestScanSkyChunk16x16Result { status: 1, value_light_len: 0, value_lowest_len: 0, value_max_lowest: 0 }
+        }
+    }
+}

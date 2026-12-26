@@ -10,7 +10,11 @@ description = "Portable SIMD and runtime CPU dispatch for Horizon"
 # Cargo resolves optional manifests before feature selection.
 horizon_rattle_nibble = { path = "rattle-export", optional = true }
 
+[target.'cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))'.dependencies]
+horizon_rattle_light_closest = { path = "rattle-light-closest-export", optional = true }
+
 [features]
+rattle-light-closest-verified = ["dep:horizon_rattle_light_closest"]
 rattle-verified = ["dep:horizon_rattle_nibble"]
 
 [lints.clippy]
@@ -18,3 +22,7 @@ too_many_arguments = "allow"
 type_complexity = "allow"
 needless_range_loop = "allow"
 large_enum_variant = "allow"
+
+[[example]]
+name = "rattle_light_closest_bench"
+required-features = ["rattle-light-closest-verified"]

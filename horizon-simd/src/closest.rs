@@ -158,6 +158,15 @@ impl ClosestDispatch {
 /// using the cached runtime-detected ISA (honoring `HORIZON_SIMD`).
 #[inline]
 pub fn horizontal_sq_12_i32(xs: &[i32; 12], zs: &[i32; 12], x: i32, z: i32, out: &mut [i32; 12]) {
+    #[cfg(all(
+        feature = "rattle-light-closest-verified",
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_env = "gnu"
+    ))]
+    if let Some(verified) = crate::rattle_light_closest::Verified::detect() {
+        return verified.horizontal_sq_12_i32(xs, zs, x, z, out);
+    }
     ClosestDispatch::detect().horizontal_sq_12_i32(xs, zs, x, z, out);
 }
 
@@ -183,6 +192,15 @@ pub fn horizontal_sq_12_i32_with_isa(
 /// `distance <= distances[k]` insertion order.
 #[inline]
 pub fn closest4_12_i32(ys: &[i32; 12], horiz: &[i32; 12], y: i32) -> ([i32; 4], [u8; 4]) {
+    #[cfg(all(
+        feature = "rattle-light-closest-verified",
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_env = "gnu"
+    ))]
+    if let Some(verified) = crate::rattle_light_closest::Verified::detect() {
+        return verified.closest4_12_i32(ys, horiz, y);
+    }
     ClosestDispatch::detect().closest4_12_i32(ys, horiz, y)
 }
 

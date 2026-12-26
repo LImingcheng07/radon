@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>PROVED: horizon_rattle_light_closest, a proof report</title><style>
+:root{--paper:#fff;--ink:#1a2027;--soft:#55606c;--rule:#cfd5dc;--tint:#f4f6f8;--state:#1c6338;--gap:#8a4b00}
+.bad{--state:#a11d1d}.old{--state:#8a4b00}.part{--state:#8a4b00}
+@media (prefers-color-scheme:dark){
+:root{--paper:#14181d;--ink:#e4e8ec;--soft:#a3adb8;--rule:#38414b;--tint:#1c2229;--state:#7fcf9c;--gap:#e5b36a}
+.bad{--state:#ff9b93}.old{--state:#e5b36a}.part{--state:#e5b36a}}
+*{box-sizing:border-box}
+html{color-scheme:light dark;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:1.0625rem/1.55 Charter,"Bitstream Charter","Sitka Text",Cambria,serif}
+.page{max-width:66rem;margin:0 auto;padding:2.5rem 1.5rem 4rem}
+code,pre{font-family:ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;font-size:.86em}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+code{overflow-wrap:anywhere}
+a{color:inherit}
+a:focus-visible{outline:3px solid var(--state);outline-offset:2px}
+.skip{position:absolute;left:-99rem}.skip:focus{left:1rem;top:1rem;background:var(--paper);padding:.5rem}
+h1{font-size:1.25rem;font-weight:400;margin:0}
+h2{font-size:1.6rem;line-height:1.25;margin:3.5rem 0 .6rem;font-weight:600}
+h3{font-size:1.15rem;margin:2.2rem 0 .4rem;font-weight:600}
+h4{font-size:1rem;margin:1.1rem 0 .2rem;font-weight:600}
+p,ul{margin:.5rem 0;max-width:44rem}ul{padding-left:1.2rem}li{margin:.25rem 0}
+.state{border-left:.6rem solid var(--state);padding:.2rem 0 .3rem 1.4rem;margin:1.2rem 0 1.6rem}
+.word{color:var(--state);font-size:clamp(2.6rem,9vw,5rem);line-height:1.02;font-weight:700;letter-spacing:-.02em;margin:0}
+.state p:last-child{margin-bottom:0;font-size:1.15rem}
+.soft{color:var(--soft)}.small{font-size:.92rem}
+nav ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.2rem 1.6rem;max-width:none}
+.fn{border-top:1px solid var(--rule);padding-top:.2rem}
+.fn>pre,.block{background:var(--tint);padding:.7rem .9rem;margin:.5rem 0}
+table{border-collapse:collapse;width:100%;margin:.8rem 0}
+th,td{text-align:left;vertical-align:top;padding:.6rem 1.2rem .6rem 0;border-top:1px solid var(--rule)}
+th{font-weight:600}thead th{border-top:0;padding-bottom:.3rem}
+.hash{overflow-wrap:anywhere}.hash code{font-size:.8rem}
+.facing{table-layout:fixed}.facing td:first-child,.facing th:first-child{width:46%}
+.facing p{margin:0 0 .3rem}.facing ul{margin:0}
+.gap{color:var(--gap);font-weight:600}
+@media (max-width:42rem){.facing,.facing tbody,.facing tr,.facing td,.facing thead,.facing th{display:block;width:auto!important}
+.facing thead{position:absolute;left:-99rem}.facing td{padding-right:0}.facing td+td{border-top:0;padding-top:0}.page{padding:1.5rem 1rem 3rem}}
+@media print{:root{--paper:#fff;--ink:#000;--soft:#333;--rule:#999;--tint:#fff}.page{max-width:none;padding:0}nav,.skip{display:none}
+body{font-size:10.5pt}h2,h3,h4{break-after:avoid}tr,.state{break-inside:avoid}.fn>pre,.block{border:1px solid var(--rule)}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{margin:18mm}}
+</style></head>
+<body class=""><a class="skip" href="#promises">Go to the contracts</a><div class="page">
+<header><h1>Proof report for the library <strong>horizon_rattle_light_closest</strong></h1>
+<div class="state"><p class="word">PROVED</p><p>Rattle checked the proofs of this library. The contracts below hold for every input that they allow, given the assumptions below. Some checks only run on a whole program, so rely on them only through a program that verifies.</p></div>
+<p class="small soft"><code>rattle-litewait verify</code> ran for this page on 2026-12-26 at 13:15 (UTC).
+rattle-litewait 0.2.0. This page is about the files whose hashes are at its end, and says nothing of later ones.</p>
+<nav aria-label="On this page"><ul><li><a href="#promises">The contracts</a></li><li><a href="#limits">What is not claimed</a></li>
+<li><a href="#rests">What this rests on</a></li><li><a href="#words">Definitions</a></li><li><a href="#hashes">Versions and hashes</a></li></ul></nav></header><main>
+<section aria-labelledby="promises"><h2 id="promises">What each public function promises</h2><p>On the left is the contract as the author wrote it. On the right is our reading of it, made by fixed rules. If they seem to differ, the left one counts.</p>
+<section class="fn" aria-labelledby="f0"><h3 id="f0"><code>or_byte_slice</code></h3>
+<p class="small soft">src/lib.rt, line 3</p>
+<pre>pub fn or_byte_slice(xs: &amp;[u8], mask: u8) -&gt; Vec&lt;u8&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { (length result ≡ length xs.now) × (result ≡ specs.masked xs.now mask (length xs.now)) }</pre></td><td><p class="small soft">When it returns, this holds:</p><ul><li>The length of the result equals the length of <code>xs</code>.</li><li>The result equals (<code>specs.masked</code> of <code>xs</code>, <code>mask</code> and the length of <code>xs</code>).</li></ul><p class="small soft">Uses <a href="#words"><code>specs.masked</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul>
+<h4>How much the contract pins down</h4><p>We changed the code in small ways and proved it again. The proof rejected 100% of the changes that count. None slipped through.</p></section>
+<section class="fn" aria-labelledby="f1"><h3 id="f1"><code>horizontal_sq_12_i32</code></h3>
+<p class="small soft">src/lib.rt, line 25</p>
+<pre>pub fn horizontal_sq_12_i32(xs: &amp;[u32], zs: &amp;[u32], x: u32, z: u32) -&gt; Option&lt;Vec&lt;u32&gt;&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
+  | Some v ↦ (length xs.now ≡ 12) × (length zs.now ≡ 12) × (length v ≡ 12)
+      × (v ≡ specs.horizontal xs.now zs.now x z 12)
+  | None ↦ (length xs.now ≢ 12) ⊎ (length zs.now ≢ 12)
+] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.horizontal</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<section class="fn" aria-labelledby="f2"><h3 id="f2"><code>closest4_12_i32</code></h3>
+<p class="small soft">src/lib.rt, line 76</p>
+<pre>pub fn closest4_12_i32(ys: &amp;[u32], hs: &amp;[u32], y: u32) -&gt; Option&lt;Four&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
+  | Some v ↦ (length ys.now ≡ 12) × (length hs.now ≡ 12)
+      × ((v.a, (v.b, (v.c, v.d))) ≡ specs.top ys.now hs.now y 12)
+      × (v.a &lt; v.b) × (v.b &lt; v.c) × (v.c &lt; v.d) × (v.d &lt; 68719476736)
+      × (v.a % 16 &lt; 12) × (v.b % 16 &lt; 12) × (v.c % 16 &lt; 12) × (v.d % 16 &lt; 12)
+      × (length [ v.a, v.b, v.c, v.d ] ≡ 4)
+  | None ↦ (length ys.now ≢ 12) ⊎ (length hs.now ≢ 12)
+] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.top</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<section class="fn" aria-labelledby="f3"><h3 id="f3"><code>or_chunk_layers_16x16</code></h3>
+<p class="small soft">src/lib.rt, line 162</p>
+<pre>pub fn or_chunk_layers_16x16(
+    dst: &amp;[u8], w: usize, x: usize, z: usize, lo: usize, end: usize, mask: u8,
+) -&gt; Option&lt;Vec&lt;u8&gt;&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
+  | Some v ↦ (length v ≡ length dst.now)
+      × ((((end ≤ lo) ⊎ (mask ≡ 0)) × (v ≡ dst.now))
+      ⊎ ((lo &lt; end) × (0 &lt; mask) × specs.covered w x z (end - 1) (length dst.now) (2 ^ usize_bits)
+           × (v ≡ specs.layers dst.now w x z lo (end - 1) mask (length dst.now))))
+  | None ↦ (lo &lt; end) × (0 &lt; mask) × specs.outside w x z (end - 1) (length dst.now) (2 ^ usize_bits)
+] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.covered</code></a>, <a href="#words"><code>specs.layers</code></a>, <a href="#words"><code>specs.outside</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<section class="fn" aria-labelledby="f4"><h3 id="f4"><code>scatter_narrow_section_u32_to_u16</code></h3>
+<p class="small soft">src/lib.rt, line 219</p>
+<pre>pub fn scatter_narrow_section_u32_to_u16(
+    src: &amp;[u32], dst: &amp;[u16], w: usize, x: usize, z: usize, y: usize,
+) -&gt; Option&lt;Scatter&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
+  | Some v ↦ (length src.now ≡ 4096)
+      × specs.covered w x z (y + 15) (length dst.now) (2 ^ usize_bits)
+      × (length v.states ≡ length dst.now)
+      × (v.states ≡ specs.scattered src.now dst.now w x z y (length dst.now))
+      × (length v.masks ≡ 256) × (v.masks ≡ specs.masks src.now 256)
+      × (v.any ≡ not (eqb (specs.union src.now 256) 0))
+  | None ↦ (length src.now ≢ 4096) ⊎ (2 ^ usize_bits ≤ y + 15)
+      ⊎ specs.outside w x z (y + 15) (length dst.now) (2 ^ usize_bits)
+] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.covered</code></a>, <a href="#words"><code>specs.scattered</code></a>, <a href="#words"><code>specs.masks</code></a>, <a href="#words"><code>specs.union</code></a>, <a href="#words"><code>specs.outside</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<section class="fn" aria-labelledby="f5"><h3 id="f5"><code>scan_sky_chunk_16x16</code></h3>
+<p class="small soft">src/lib.rt, line 408</p>
+<pre>pub fn scan_sky_chunk_16x16(
+    states: &amp;[u16], light: &amp;[u8], lowest_len: usize,
+    w: usize, x: usize, z: usize, start: usize,
+    flags: &amp;[u8], table: &amp;[u8], types: usize, down: u8,
+) -&gt; Option&lt;Sky&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { let f = specs.rays states.now flags.now table.now types down start w x z in
+elim result [
+  | Some v ↦ specs.sky_ok w x z start lowest_len (length states.now) (length light.now) (length flags.now) (2 ^ usize_bits)
+      × specs.sky_image f light.now w x z start v.light v.lowest v.max_lowest
+  | None ↦ specs.sky_bad w x z start lowest_len (length states.now) (length light.now) (length flags.now) (2 ^ usize_bits)
+      ⊎ (specs.rejected f 256 ≡ true)
+] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;let&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.rays</code></a>, <a href="#words"><code>specs.sky_ok</code></a>, <a href="#words"><code>specs.sky_image</code></a>, <a href="#words"><code>specs.sky_bad</code></a>, <a href="#words"><code>specs.rejected</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<h3>Inside the crate</h3><p>These functions aren't public. Their contracts help to prove the ones above.</p>
+<div class="block"><pre>fn square(a: u32, b: u32) -&gt; u32
+    ensures { result ≡ (((a + 4294967296 - b) % 4294967296) ^ 2) % 4294967296 }</pre></div><div class="block"><pre>fn insert(a: u64, b: u64, c: u64, d: u64, k: u64, n: usize) -&gt; Four
+    requires { specs.valid n a b c d × (k &lt; 68719476736) × (k % 16 ≡ n) }
+    ensures { specs.valid (n + 1) result.a result.b result.c result.d
+× ((result.a, (result.b, (result.c, result.d))) ≡ specs.place k a b c d) }</pre></div><div class="block"><pre>fn fits(a: usize, b: usize, c: usize, len: usize) -&gt; bool
+    ensures { elim result [ true ↦ a * b + c ≤ len | false ↦ len &lt; a * b + c ] }</pre></div><div class="block"><pre>fn plane_fits(w: usize, x: usize, z: usize, len: usize) -&gt; bool
+    ensures { elim result [
+  | true ↦ (x + 16 ≤ w) × (z + 16 ≤ w) × ((z + 15) * w + x + 16 ≤ len)
+  | false ↦ (w &lt; x + 16) ⊎ (w &lt; z + 16) ⊎ (len &lt; (z + 15) * w + x + 16)
+] }</pre></div><div class="block"><pre>fn chunk_fits(w: usize, x: usize, z: usize, top: usize, len: usize) -&gt; bool
+    ensures { elim result [
+  | true ↦ specs.covered w x z top len (2 ^ usize_bits)
+  | false ↦ specs.outside w x z top len (2 ^ usize_bits)
+] }</pre></div><div class="block"><pre>fn inside(i: usize, w: usize, x: usize, z: usize, lo: usize, hi: usize) -&gt; bool
+    requires { (x + 16 ≤ w) × (z + 16 ≤ w) }
+    ensures { (result ≡ specs.inside i w x z lo hi)
+× (result ≡ true → (x ≤ i % w) × (i % w &lt; x + 16)
+  × (z ≤ (i / w) % w) × ((i / w) % w &lt; z + 16)
+  × (lo ≤ (i / w) / w) × ((i / w) / w ≤ hi)) }</pre></div><div class="block"><pre>fn emit_row(src: &amp;[u32], base: usize) -&gt; u16
+    requires { base + 16 ≤ length src.now }
+    ensures { result ≡ specs.emit src.now base 16 }</pre></div><div class="block"><pre>fn face(table: &amp;[u8], types: usize, down: u8, a: u16, b: u16) -&gt; u8
+    ensures { result ≡ specs.face table.now types down a b }</pre></div><div class="block"><pre>fn flag(flags: &amp;[u8], i: usize) -&gt; u8
+    ensures { result ≡ specs.flag flags.now i }</pre></div><div class="block"><pre>fn check_faces(f: u8, upper: u8, y: usize, start: usize) -&gt; bool
+    ensures { result ≡ specs.check_faces f upper y start }</pre></div><div class="block"><pre>fn edge(
+    table: &amp;[u8], types: usize, down: u8, f: u8, upper: u8,
+    y: usize, start: usize, a: u16, b: u16,
+) -&gt; u8
+    ensures { result ≡ specs.edge table.now types down f upper y start a b }</pre></div><div class="block"><pre>fn sample(
+    states: &amp;[u16], flags: &amp;[u8], table: &amp;[u8], types: usize, down: u8,
+    start: usize, stride: usize, col: usize, y: usize,
+) -&gt; u8
+    requires { (0 &lt; y) × (y ≤ start) × (start * stride + col &lt; length states.now) }
+    ensures { result ≡ specs.sample states.now flags.now table.now types down start stride col y }</pre></div><div class="block"><pre>fn column(
+    states: &amp;[u16], flags: &amp;[u8], table: &amp;[u8], types: usize, down: u8,
+    start: usize, stride: usize, col: usize,
+) -&gt; (usize, u8)
+    requires { (start ≡ 0) ⊎ (start * stride + col &lt; length states.now) }
+    ensures { (result.0 ≤ start)
+× ((result.0, result.1) ≡ specs.scan states.now flags.now table.now types down start stride col start) }</pre></div><div class="block"><pre>fn column_address(w: usize, x: usize, z: usize, j: usize, len: usize) -&gt; usize
+    requires { (z + 16 ≤ w) × (j &lt; 256) × ((z + 15) * w + x + 16 ≤ len) }
+    ensures { (result ≡ specs.col w x z j) × (result &lt; (z + 15) * w + x + 16) }</pre></div><div class="block"><pre>fn apply_sky(light: &amp;[u8], lows: &amp;[usize], w: usize, x: usize, z: usize, start: usize) -&gt; Vec&lt;u8&gt;
+    requires { (x + 16 ≤ w) × (z + 16 ≤ w) × (length lows.now ≡ 256) }
+    ensures { (length result ≡ length light.now)
+× (result ≡ specs.lit light.now lows.now w x z start (length light.now)) }</pre></div><div class="block"><pre>fn sky_fits(
+    w: usize, x: usize, z: usize, start: usize,
+    nl: usize, ns: usize, nb: usize, nf: usize,
+) -&gt; bool
+    ensures { elim result [
+  | true ↦ specs.sky_ok w x z start nl ns nb nf (2 ^ usize_bits)
+  | false ↦ specs.sky_bad w x z start nl ns nb nf (2 ^ usize_bits)
+] }</pre></div>
+</section>
+<section aria-labelledby="limits"><h2 id="limits">What is not claimed</h2><ul><li>That the contracts say what you want. The proof shows that the code does what they say, and only that.</li><li>That it won&#x27;t run out of stack or memory. That can stop it at any call, whatever a contract says.</li><li>Anything about its speed, how much memory it takes, or what leaks through timing.</li><li>Anything from tests. It has none, and <code>verify</code> wouldn&#x27;t run them.</li><li>Safety, if code that isn&#x27;t proved calls it. Only proved callers are known to meet each <code>requires</code>.</li><li>All that <code>rattle-litewait doubt</code> might find. Its last run was limited to some of the functions or changes.</li></ul></section>
+<section aria-labelledby="rests"><h2 id="rests">What this rests on</h2><h3>Axioms</h3>
+<p>None. The run listed no axiom.</p>
+<h3>Parts with no proof</h3>
+<p>The project's settings leave out no module, and this report found no foreign code.</p>
+<h3>Other crates of this project</h3><p>The same run proved <code>rattle_litewait_whole</code>. This page doesn't show their contracts. For those, run <code>rattle-litewait report</code> in each one's folder.</p>
+<h3>The standard library</h3><p>Its proofs weren't checked by this run. They came already checked in the bundle, so this trusts whoever made that. The hashes below name the bundle's list of its files. This page didn't compare the files with it; <code>rattle-litewait doctor</code> does.</p>
+<h3>The tools and the machine</h3><ul><li>AnTT, the proof checker, and the logic that says what a program does</li><li>Rattle&#x27;s front end, which turns the source and its contracts into what is proved. Its authors know of bugs there.</li><li>The compiler that ran. Its bytes aren&#x27;t themselves proved.</li><li>A model of the processor (x86-64-v3) and of Linux, and that nothing else changes the program&#x27;s memory</li></ul><p>Upstream's <code>rattle/docs/THREAT_MODEL.md</code> has the whole list, with the known holes.</p></section>
+<section aria-labelledby="words"><h2 id="words">Definitions</h2><p>A contract that says <code>specs.name</code> means what these files define. They are part of what you have to read, as a wrong definition makes a wrong promise. They are written in AnTT, Rattle's proof language.</p>
+<h3><code>specs/Lib.antt</code></h3><div class="block"><pre>from Prim.Native.Nat use bit_and, bit_or, bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌&lt;◌, ◌^◌, ◌≤◌
+from RattleGenerated.Prelude use ◌⊎◌, leb, ◌||◌, ◌&amp;&amp;◌, ◌≡◌
+from native.Bool use eqb, ltb
+from native.List use get_or, length
+from std.Bool use Bool, cond, false, not, true
+from std.List use List, [], ◌++◌, ◌∷◌
+
+abbrev pub at : List ℕ → ℕ → ℕ
+at xs i = get_or xs i 0
+
+abbrev pub masked : List ℕ → ℕ → ℕ → List ℕ
+masked xs m zero = []
+masked xs m (suc j) = masked xs m j ++ [ bit_or (at xs j) m ]
+
+abbrev pub square : ℕ → ℕ → ℕ
+square a b = (((a + 4294967296 - b) % 4294967296) ^ 2) % 4294967296
+
+abbrev pub horizontal : List ℕ → List ℕ → ℕ → ℕ → ℕ → List ℕ
+horizontal xs zs x z zero = []
+horizontal xs zs x z (suc j) = horizontal xs zs x z j ++ [ (square (at xs j) x + square (at zs j) z) % 4294967296 ]
+
+-- Sign-bit bias turns signed order into unsigned order. Each of the
+-- twelve possible slots has a distinct four-bit suffix.
+abbrev pub key : List ℕ → List ℕ → ℕ → ℕ → ℕ
+key ys hs y j = (((square (at ys j) y + at hs j) % 4294967296 + 2147483648) % 4294967296) * 16 + j
+
+abbrev pub valid : ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+valid n a b c d =
+    (a &lt; b) × (b &lt; c) × (c &lt; d)
+    × ((a % 16 &lt; n) ⊎ (68719476736 ≤ a)) × ((a &lt; 68719476736) ⊎ (n ≤ 0))
+    × ((b % 16 &lt; n) ⊎ (68719476736 ≤ b)) × ((b &lt; 68719476736) ⊎ (n ≤ 1))
+    × ((c % 16 &lt; n) ⊎ (68719476736 ≤ c)) × ((c &lt; 68719476736) ⊎ (n ≤ 2))
+    × ((d % 16 &lt; n) ⊎ (68719476736 ≤ d)) × ((d &lt; 68719476736) ⊎ (n ≤ 3))
+
+-- Insert a key in rank order and keep the first four ranks.
+abbrev pub place : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ × (ℕ × (ℕ × ℕ))
+place k a b c d =
+    cond (ltb k a) (k, (a, (b, c)))
+    (cond (ltb k b) (a, (k, (b, c)))
+    (cond (ltb k c) (a, (b, (k, c)))
+    (cond (ltb k d) (a, (b, (c, k))) (a, (b, (c, d))))))
+
+abbrev pub top : List ℕ → List ℕ → ℕ → ℕ → ℕ × (ℕ × (ℕ × ℕ))
+top ys hs y zero = (68719476736, (68719476737, (68719476738, 68719476739)))
+top ys hs y (suc j) =
+    let t = top ys hs y j in
+    place (key ys hs y j) t.0 t.1.0 t.1.1.0 t.1.1.1
+
+-- Exclusive one-past-last address, evaluated in mathematical naturals.
+abbrev pub need : ℕ → ℕ → ℕ → ℕ → ℕ
+need w x z top = top * (w * w) + ((z + 15) * w + x + 16)
+
+abbrev pub covered : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+covered w x z top len limit =
+    (x + 16 ≤ w) × (z + 16 ≤ w) × (w * w &lt; limit) × (need w x z top ≤ len)
+
+abbrev pub outside : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+outside w x z top len limit =
+    (w &lt; x + 16) ⊎ (w &lt; z + 16) ⊎ (limit ≤ w * w) ⊎ (len &lt; need w x z top)
+
+abbrev pub inside : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool
+inside i w x z lo hi =
+    let u = i % w in let v = (i / w) % w in let h = (i / w) / w in
+    leb x u &amp;&amp; ltb u (x + 16) &amp;&amp; leb z v &amp;&amp; ltb v (z + 16) &amp;&amp; leb lo h &amp;&amp; leb h hi
+
+abbrev pub layers : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → List ℕ
+layers dst w x z lo hi m zero = []
+layers dst w x z lo hi m (suc i) =
+    layers dst w x z lo hi m i ++ [ cond (inside i w x z lo hi) (bit_or (at dst i) m) (at dst i) ]
+
+-- YZX linearization inside a section. The destination includes arbitrary
+-- padding and partial outer planes, so preserve every unselected cell.
+abbrev pub local : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
+local i w x z y = ((i / w) / w - y) * 256 + ((i / w) % w - z) * 16 + (i % w - x)
+
+abbrev pub scattered : List ℕ → List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → List ℕ
+scattered src dst w x z y zero = []
+scattered src dst w x z y (suc i) =
+    scattered src dst w x z y i ++
+    [ cond (inside i w x z y (y + 15)) (at src (local i w x z y) % 65536) (at dst i) ]
+
+abbrev pub emit : List ℕ → ℕ → ℕ → ℕ
+emit src base zero = 0
+emit src base (suc j) =
+    cond (ltb 65535 (at src (base + j))) (bit_or (emit src base j) ((2 ^ j) % 65536)) (emit src base j)
+
+abbrev pub masks : List ℕ → ℕ → List ℕ
+masks src zero = []
+masks src (suc r) = masks src r ++ [ emit src (r * 16) 16 ]
+
+abbrev pub union : List ℕ → ℕ → ℕ
+union src zero = 0
+union src (suc r) = bit_or (union src r) (emit src (r * 16) 16)
+
+-- One edge has three possible outcomes: 0 lets sky through, 1 stops
+-- the column and 2 rejects an out-of-range directional mask lookup.
+abbrev pub face : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
+face table types down a b =
+    let k = (a / 16) * types + b / 16 in
+    cond (ltb (bit_or a b) 16) 0
+        (cond (ltb k (length table)) (cond (eqb (bit_and (at table k) down) 0) 0 1) 2)
+
+abbrev pub flag : List ℕ → ℕ → ℕ
+flag flags i = cond (ltb i (length flags)) (at flags i) 0
+
+-- At the ceiling the upper flag may be absent. At later boundaries only
+-- the upper section&#x27;s shaped (nontransparent) branch carries a shape.
+abbrev pub check_faces : ℕ → ℕ → ℕ → ℕ → Bool
+check_faces f upper y start =
+    eqb (bit_and f 3) 2 ||
+    (cond (eqb y start) (not (eqb (bit_and upper 2) 0)) (eqb (y % 16) 0 &amp;&amp; eqb (bit_and upper 3) 2))
+
+abbrev pub edge : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
+edge table types down f upper y start a b =
+    cond (eqb (bit_and f 1) 0 &amp;&amp; not (eqb (bit_and b 15) 0)) 1
+        (cond (check_faces f upper y start) (face table types down a b) 0)
+
+abbrev pub sample : List ℕ → List ℕ → List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
+sample states flags table types down start stride c y =
+    edge table types down (flag flags ((y - 1) / 16)) (flag flags (y / 16)) y start
+        (at states (y * stride + c)) (at states ((y - 1) * stride + c))
+
+-- A prefix of the scan consists of a lowest reachable height and
+-- a stop code. The first blocking edge (or bad lookup) is absorbing.
+abbrev pub scan : List ℕ → List ℕ → List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ × ℕ
+scan states flags table types down start stride c zero = (start, 0)
+scan states flags table types down start stride c (suc i) =
+    let prev = scan states flags table types down start stride c i in
+    let code = sample states flags table types down start stride c prev.0 in
+    cond (eqb prev.1 0) (cond (eqb code 0) (prev.0 - 1, 0) (prev.0, code)) prev
+
+abbrev pub col : ℕ → ℕ → ℕ → ℕ → ℕ
+col w x z j = (z + j / 16) * w + x + j % 16
+
+-- Outside the visible interval [lowest, start), even the previous high
+-- nibble is preserved. Inside, the low nibble stays untouched.
+abbrev pub lit : List ℕ → List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → List ℕ
+lit light lows w x z start zero = []
+lit light lows w x z start (suc i) =
+    let j = ((i / w) % w - z) * 16 + (i % w - x) in
+    let y = (i / w) / w in
+    let visible = inside i w x z 0 start &amp;&amp; leb (at lows j) y &amp;&amp; ltb y start in
+    lit light lows w x z start i ++ [ cond visible (bit_or (at light i) 240) (at light i) ]
+
+abbrev pub sky_ok : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+sky_ok w x z start nl ns nb nf limit =
+    (x + 16 ≤ w) × (z + 16 ≤ w) × ((z + 15) * w + x + 16 ≤ nl)
+    × ((start ≡ 0) ⊎ (covered w x z start ns limit × covered w x z start nb limit × ((start - 1) / 16 &lt; nf)))
+
+abbrev pub sky_bad : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+sky_bad w x z start nl ns nb nf limit =
+    (w &lt; x + 16) ⊎ (w &lt; z + 16) ⊎ (nl &lt; (z + 15) * w + x + 16)
+    ⊎ ((0 &lt; start) × (outside w x z start ns limit ⊎ outside w x z start nb limit ⊎ (nf ≤ (start - 1) / 16)))
+
+abbrev pub rays : List ℕ → List ℕ → List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ × ℕ
+rays states flags table types down start w x z j =
+    scan states flags table types down start (cond (eqb start 0) 0 (w * w)) (col w x z j) start
+
+abbrev pub lows : (ℕ → ℕ × ℕ) → ℕ → List ℕ
+lows f zero = []
+lows f (suc j) = lows f j ++ [ (f j).0 ]
+
+abbrev pub peak : (ℕ → ℕ × ℕ) → ℕ → ℕ
+peak f zero = 0
+peak f (suc j) = cond (ltb (peak f j) (f j).0) (f j).0 (peak f j)
+
+abbrev pub rejected : (ℕ → ℕ × ℕ) → ℕ → Bool
+rejected f zero = false
+rejected f (suc j) = cond (eqb (f j).1 2) true (rejected f j)
+
+-- Prove this relation once in the source proof. The export proof can then
+-- transport it directly over the two unchanged vectors copied by the ABI.
+unfoldable pub sky_image :
+    (ℕ → ℕ × ℕ) → List ℕ → ℕ → ℕ → ℕ → ℕ → List ℕ → List ℕ → ℕ → Type 0
+sky_image f light w x z start out heights highest =
+    (rejected f 256 ≡ false)
+    × (length heights ≡ 256) × (heights ≡ lows f 256)
+    × (highest ≡ peak f 256) × (highest ≤ start)
+    × (length out ≡ length light)
+    × (out ≡ lit light heights w x z start (length light))</pre></div>
+</section>
+<section aria-labelledby="hashes"><h2 id="hashes">Versions and hashes</h2>
+<table><tbody><tr><th scope="row">Compiler (SHA-256)</th><td class="hash"><code>f5f6452a01e1d6d631bf33719774c6e4e755175ffd7ebe7e048e336e353f92f1</code></td></tr><tr><th scope="row">Bundle</th><td class="hash"><code>rattle-litewait-3237c1496bb7-x86_64-linux</code></td></tr><tr><th scope="row">Upstream commit</th><td class="hash"><code>3237c1496bb7566637d2bacf51c67d8c984d4e56</code></td></tr><tr><th scope="row">Bundle&#x27;s manifest (SHA-256)</th><td class="hash"><code>3e98723681cfb6c5e3f2e87910132cceba2b87ff25cce0ed4e3ada6a50a13c87</code></td></tr><tr><th scope="row">List of the logic&#x27;s hashes (SHA-256)</th><td class="hash"><code>594b7a278027d0b69d339ed250c1ccbd0c09dc88aaf6ab6019e3d89fc8e5963f</code></td></tr><tr><th scope="row">All the sources together (SHA-256)</th><td class="hash"><code>6e04346c96f0da0a7daf90e6ab64a2d4755e57af426ee1fae499f962cf1311dd</code></td></tr></tbody></table><h3>Source files</h3><p>The hash of all of them is that of this list as <code>sha256sum</code> would print it, sorted by name.</p><table><thead><tr><th scope="col">File</th><th scope="col">SHA-256</th></tr></thead><tbody><tr><td><code>proofs/Invariants.antt</code></td><td class="hash"><code>4536e10f7d5c2e683f4467dea74a4d28b0750ae9a5294fc4067969bfd6a43372</code></td></tr><tr><td><code>proofs/Lib.antt</code></td><td class="hash"><code>bed61f73a81b96edff5ab29514005241c8023b43ae9a477a4f19cc8cf218f39b</code></td></tr><tr><td><code>rattle-litewait.conf</code></td><td class="hash"><code>ed3c54fdf5ed36cf354bbe37e153168705f3d3d3c5cdb5d11da6db6b253dd90a</code></td></tr><tr><td><code>specs/Lib.antt</code></td><td class="hash"><code>7ea7a21b4ab9dae7d9e55df242829e2c62a46e253676ae48d1504f984ae4a75c</code></td></tr><tr><td><code>src/lib.rt</code></td><td class="hash"><code>88e9cea62c72d40fd13d317f35f94bc126b902cd02fe56c6bc199e0472229c77</code></td></tr></tbody></table></section>
+</main><footer class="small soft"><p>Written on 2026-12-26 at 13:16 (UTC) by <code>rattle-litewait report</code>. Rattle Litewait is unofficial, and isn't made by Anthropic. This page is a summary by a program, not an audit.</p></footer></div></body></html>

@@ -1,0 +1,77 @@
+from Prim.Native.Nat use bit_or, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.horizon_rattle_light_closest.specs use at, masked, masks, union, rays, peak, lows, rejected, sky_image
+from RattleGenerated.Prelude use ThisTarget
+from native.Bits use bit_laws
+from native.Bool use eqb, ltb
+from native.List use elements, get_elem?, get_elem?-eq-get_or, length, length-append, lengths
+from native.Nat use div-add-mod, le_refl, mul_comm
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use some as Some
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.horizon_rattle_light_closest.crate.needs use scatter_narrow_section_u32_to_u16-returns-goal, scan_sky_chunk_16x16-returns-goal
+
+pub elem-eq-at : (xs : List ℕ) (i v : ℕ) → i < length xs → get_elem? xs i ≡ Some v → v ≡ at xs i
+elem-eq-at xs i v hi he = grind_qf (get_elem?-eq-get_or xs 0 hi)
+
+pub eqb-zero-of-pos : (n : ℕ) → 0 < n → eqb n 0 ≡ false
+eqb-zero-of-pos n h = grind_qf
+
+pub ltb-of-lt : (m n : ℕ) → m < n → ltb m n ≡ true
+ltb-of-lt m n h = grind_qf
+
+pub ltb-of-ge : (m n : ℕ) → n ≤ m → ltb m n ≡ false
+ltb-of-ge m n h = grind_qf
+
+pub mul-le-right : (a b c : ℕ) → a ≤ b → a * c ≤ b * c
+mul-le-right a b zero _ = omega
+mul-le-right a b (suc c) h = omega (mul-le-right a b c h, h)
+
+pub le-div-mul : (a b c : ℕ) → 0 < b → a ≤ c / b → b * a ≤ c
+le-div-mul a b c pos h =
+    omega (mul-le-right a (c / b) b h, mul_comm a b, mul_comm (c / b) b, div-add-mod c b)
+
+pub sky-index : (y start stride col len : ℕ) → y ≤ start → start * stride + col < len → y * stride + col < len
+sky-index y start stride col len h bound = omega (mul-le-right y start stride h, bound)
+
+pub column-bound : (j z w : ℕ) → j < 256 → (z + j / 16) * w ≤ (z + 15) * w
+column-bound j z w hj = mul-le-right (z + j / 16) (z + 15) w omega
+
+pub length-masked : (xs : List ℕ) (m n : ℕ) → length (masked xs m n) ≡ n
+length-masked xs m zero = refl
+length-masked xs m (suc j) = length-append (masked xs m j) _ ∙ omega (length-masked xs m j)
+
+pub ruleset default_tactic = (auto, bit_laws, lengths, elements, get_elem?-eq-get_or,
+    elem-eq-at, eqb-zero-of-pos, ltb-of-lt, ltb-of-ge, le-div-mul, sky-index, column-bound, length-masked)
+
+pub scatter_narrow_section_u32_to_u16-returns {𝓁} : scatter_narrow_section_u32_to_u16-returns-goal {𝓁}
+scatter_narrow_section_u32_to_u16-returns known =
+    let hr : known.loop-r.r ≡ 256 = grind_qf (known.loop-r.invariant, known.loop-r-test.is) in
+    let hm : known.loop-r.masks ≡ masks known.args.src.now known.loop-r.r = grind_qf known.loop-r.invariant in
+    let hu : known.loop-r.combined ≡ union known.args.src.now known.loop-r.r = grind_qf known.loop-r.invariant in
+    let hm' = hm ∙ ap (masks known.args.src.now) hr in
+    let hu' = hu ∙ ap (union known.args.src.now) hr in
+    grind_qf (known.loop-i.invariant, known.loop-i-test.is, known.loop-r.invariant, hr, hm', hu',
+        known.if-len-ne4096.is, known.len.ensures.value, known.len-2.ensures.value, known.len-4.ensures.value,
+        known.chunk_fits.ensures.value, known.if-not-chunk_fits.is)
+
+pub scan_sky_chunk_16x16-returns {𝓁} : scan_sky_chunk_16x16-returns-goal {𝓁}
+unfolding sky_image
+scan_sky_chunk_16x16-returns known =
+    let f = rays known.args.states.now known.args.flags.now known.args.table.now known.args.types known.args.down
+        known.args.start known.args.w known.args.x known.args.z in
+    let hj : known.loop-j.j ≡ 256 = grind_qf (known.loop-j.invariant, known.loop-j-test.is) in
+    let hl : known.loop-j.lowest ≡ lows f known.loop-j.j = grind_qf only (known.loop-j.invariant) in
+    let hp : known.loop-j.max_lowest ≡ peak f known.loop-j.j = grind_qf only (known.loop-j.invariant) in
+    let hr : known.loop-j.rejected ≡ rejected f known.loop-j.j = grind_qf only (known.loop-j.invariant) in
+    let hl' = hl ∙ ap (lows f) hj in
+    let hp' = hp ∙ ap (peak f) hj in
+    let hr' = hr ∙ ap (rejected f) hj in
+    let he : known.deref.result.now ≡ known.loop-j.lowest = grind (auto, known.deref.ensures.value) in
+    grind_qf only (known.loop-j.invariant, hj, hl', hp', hr', he, known.if-rejected.is, known.apply_sky-out.ensures.value,
+        known.len.ensures.value, known.len-2.ensures.value, known.len-3.ensures.value,
+        known.sky_fits.ensures.value, known.if-not-sky_fits.is) steps 12000000
