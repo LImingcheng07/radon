@@ -75,7 +75,9 @@ pub fn pack_nibbles_from_u8_rows(light: &[u8; 4096], shift: u32, rows_out: &mut 
     #[cfg(all(
         feature = "rattle-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     {
         rattle_verified::pack_nibbles_from_u8_rows(light, shift, rows_out)
@@ -83,7 +85,9 @@ pub fn pack_nibbles_from_u8_rows(light: &[u8; 4096], shift: u32, rows_out: &mut 
     #[cfg(not(all(
         feature = "rattle-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     )))]
     {
         pack_nibbles_from_u8_rows_with_isa(light, shift, rows_out, Isa::detect());
@@ -177,7 +181,9 @@ pub fn pack_both_nibbles_from_u8_rows(
     #[cfg(all(
         feature = "rattle-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     {
         rattle_verified::pack_both_nibbles_from_u8_rows(light, sky_out, block_out)
@@ -185,7 +191,9 @@ pub fn pack_both_nibbles_from_u8_rows(
     #[cfg(not(all(
         feature = "rattle-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     )))]
     {
         pack_both_nibbles_from_u8_rows_with_isa(light, sky_out, block_out, Isa::detect());
@@ -284,7 +292,9 @@ pub fn classify_and_pack_strided_section(
     #[cfg(all(
         feature = "rattle-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     {
         rattle_verified::classify_and_pack_strided_section(
@@ -294,7 +304,9 @@ pub fn classify_and_pack_strided_section(
     #[cfg(not(all(
         feature = "rattle-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     )))]
     {
         classify_and_pack_strided_section_with_isa(
@@ -435,7 +447,9 @@ pub fn unpack_nibble_rows_to_u8(rows: &[u64], out: &mut [u8], shift: u32, rest: 
     #[cfg(all(
         feature = "rattle-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     {
         rattle_verified::unpack_nibble_rows_to_u8(rows, out, shift, rest, or)
@@ -443,7 +457,9 @@ pub fn unpack_nibble_rows_to_u8(rows: &[u64], out: &mut [u8], shift: u32, rest: 
     #[cfg(not(all(
         feature = "rattle-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     )))]
     {
         unpack_nibble_rows_to_u8_with_isa(rows, out, shift, rest, or, Isa::detect());
@@ -537,7 +553,9 @@ pub fn merge_nibble_layers(sky: &[u8; 2048], block: &[u8; 2048], out: &mut [u8; 
     #[cfg(all(
         feature = "rattle-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     {
         rattle_verified::merge_nibble_layers(sky, block, out)
@@ -545,7 +563,9 @@ pub fn merge_nibble_layers(sky: &[u8; 2048], block: &[u8; 2048], out: &mut [u8; 
     #[cfg(not(all(
         feature = "rattle-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     )))]
     {
         merge_nibble_layers_with_isa(sky, block, out, Isa::detect());
@@ -574,7 +594,9 @@ pub fn merge_nibble_rows(sky: &[u64], block: &[u64], out: &mut [u8]) {
     #[cfg(all(
         feature = "rattle-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     {
         rattle_verified::merge_nibble_rows(sky, block, out)
@@ -582,7 +604,9 @@ pub fn merge_nibble_rows(sky: &[u64], block: &[u64], out: &mut [u8]) {
     #[cfg(not(all(
         feature = "rattle-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     )))]
     {
         merge_nibble_rows_with_isa(sky, block, out, Isa::detect());
@@ -1189,7 +1213,9 @@ mod tests {
 #[cfg(all(
     feature = "rattle-verified",
     target_os = "linux",
-    target_arch = "x86_64"
+    target_arch = "x86_64",
+    target_env = "gnu",
+    target_pointer_width = "64"
 ))]
 #[path = "rattle_nibble.rs"]
 pub mod rattle_verified;

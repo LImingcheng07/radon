@@ -1,7 +1,9 @@
 #![cfg(all(
     feature = "rattle-verified",
     target_os = "linux",
-    target_arch = "x86_64"
+    target_arch = "x86_64",
+    target_env = "gnu",
+    target_pointer_width = "64"
 ))]
 
 use horizon_java_properties::{
@@ -12,6 +14,10 @@ use horizon_java_properties::{
 
 #[test]
 fn rattle_library_reports_proved() {
+    if !rattle_backend::rattle_avx2_ready() {
+        assert!(!rattle_backend::is_proved());
+        return;
+    }
     assert!(horizon_rattle_java_props::is_proved());
     assert!(rattle_backend::is_proved());
 }
@@ -69,15 +75,17 @@ fn calendar_leap_years_and_epoch_extremes() {
         let native = civil_from_days_native(extreme_days);
         assert_eq!(got, native, "extreme days={extreme_days}");
     }
-    // Overflow boundary in exported raw kernel returns None cleanly.
-    assert!(horizon_rattle_java_props::civil_from_days(9_223_372_036_854_056_340).is_none());
-    assert!(horizon_rattle_java_props::civil_from_days(i64::MAX).is_none());
-    assert!(horizon_rattle_java_props::days_from_civil(2026, 0, 1).is_none());
-    assert!(horizon_rattle_java_props::days_from_civil(2026, 13, 1).is_none());
-    assert!(horizon_rattle_java_props::days_from_civil(2026, 1, 0).is_none());
-    assert!(horizon_rattle_java_props::days_from_civil(2026, 1, 32).is_none());
-    assert!(horizon_rattle_java_props::days_from_civil(i64::MAX, 1, 1).is_none());
-    assert!(horizon_rattle_java_props::days_from_civil(i64::MIN, 1, 1).is_none());
+    // Overflow boundary in exported raw kernel returns None cleanly (only invoke on AVX2+BMI1+BMI2).
+    if rattle_backend::rattle_avx2_ready() {
+        assert!(horizon_rattle_java_props::civil_from_days(9_223_372_036_854_056_340).is_none());
+        assert!(horizon_rattle_java_props::civil_from_days(i64::MAX).is_none());
+        assert!(horizon_rattle_java_props::days_from_civil(2026, 0, 1).is_none());
+        assert!(horizon_rattle_java_props::days_from_civil(2026, 13, 1).is_none());
+        assert!(horizon_rattle_java_props::days_from_civil(2026, 1, 0).is_none());
+        assert!(horizon_rattle_java_props::days_from_civil(2026, 1, 32).is_none());
+        assert!(horizon_rattle_java_props::days_from_civil(i64::MAX, 1, 1).is_none());
+        assert!(horizon_rattle_java_props::days_from_civil(i64::MIN, 1, 1).is_none());
+    }
 }
 
 #[test]

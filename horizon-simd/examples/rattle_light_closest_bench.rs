@@ -19,7 +19,7 @@ fn measure<T>(name: &str, backend: &str, n: u32, mut run: impl FnMut() -> T) {
     println!("{name:36} {backend:22} {:10.1} ns/call", samples[2]);
 }
 
-#[cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))]
+#[cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64"))]
 fn main() {
     assert!(Isa::Avx2.is_supported(), "benchmark requires AVX2");
     assert!(horizon_rattle_light_closest::is_proved());
@@ -127,7 +127,7 @@ fn main() {
     black_box((light, lowest, states, masks));
 }
 
-#[cfg(not(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu")))]
+#[cfg(not(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64")))]
 fn main() {
     eprintln!("The release export requires Linux x86-64 GNU with AVX2");
 }

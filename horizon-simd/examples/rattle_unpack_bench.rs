@@ -24,7 +24,9 @@ fn main() {
         cfg!(all(
             feature = "rattle-unpack-verified",
             target_os = "linux",
-            target_arch = "x86_64"
+            target_arch = "x86_64",
+            target_env = "gnu",
+            target_pointer_width = "64"
         )) && Isa::Avx2.is_supported()
             && matches!(Isa::detect(), Isa::Avx2 | Isa::Avx512F),
         "enable rattle-unpack-verified on AVX2 Linux x86-64 and allow AVX2 dispatch"

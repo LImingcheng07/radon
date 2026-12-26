@@ -34,7 +34,7 @@ fn main() {
                 }
             }
             // Avoid reporting the native fallback as Rattle on older CPUs.
-            #[cfg(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64"))]
+            #[cfg(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64"))]
             if horizon_simd::Avx2Token::try_new().is_some() {
                 measure(stringify!($name), "Rattle", || {
                     rattle_verified::$name($(black_box($arg)),+)
@@ -96,7 +96,9 @@ fn main() {
 #[cfg(all(
     feature = "rattle-verified",
     target_os = "linux",
-    target_arch = "x86_64"
+    target_arch = "x86_64",
+    target_env = "gnu",
+    target_pointer_width = "64"
 ))]
 #[test]
 fn unpack_across_sections() {

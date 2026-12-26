@@ -5,7 +5,7 @@
 //! for storing sorts by `String.compareTo` (UTF-16 code units).
 use std::collections::HashMap;
 
-#[cfg(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64"))]
+#[cfg(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64"))]
 pub mod rattle_backend;
 
 /// A malformed `\uxxxx` escape: Properties.load throws IllegalArgumentException.
@@ -43,22 +43,22 @@ impl Properties {
     /// [`Properties::load_file`], naming on failure the line (from 1) of the entry that broke it: its last
     /// line when it is continued, lines ending at `\n`, `\r` or `\r\n` as the loader ends them.
     pub fn load_file_locating(bytes: &[u8]) -> Result<Self, (Malformed, usize)> {
-        #[cfg(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64"))]
+        #[cfg(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64"))]
         {
             rattle_backend::load_file_locating(bytes)
         }
-        #[cfg(not(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64")))]
+        #[cfg(not(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64")))]
         {
             Self::load_locating(&decode_file(bytes))
         }
     }
 
     fn load_locating(text: &[char]) -> Result<Self, (Malformed, usize)> {
-        #[cfg(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64"))]
+        #[cfg(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64"))]
         {
             rattle_backend::load_locating(text)
         }
-        #[cfg(not(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64")))]
+        #[cfg(not(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64")))]
         {
             load_locating_native(text)
         }
@@ -158,11 +158,11 @@ pub fn decode_file_native(bytes: &[u8]) -> Vec<char> {
 
 #[allow(dead_code)]
 fn decode_file(bytes: &[u8]) -> Vec<char> {
-    #[cfg(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64"))]
+    #[cfg(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64"))]
     {
         rattle_backend::decode_file(bytes)
     }
-    #[cfg(not(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64")))]
+    #[cfg(not(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64")))]
     {
         decode_file_native(bytes)
     }
@@ -358,11 +358,11 @@ pub fn save_convert_native(s: &str, escape_space: bool, esc_unicode: bool) -> St
 }
 
 fn save_convert(s: &str, escape_space: bool, esc_unicode: bool) -> String {
-    #[cfg(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64"))]
+    #[cfg(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64"))]
     {
         rattle_backend::save_convert(s, escape_space, esc_unicode)
     }
-    #[cfg(not(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64")))]
+    #[cfg(not(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64")))]
     {
         save_convert_native(s, escape_space, esc_unicode)
     }
@@ -425,11 +425,11 @@ pub fn civil_from_days_native(days: i64) -> (i64, u32, u32) {
 
 /// Civil date from days since 1970-01-01 (proleptic Gregorian).
 pub fn civil_from_days(days: i64) -> (i64, u32, u32) {
-    #[cfg(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64"))]
+    #[cfg(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64"))]
     {
         rattle_backend::civil_from_days(days)
     }
-    #[cfg(not(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64")))]
+    #[cfg(not(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64")))]
     {
         civil_from_days_native(days)
     }
@@ -449,11 +449,11 @@ pub fn days_from_civil_native(y: i64, m: u32, d: u32) -> i64 {
 
 /// Days since 1970-01-01 of a civil date.
 pub fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
-    #[cfg(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64"))]
+    #[cfg(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64"))]
     {
         rattle_backend::days_from_civil(y, m, d)
     }
-    #[cfg(not(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64")))]
+    #[cfg(not(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64")))]
     {
         days_from_civil_native(y, m, d)
     }
@@ -491,11 +491,11 @@ pub fn date_string_native(millis: i64) -> String {
 
 /// The JDK date string in UTC: "EEE MMM dd HH:mm:ss zzz yyyy".
 pub fn date_string(millis: i64) -> String {
-    #[cfg(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64"))]
+    #[cfg(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64"))]
     {
         rattle_backend::date_string(millis)
     }
-    #[cfg(not(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64")))]
+    #[cfg(not(all(feature = "rattle-verified", target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64")))]
     {
         date_string_native(millis)
     }

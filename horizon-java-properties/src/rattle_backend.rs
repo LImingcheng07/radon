@@ -1,15 +1,19 @@
 //! Runtime-guarded adapters for the formally verified Rattle `horizon_rattle_java_props` kernels.
 //!
-//! Rattle's `-O3` backend can emit AVX2 instructions on x86-64 Linux without an internal CPUID
-//! guard, so every FFI call is gated behind `std::is_x86_feature_detected!("avx2")` and falls
-//! back cleanly to Horizon's native Rust implementation on pre-AVX2 CPUs.
+//! Rattle's `-O3` backend can emit AVX2, BMI1, and BMI2 instructions on x86-64 Linux without an
+//! internal CPUID guard, so every FFI call is gated behind runtime detection of all four features
+//! (matching `horizon_simd::Avx2Token`) and falls back cleanly to Horizon's native Rust
+//! implementation on older CPUs.
 
 use crate::{Malformed, Properties};
 use horizon_rattle_java_props as kernels;
 
 #[inline]
 pub fn rattle_avx2_ready() -> bool {
-    std::is_x86_feature_detected!("avx2")
+    std::is_x86_feature_detected!("avx")
+        && std::is_x86_feature_detected!("avx2")
+        && std::is_x86_feature_detected!("bmi1")
+        && std::is_x86_feature_detected!("bmi2")
 }
 
 #[inline]

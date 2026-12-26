@@ -1,9 +1,11 @@
 #![cfg(all(
     feature = "rattle-verified",
     target_os = "linux",
-    target_arch = "x86_64"
+    target_arch = "x86_64",
+    target_env = "gnu",
+    target_pointer_width = "64"
 ))]
-use horizon_simd::{Isa, nibble::*};
+use horizon_simd::{Avx2Token, Isa, nibble::*};
 
 #[test]
 fn section_patterns() {
@@ -98,6 +100,41 @@ fn tails() {
     }
 }
 #[test]
+fn tails_over_4096() {
+    let sky: Vec<u64> = (0..515usize)
+        .map(|i| 0xfedcba9876543210u64.wrapping_add((i as u64).wrapping_mul(0x0123456789abcdef)))
+        .collect();
+    let block: Vec<u64> = (0..515usize)
+        .map(|i| 0x13579bdf2468ace0u64.wrapping_add((i as u64).wrapping_mul(0x1111111111111111)))
+        .collect();
+    for n in [4097usize, 4111, 4112, 4113, 8192, 8209] {
+        let count = n.div_ceil(16);
+        for isa in [Isa::Scalar, Isa::detect()] {
+            for s in [&sky[..count], &sky[..count + 1]] {
+                let mut a: Vec<u8> = (0..n).map(|i| ((i * 37 + 13) & 0xff) as u8).collect();
+                let mut b = a.clone();
+                merge_nibble_rows(s, &block[..count], &mut a);
+                merge_nibble_rows_with_isa(s, &block[..count], &mut b, isa);
+                assert_eq!(a, b);
+                for shift in [0, 1, 4, 7] {
+                    for or in [false, true] {
+                        for rest in [0, 0x25, 0xf0] {
+                            for (i, dst) in a.iter_mut().enumerate() {
+                                *dst = ((i * 53 + 7) & 0xff) as u8;
+                            }
+                            b.copy_from_slice(&a);
+                            unpack_nibble_rows_to_u8(s, &mut a, shift, rest, or);
+                            unpack_nibble_rows_to_u8_with_isa(s, &mut b, shift, rest, or, isa);
+                            assert_eq!(a, b);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
 #[should_panic(expected = "valid_y")]
 fn bad_height() {
     classify_and_pack_strided_section(&[], 0, 256, 16, 17, 0, &mut [0; 256], &mut [0; 256]);
@@ -130,6 +167,9 @@ fn short_merge() {
 
 #[test]
 fn exported_rejections() {
+    if Avx2Token::try_new().is_none() {
+        return;
+    }
     use horizon_rattle_nibble as raw;
     assert!(raw::is_proved());
     for n in [0, 4095, 4097] {
@@ -155,6 +195,9 @@ fn exported_rejections() {
 
 #[test]
 fn exported_strided_bounds() {
+    if Avx2Token::try_new().is_none() {
+        return;
+    }
     use horizon_rattle_nibble::classify_and_pack_strided_section as classify;
     let max = usize::MAX;
     for (base, ys, zs, h) in [

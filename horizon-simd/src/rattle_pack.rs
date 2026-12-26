@@ -8,7 +8,7 @@ use horizon_rattle_pack as kernels;
 
 #[inline]
 fn rattle_avx2_ready() -> bool {
-    Avx2Token::try_new().is_some()
+    matches!(Isa::detect(), Isa::Avx2 | Isa::Avx512F) && Avx2Token::try_new().is_some()
 }
 
 pub fn pack_u32_to_u4(src: &[u32], words: &mut [u64]) {

@@ -162,7 +162,8 @@ pub fn horizontal_sq_12_i32(xs: &[i32; 12], zs: &[i32; 12], x: i32, z: i32, out:
         feature = "rattle-light-closest-verified",
         target_os = "linux",
         target_arch = "x86_64",
-        target_env = "gnu"
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     if let Some(verified) = crate::rattle_light_closest::Verified::detect() {
         return verified.horizontal_sq_12_i32(xs, zs, x, z, out);
@@ -196,7 +197,8 @@ pub fn closest4_12_i32(ys: &[i32; 12], horiz: &[i32; 12], y: i32) -> ([i32; 4], 
         feature = "rattle-light-closest-verified",
         target_os = "linux",
         target_arch = "x86_64",
-        target_env = "gnu"
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     if let Some(verified) = crate::rattle_light_closest::Verified::detect() {
         return verified.closest4_12_i32(ys, horiz, y);

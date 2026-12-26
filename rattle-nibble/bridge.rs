@@ -1,9 +1,79 @@
-//! Linux x86-64 bindings for Horizon. Keep the generated Vec API available for
-//! arbitrary inputs, including callers that need to distinguish rejection.
+//! Linux x86-64 (glibc LP64) bindings for Horizon. Keep the generated Vec API
+//! available for arbitrary inputs, including callers that need to distinguish
+//! rejection, while guarding every entry point against pre-AVX2/BMI2 CPUs.
 #[rustfmt::skip]
 #[path = "export/rust/src/lib.rs"]
 mod generated;
-pub use generated::*;
+
+pub use generated::{ClassifiedSection, PackedBoth};
+
+/// Returns `true` iff the current x86-64 CPU supports every ISA extension that
+/// Rattle's `-O3` backend can emit (`avx`, `avx2`, `bmi1`, `bmi2`).
+#[inline]
+pub fn cpu_supported() -> bool {
+    std::is_x86_feature_detected!("avx")
+        && std::is_x86_feature_detected!("avx2")
+        && std::is_x86_feature_detected!("bmi1")
+        && std::is_x86_feature_detected!("bmi2")
+}
+
+#[inline]
+fn assert_cpu_supported() {
+    assert!(
+        cpu_supported(),
+        "horizon_rattle_nibble requires AVX, AVX2, BMI1, and BMI2"
+    );
+}
+
+pub fn is_proved() -> bool {
+    assert_cpu_supported();
+    generated::is_proved()
+}
+
+pub fn pack_nibbles_from_u8_rows(light: &[u8], shift: u32) -> Option<Vec<u64>> {
+    assert_cpu_supported();
+    generated::pack_nibbles_from_u8_rows(light, shift)
+}
+
+pub fn pack_both_nibbles_from_u8_rows(light: &[u8]) -> Option<PackedBoth> {
+    assert_cpu_supported();
+    generated::pack_both_nibbles_from_u8_rows(light)
+}
+
+pub fn classify_and_pack_strided_section(
+    light: &[u8],
+    base: usize,
+    y_stride: usize,
+    z_stride: usize,
+    valid_y: usize,
+    fill_byte: u8,
+) -> Option<ClassifiedSection> {
+    assert_cpu_supported();
+    generated::classify_and_pack_strided_section(
+        light, base, y_stride, z_stride, valid_y, fill_byte,
+    )
+}
+
+pub fn unpack_nibble_rows_to_u8(
+    rows: &[u64],
+    init: &[u8],
+    shift: u32,
+    rest: u8,
+    or: bool,
+) -> Option<Vec<u8>> {
+    assert_cpu_supported();
+    generated::unpack_nibble_rows_to_u8(rows, init, shift, rest, or)
+}
+
+pub fn merge_nibble_layers(sky: &[u8], block: &[u8]) -> Option<Vec<u8>> {
+    assert_cpu_supported();
+    generated::merge_nibble_layers(sky, block)
+}
+
+pub fn merge_nibble_rows(sky: &[u64], block: &[u64], out_len: usize) -> Option<Vec<u8>> {
+    assert_cpu_supported();
+    generated::merge_nibble_rows(sky, block, out_len)
+}
 
 /// Single-call bindings for callers that know the output lengths. The generated
 /// Rust API keeps its loader private, so bind the same embedded object here.
@@ -101,7 +171,7 @@ pub mod into {
         static API: OnceLock<Api> = OnceLock::new();
         API.get_or_init(|| {
             // Horizon dispatches through Avx2Token. Also guard direct callers.
-            assert!(std::is_x86_feature_detected!("avx2"), "Rattle needs AVX2");
+            super::assert_cpu_supported();
             const MFD_CLOEXEC: c_uint = 1;
             const RTLD_NOW: c_int = 2;
             // SAFETY: NUL-terminated name, valid flags.

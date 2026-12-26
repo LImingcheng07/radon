@@ -10,8 +10,8 @@ description = "java.util.Properties load and store, and the JDK's date text, wit
 # read Java-properties files, and the wasm runtime must not pull the engine's world, protocol or thread crates in.
 [dependencies]
 
-[target.'cfg(all(target_os = "linux", target_arch = "x86_64"))'.dependencies]
-# Optional formally verified Rattle backend (Linux x86-64 only, disabled by default).
+[target.'cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu", target_pointer_width = "64"))'.dependencies]
+# Optional formally verified Rattle backend (Linux x86-64 glibc LP64 only, disabled by default).
 horizon_rattle_java_props = { path = "rattle-export", optional = true }
 
 [features]

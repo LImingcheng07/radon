@@ -9,7 +9,7 @@ use horizon_rattle_nibble::into as kernels;
 
 #[inline]
 fn rattle_avx2_ready() -> bool {
-    Avx2Token::try_new().is_some()
+    matches!(Isa::detect(), Isa::Avx2 | Isa::Avx512F) && Avx2Token::try_new().is_some()
 }
 
 pub fn pack_nibbles_from_u8_rows(light: &[u8; 4096], shift: u32, rows_out: &mut [u64; 256]) {

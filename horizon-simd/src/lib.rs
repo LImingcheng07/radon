@@ -42,7 +42,8 @@ mod neon;
     feature = "rattle-light-closest-verified",
     target_os = "linux",
     target_arch = "x86_64",
-    target_env = "gnu"
+    target_env = "gnu",
+    target_pointer_width = "64"
 ))]
 mod rattle_light_closest;
 mod scalar;

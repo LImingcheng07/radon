@@ -48,7 +48,9 @@ use crate::{Avx2Token, Avx512FToken, Sse2Token, Sse41Token};
 #[cfg(not(all(
     feature = "rattle-pack-verified",
     target_os = "linux",
-    target_arch = "x86_64"
+    target_arch = "x86_64",
+    target_env = "gnu",
+    target_pointer_width = "64"
 )))]
 use crate::{CpuWisdom, Wisdom};
 use crate::Isa;
@@ -60,20 +62,26 @@ use crate::Isa;
 #[cfg(not(all(
     feature = "rattle-pack-verified",
     target_os = "linux",
-    target_arch = "x86_64"
+    target_arch = "x86_64",
+    target_env = "gnu",
+    target_pointer_width = "64"
 )))]
 static PACK_U32_TO_U4_WISDOM: Wisdom = Wisdom::new(calibrate_pack_u32_to_u4);
 #[cfg(not(all(
     feature = "rattle-pack-verified",
     target_os = "linux",
-    target_arch = "x86_64"
+    target_arch = "x86_64",
+    target_env = "gnu",
+    target_pointer_width = "64"
 )))]
 static PACK_U32_TO_U8_WISDOM: Wisdom = Wisdom::new(calibrate_pack_u32_to_u8);
 
 #[cfg(not(all(
     feature = "rattle-pack-verified",
     target_os = "linux",
-    target_arch = "x86_64"
+    target_arch = "x86_64",
+    target_env = "gnu",
+    target_pointer_width = "64"
 )))]
 fn calibrate_pack_u32_to_u4() -> CpuWisdom {
     let src: [u32; 4096] = core::array::from_fn(|i| ((i * 7 + 3) & 0xF) as u32);
@@ -89,7 +97,9 @@ fn calibrate_pack_u32_to_u4() -> CpuWisdom {
 #[cfg(not(all(
     feature = "rattle-pack-verified",
     target_os = "linux",
-    target_arch = "x86_64"
+    target_arch = "x86_64",
+    target_env = "gnu",
+    target_pointer_width = "64"
 )))]
 fn calibrate_pack_u32_to_u8() -> CpuWisdom {
     let src: [u32; 4096] = core::array::from_fn(|i| ((i * 13 + 5) & 0xFF) as u32);
@@ -118,7 +128,9 @@ pub fn pack_u32_to_u4(src: &[u32], words: &mut [u64]) {
     #[cfg(all(
         feature = "rattle-pack-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     {
         rattle_verified::pack_u32_to_u4(src, words)
@@ -126,7 +138,9 @@ pub fn pack_u32_to_u4(src: &[u32], words: &mut [u64]) {
     #[cfg(not(all(
         feature = "rattle-pack-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     )))]
     {
         pack_u32_to_u4_with_isa(src, words, PACK_U32_TO_U4_WISDOM.isa());
@@ -220,7 +234,9 @@ pub fn pack_u32_to_u8(src: &[u32], words: &mut [u64]) {
     #[cfg(all(
         feature = "rattle-pack-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     {
         rattle_verified::pack_u32_to_u8(src, words)
@@ -228,7 +244,9 @@ pub fn pack_u32_to_u8(src: &[u32], words: &mut [u64]) {
     #[cfg(not(all(
         feature = "rattle-pack-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     )))]
     {
         pack_u32_to_u8_with_isa(src, words, PACK_U32_TO_U8_WISDOM.isa());
@@ -320,7 +338,9 @@ pub fn pack_u16_to_u4(src: &[u16], words: &mut [u64]) {
     #[cfg(all(
         feature = "rattle-pack-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     {
         rattle_verified::pack_u16_to_u4(src, words)
@@ -328,7 +348,9 @@ pub fn pack_u16_to_u4(src: &[u16], words: &mut [u64]) {
     #[cfg(not(all(
         feature = "rattle-pack-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     )))]
     {
         pack_u16_to_u4_with_isa(src, words, Isa::detect());
@@ -420,7 +442,9 @@ pub fn pack_u16_to_u8(src: &[u16], words: &mut [u64]) {
     #[cfg(all(
         feature = "rattle-pack-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     {
         rattle_verified::pack_u16_to_u8(src, words)
@@ -428,7 +452,9 @@ pub fn pack_u16_to_u8(src: &[u16], words: &mut [u64]) {
     #[cfg(not(all(
         feature = "rattle-pack-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     )))]
     {
         pack_u16_to_u8_with_isa(src, words, Isa::detect());
@@ -524,7 +550,9 @@ pub fn remap_u4_words(words: &[u64], remap: &[u8; 16], out: &mut [u64]) {
     #[cfg(all(
         feature = "rattle-pack-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     {
         rattle_verified::remap_u4_words(words, remap, out)
@@ -532,7 +560,9 @@ pub fn remap_u4_words(words: &[u64], remap: &[u8; 16], out: &mut [u64]) {
     #[cfg(not(all(
         feature = "rattle-pack-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     )))]
     {
         remap_u4_words_with_isa(words, remap, out, Isa::detect());
@@ -614,7 +644,9 @@ pub fn remap_u4_words_in_place(words: &mut [u64], remap: &[u8; 16]) {
     #[cfg(all(
         feature = "rattle-pack-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     {
         rattle_verified::remap_u4_words_in_place(words, remap)
@@ -622,7 +654,9 @@ pub fn remap_u4_words_in_place(words: &mut [u64], remap: &[u8; 16]) {
     #[cfg(not(all(
         feature = "rattle-pack-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     )))]
     {
         remap_u4_words_in_place_with_isa(words, remap, Isa::detect());
@@ -696,7 +730,9 @@ pub fn count_u4_mask(words: &[u64], mask16: &[u8; 16]) -> u32 {
     #[cfg(all(
         feature = "rattle-pack-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     {
         rattle_verified::count_u4_mask(words, mask16)
@@ -704,7 +740,9 @@ pub fn count_u4_mask(words: &[u64], mask16: &[u8; 16]) -> u32 {
     #[cfg(not(all(
         feature = "rattle-pack-verified",
         target_os = "linux",
-        target_arch = "x86_64"
+        target_arch = "x86_64",
+        target_env = "gnu",
+        target_pointer_width = "64"
     )))]
     {
         count_u4_mask_with_isa(words, mask16, Isa::detect())
@@ -2480,7 +2518,9 @@ mod tests {
 #[cfg(all(
     feature = "rattle-pack-verified",
     target_os = "linux",
-    target_arch = "x86_64"
+    target_arch = "x86_64",
+    target_env = "gnu",
+    target_pointer_width = "64"
 ))]
 #[path = "rattle_pack.rs"]
 pub mod rattle_verified;

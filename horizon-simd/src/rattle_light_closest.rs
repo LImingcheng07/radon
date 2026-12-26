@@ -14,7 +14,11 @@ pub(crate) struct Verified {
 impl Verified {
     #[inline]
     pub(crate) fn detect() -> Option<Self> {
-        Avx2Token::try_new().map(|token| Self { _avx2: token })
+        if matches!(Isa::detect(), Isa::Avx2 | Isa::Avx512F) {
+            Avx2Token::try_new().map(|token| Self { _avx2: token })
+        } else {
+            None
+        }
     }
 
     pub(crate) fn horizontal_sq_12_i32(

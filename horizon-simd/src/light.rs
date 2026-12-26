@@ -80,7 +80,8 @@ pub fn or_byte_slice(dst: &mut [u8], mask: u8) {
         feature = "rattle-light-closest-verified",
         target_os = "linux",
         target_arch = "x86_64",
-        target_env = "gnu"
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     if let Some(verified) = crate::rattle_light_closest::Verified::detect() {
         return verified.or_byte_slice(dst, mask);
@@ -178,7 +179,8 @@ pub fn or_chunk_layers_16x16(dst: &mut [u8], origin: ChunkOrigin, y_range: Range
         feature = "rattle-light-closest-verified",
         target_os = "linux",
         target_arch = "x86_64",
-        target_env = "gnu"
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     if let Some(verified) = crate::rattle_light_closest::Verified::detect() {
         return verified.or_chunk_layers_16x16(dst, origin, y_range, mask);
@@ -275,7 +277,8 @@ pub fn scatter_narrow_section_u32_to_u16(
         feature = "rattle-light-closest-verified",
         target_os = "linux",
         target_arch = "x86_64",
-        target_env = "gnu"
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     if let Some(verified) = crate::rattle_light_closest::Verified::detect() {
         return verified.scatter_narrow_section_u32_to_u16(src, states, origin, emit_masks);
@@ -412,7 +415,8 @@ pub fn scan_sky_chunk_16x16(
         feature = "rattle-light-closest-verified",
         target_os = "linux",
         target_arch = "x86_64",
-        target_env = "gnu"
+        target_env = "gnu",
+        target_pointer_width = "64"
     ))]
     if let Some(verified) = crate::rattle_light_closest::Verified::detect() {
         return verified.scan_sky_chunk_16x16(states, light, lowest, region, tables);

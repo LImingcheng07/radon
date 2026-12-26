@@ -1,9 +1,11 @@
 #![cfg(all(
     feature = "rattle-pack-verified",
     target_os = "linux",
-    target_arch = "x86_64"
+    target_arch = "x86_64",
+    target_env = "gnu",
+    target_pointer_width = "64"
 ))]
-use horizon_simd::{Isa, pack::*};
+use horizon_simd::{Avx2Token, Isa, pack::*};
 
 fn make_u32_src(len: usize, seed: u64, with_high_bits: bool) -> Vec<u32> {
     let mut out = Vec::with_capacity(len);
@@ -170,6 +172,9 @@ fn count_u4_mask_parity_and_multi_block() {
 
 #[test]
 fn exported_direct_and_none_paths() {
+    if Avx2Token::try_new().is_none() {
+        return;
+    }
     use horizon_rattle_pack as raw;
     assert!(raw::is_proved());
 

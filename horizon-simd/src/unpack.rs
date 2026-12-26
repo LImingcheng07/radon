@@ -67,7 +67,9 @@ use crate::{CpuWisdom, Isa, Wisdom};
 #[cfg(all(
     feature = "rattle-unpack-verified",
     target_os = "linux",
-    target_arch = "x86_64"
+    target_arch = "x86_64",
+    target_env = "gnu",
+    target_pointer_width = "64"
 ))]
 #[path = "rattle_unpack.rs"]
 mod rattle_verified;
@@ -78,7 +80,9 @@ macro_rules! try_verified {
         #[cfg(all(
             feature = "rattle-unpack-verified",
             target_os = "linux",
-            target_arch = "x86_64"
+            target_arch = "x86_64",
+            target_env = "gnu",
+            target_pointer_width = "64"
         ))]
         if crate::unpack::rattle_verified::available() {
             if let Some(result) = crate::unpack::rattle_verified::$kernel($($arg),*) {
