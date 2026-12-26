@@ -45,15 +45,36 @@ use crate::swar::{Swar4x16, Swar8x8};
     target_endian = "little"
 ))]
 use crate::{Avx2Token, Avx512FToken, Sse2Token, Sse41Token};
-use crate::{CpuWisdom, Isa, Wisdom};
+#[cfg(not(all(
+    feature = "rattle-pack-verified",
+    target_os = "linux",
+    target_arch = "x86_64"
+)))]
+use crate::{CpuWisdom, Wisdom};
+use crate::Isa;
 
 // ============================================================================
 // CPU Wisdom (selects best ISA per microarchitecture, honoring `HORIZON_SIMD`)
 // ============================================================================
 
+#[cfg(not(all(
+    feature = "rattle-pack-verified",
+    target_os = "linux",
+    target_arch = "x86_64"
+)))]
 static PACK_U32_TO_U4_WISDOM: Wisdom = Wisdom::new(calibrate_pack_u32_to_u4);
+#[cfg(not(all(
+    feature = "rattle-pack-verified",
+    target_os = "linux",
+    target_arch = "x86_64"
+)))]
 static PACK_U32_TO_U8_WISDOM: Wisdom = Wisdom::new(calibrate_pack_u32_to_u8);
 
+#[cfg(not(all(
+    feature = "rattle-pack-verified",
+    target_os = "linux",
+    target_arch = "x86_64"
+)))]
 fn calibrate_pack_u32_to_u4() -> CpuWisdom {
     let src: [u32; 4096] = core::array::from_fn(|i| ((i * 7 + 3) & 0xF) as u32);
     let mut words = [0u64; 256];
@@ -65,6 +86,11 @@ fn calibrate_pack_u32_to_u4() -> CpuWisdom {
     })
 }
 
+#[cfg(not(all(
+    feature = "rattle-pack-verified",
+    target_os = "linux",
+    target_arch = "x86_64"
+)))]
 fn calibrate_pack_u32_to_u8() -> CpuWisdom {
     let src: [u32; 4096] = core::array::from_fn(|i| ((i * 13 + 5) & 0xFF) as u32);
     let mut words = [0u64; 512];
@@ -89,7 +115,22 @@ fn calibrate_pack_u32_to_u8() -> CpuWisdom {
 /// Panics if `words.len() < src.len().div_ceil(16)`.
 #[inline]
 pub fn pack_u32_to_u4(src: &[u32], words: &mut [u64]) {
-    pack_u32_to_u4_with_isa(src, words, PACK_U32_TO_U4_WISDOM.isa());
+    #[cfg(all(
+        feature = "rattle-pack-verified",
+        target_os = "linux",
+        target_arch = "x86_64"
+    ))]
+    {
+        rattle_verified::pack_u32_to_u4(src, words)
+    }
+    #[cfg(not(all(
+        feature = "rattle-pack-verified",
+        target_os = "linux",
+        target_arch = "x86_64"
+    )))]
+    {
+        pack_u32_to_u4_with_isa(src, words, PACK_U32_TO_U4_WISDOM.isa());
+    }
 }
 
 /// Packs `u32` values into 4-bit nibbles in `words` using the requested `isa`.
@@ -176,7 +217,22 @@ pub fn pack_u32_to_u4_with_isa(src: &[u32], words: &mut [u64], isa: Isa) {
 /// Panics if `words.len() < src.len().div_ceil(8)`.
 #[inline]
 pub fn pack_u32_to_u8(src: &[u32], words: &mut [u64]) {
-    pack_u32_to_u8_with_isa(src, words, PACK_U32_TO_U8_WISDOM.isa());
+    #[cfg(all(
+        feature = "rattle-pack-verified",
+        target_os = "linux",
+        target_arch = "x86_64"
+    ))]
+    {
+        rattle_verified::pack_u32_to_u8(src, words)
+    }
+    #[cfg(not(all(
+        feature = "rattle-pack-verified",
+        target_os = "linux",
+        target_arch = "x86_64"
+    )))]
+    {
+        pack_u32_to_u8_with_isa(src, words, PACK_U32_TO_U8_WISDOM.isa());
+    }
 }
 
 /// Packs `u32` values into 8-bit bytes in `words` using the requested `isa`.
@@ -261,7 +317,22 @@ pub fn pack_u32_to_u8_with_isa(src: &[u32], words: &mut [u64], isa: Isa) {
 /// Panics if `words.len() < src.len().div_ceil(16)`.
 #[inline]
 pub fn pack_u16_to_u4(src: &[u16], words: &mut [u64]) {
-    pack_u16_to_u4_with_isa(src, words, Isa::detect());
+    #[cfg(all(
+        feature = "rattle-pack-verified",
+        target_os = "linux",
+        target_arch = "x86_64"
+    ))]
+    {
+        rattle_verified::pack_u16_to_u4(src, words)
+    }
+    #[cfg(not(all(
+        feature = "rattle-pack-verified",
+        target_os = "linux",
+        target_arch = "x86_64"
+    )))]
+    {
+        pack_u16_to_u4_with_isa(src, words, Isa::detect());
+    }
 }
 
 /// Packs `u16` values into 4-bit nibbles in `words` using the requested `isa`.
@@ -346,7 +417,22 @@ pub fn pack_u16_to_u4_with_isa(src: &[u16], words: &mut [u64], isa: Isa) {
 /// Panics if `words.len() < src.len().div_ceil(8)`.
 #[inline]
 pub fn pack_u16_to_u8(src: &[u16], words: &mut [u64]) {
-    pack_u16_to_u8_with_isa(src, words, Isa::detect());
+    #[cfg(all(
+        feature = "rattle-pack-verified",
+        target_os = "linux",
+        target_arch = "x86_64"
+    ))]
+    {
+        rattle_verified::pack_u16_to_u8(src, words)
+    }
+    #[cfg(not(all(
+        feature = "rattle-pack-verified",
+        target_os = "linux",
+        target_arch = "x86_64"
+    )))]
+    {
+        pack_u16_to_u8_with_isa(src, words, Isa::detect());
+    }
 }
 
 /// Packs `u16` values into 8-bit bytes in `words` using the requested `isa`.
@@ -435,7 +521,22 @@ pub fn pack_u16_to_u8_with_isa(src: &[u16], words: &mut [u64], isa: Isa) {
 /// Panics if `out.len() < words.len()`.
 #[inline]
 pub fn remap_u4_words(words: &[u64], remap: &[u8; 16], out: &mut [u64]) {
-    remap_u4_words_with_isa(words, remap, out, Isa::detect());
+    #[cfg(all(
+        feature = "rattle-pack-verified",
+        target_os = "linux",
+        target_arch = "x86_64"
+    ))]
+    {
+        rattle_verified::remap_u4_words(words, remap, out)
+    }
+    #[cfg(not(all(
+        feature = "rattle-pack-verified",
+        target_os = "linux",
+        target_arch = "x86_64"
+    )))]
+    {
+        remap_u4_words_with_isa(words, remap, out, Isa::detect());
+    }
 }
 
 /// Remaps every 4-bit nibble `n` in `words` to `remap[n] & 0xF` into `out[..words.len()]` using
@@ -510,7 +611,22 @@ pub fn remap_u4_words_with_isa(words: &[u64], remap: &[u8; 16], out: &mut [u64],
 /// allocating or unpacking (`Sse2` falls back to the scalar SWAR LUT).
 #[inline]
 pub fn remap_u4_words_in_place(words: &mut [u64], remap: &[u8; 16]) {
-    remap_u4_words_in_place_with_isa(words, remap, Isa::detect());
+    #[cfg(all(
+        feature = "rattle-pack-verified",
+        target_os = "linux",
+        target_arch = "x86_64"
+    ))]
+    {
+        rattle_verified::remap_u4_words_in_place(words, remap)
+    }
+    #[cfg(not(all(
+        feature = "rattle-pack-verified",
+        target_os = "linux",
+        target_arch = "x86_64"
+    )))]
+    {
+        remap_u4_words_in_place_with_isa(words, remap, Isa::detect());
+    }
 }
 
 /// Remaps every 4-bit nibble `n` in `words` in place to `remap[n] & 0xF` using the requested `isa`
@@ -577,7 +693,22 @@ pub fn remap_u4_words_in_place_with_isa(words: &mut [u64], remap: &[u8; 16], isa
 /// SWAR multiply-shift with **zero `popcnt` or `lzcnt`** instructions.
 #[inline]
 pub fn count_u4_mask(words: &[u64], mask16: &[u8; 16]) -> u32 {
-    count_u4_mask_with_isa(words, mask16, Isa::detect())
+    #[cfg(all(
+        feature = "rattle-pack-verified",
+        target_os = "linux",
+        target_arch = "x86_64"
+    ))]
+    {
+        rattle_verified::count_u4_mask(words, mask16)
+    }
+    #[cfg(not(all(
+        feature = "rattle-pack-verified",
+        target_os = "linux",
+        target_arch = "x86_64"
+    )))]
+    {
+        count_u4_mask_with_isa(words, mask16, Isa::detect())
+    }
 }
 
 /// Counts how many 4-bit nibbles across `words` satisfy `mask16[nibble] != 0` using the requested
@@ -2345,3 +2476,11 @@ mod tests {
         }
     }
 }
+
+#[cfg(all(
+    feature = "rattle-pack-verified",
+    target_os = "linux",
+    target_arch = "x86_64"
+))]
+#[path = "rattle_pack.rs"]
+pub mod rattle_verified;

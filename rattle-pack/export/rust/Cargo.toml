@@ -1,0 +1,9 @@
+[package]
+name = "horizon_rattle_pack"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+description = "A Rattle library (PROVED)"
+include = ["src/**", "*.so"]
+
+[workspace]

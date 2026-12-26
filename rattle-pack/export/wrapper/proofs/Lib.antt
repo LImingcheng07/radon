@@ -1,0 +1,5 @@
+-- Written by rattle-litewait export.
+from Rattle.core.specs.Lemmas.Auto use auto
+from native.List use take_left
+
+pub ruleset default_tactic = (auto, take_left)

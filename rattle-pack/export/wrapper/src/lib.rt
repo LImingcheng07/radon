@@ -1,0 +1,177 @@
+// Written by rattle-litewait export: C functions for the crate `horizon_rattle_pack`.
+// Rattle proved that they are safe to call with any arguments, as far as their types allow.
+//
+// An error gives a `status`: 1 is None or Err, 2 is text that isn't UTF-8, 3 is too little room for an output, whose
+// length then says how much it needs, and 4 is a number that stands for no variant.
+
+ghost { use Rattle.horizon_rattle_pack.specs as author_specs };
+
+/// Copies all of `source`, or nothing if there is too little room.
+#[total]
+fn put<T: Copy>(source: &[T], to: &mut [T]) -> usize
+    ensures size { result ≡ length source.now }
+    ensures stored { length source.now ≤ length to.old → take (length source.now) to.new ≡ source.now }
+{
+    let size = source.len();
+    if size <= to.len() {
+        to.split_at_mut(size).0.copy_from_slice(source);
+    }
+    size
+}
+
+/// Whether the crate and these functions were proved when this library was made.
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_pack_is_proved() -> bool {
+    true
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattlePackPackU32ToU4Result {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_pack_pack_u32_to_u4(src: &[u32], out_value: &mut [u64]) -> HorizonRattlePackPackU32ToU4Result
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : (List ℕ) = (take result.value_len out_value.new) in (length outcome ≡ author_specs.words_needed_u4 (length src.now)) × (outcome ≡ author_specs.pack_u4_words src.now (author_specs.words_needed_u4 (length src.now))) }
+{
+    let rl_room_value = out_value.len();
+    let rl_it = horizon_rattle_pack::pack_u32_to_u4(src);
+    let rl_value = rl_it;
+    let rl_size_value = put(rl_value.as_slice(), out_value);
+    HorizonRattlePackPackU32ToU4Result {
+        status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+        value_len: rl_size_value,
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattlePackPackU32ToU8Result {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_pack_pack_u32_to_u8(src: &[u32], out_value: &mut [u64]) -> HorizonRattlePackPackU32ToU8Result
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : (List ℕ) = (take result.value_len out_value.new) in (length outcome ≡ author_specs.words_needed_u8 (length src.now)) × (outcome ≡ author_specs.pack_u8_words src.now (author_specs.words_needed_u8 (length src.now))) }
+{
+    let rl_room_value = out_value.len();
+    let rl_it = horizon_rattle_pack::pack_u32_to_u8(src);
+    let rl_value = rl_it;
+    let rl_size_value = put(rl_value.as_slice(), out_value);
+    HorizonRattlePackPackU32ToU8Result {
+        status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+        value_len: rl_size_value,
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattlePackPackU16ToU4Result {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_pack_pack_u16_to_u4(src: &[u16], out_value: &mut [u64]) -> HorizonRattlePackPackU16ToU4Result
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : (List ℕ) = (take result.value_len out_value.new) in (length outcome ≡ author_specs.words_needed_u4 (length src.now)) × (outcome ≡ author_specs.pack_u4_words src.now (author_specs.words_needed_u4 (length src.now))) }
+{
+    let rl_room_value = out_value.len();
+    let rl_it = horizon_rattle_pack::pack_u16_to_u4(src);
+    let rl_value = rl_it;
+    let rl_size_value = put(rl_value.as_slice(), out_value);
+    HorizonRattlePackPackU16ToU4Result {
+        status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+        value_len: rl_size_value,
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattlePackPackU16ToU8Result {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_pack_pack_u16_to_u8(src: &[u16], out_value: &mut [u64]) -> HorizonRattlePackPackU16ToU8Result
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : (List ℕ) = (take result.value_len out_value.new) in (length outcome ≡ author_specs.words_needed_u8 (length src.now)) × (outcome ≡ author_specs.pack_u8_words src.now (author_specs.words_needed_u8 (length src.now))) }
+{
+    let rl_room_value = out_value.len();
+    let rl_it = horizon_rattle_pack::pack_u16_to_u8(src);
+    let rl_value = rl_it;
+    let rl_size_value = put(rl_value.as_slice(), out_value);
+    HorizonRattlePackPackU16ToU8Result {
+        status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+        value_len: rl_size_value,
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattlePackRemapU4WordsResult {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_pack_remap_u4_words(words: &[u64], remap: &[u8], out_value: &mut [u64]) -> HorizonRattlePackRemapU4WordsResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (length remap.now ≡ 16) × (length out ≡ length words.now) × (out ≡ author_specs.remap_words words.now remap.now (length words.now)) | None ↦ length remap.now ≢ 16 ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (length remap.now ≡ 16) × (length out ≡ length words.now) × (out ≡ author_specs.remap_words words.now remap.now (length words.now)) | None ↦ length remap.now ≢ 16 ] }
+{
+    let rl_room_value = out_value.len();
+    match horizon_rattle_pack::remap_u4_words(words, remap) {
+        Some(rl_it) => {
+            let rl_value = rl_it;
+            let rl_size_value = put(rl_value.as_slice(), out_value);
+            HorizonRattlePackRemapU4WordsResult {
+                status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+                value_len: rl_size_value,
+            }
+        }
+        None => {
+            HorizonRattlePackRemapU4WordsResult { status: 1, value_len: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattlePackCountU4MaskResult {
+    pub status: u32,
+    pub value: u32,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_pack_count_u4_mask(words: &[u64], mask16: &[u8]) -> HorizonRattlePackCountU4MaskResult
+    ensures status { result.status ≤ 1 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option ℕ = Some ((result.value)) in elim outcome [ | Some total ↦ (length mask16.now ≡ 16) × (total ≡ author_specs.sat_u32 (author_specs.count_words_mask words.now mask16.now (length words.now))) | None ↦ length mask16.now ≢ 16 ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option ℕ = None in elim outcome [ | Some total ↦ (length mask16.now ≡ 16) × (total ≡ author_specs.sat_u32 (author_specs.count_words_mask words.now mask16.now (length words.now))) | None ↦ length mask16.now ≢ 16 ] }
+{
+    match horizon_rattle_pack::count_u4_mask(words, mask16) {
+        Some(rl_it) => {
+            let rl_value = rl_it;
+            HorizonRattlePackCountU4MaskResult {
+                status: 0,
+                value: rl_value,
+            }
+        }
+        None => {
+            HorizonRattlePackCountU4MaskResult { status: 1, value: 0 }
+        }
+    }
+}

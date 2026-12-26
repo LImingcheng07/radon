@@ -1,0 +1,165 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌^◌
+from native.Bool use eqb, ltb
+from native.List use get_or
+from std.Bool use cond
+from std.List use List, [], ◌++◌, ◌∷◌
+
+-- Safe default-0 indexing into a list of natural numbers (matches Rattle's slice model).
+-- Because out-of-bounds indices evaluate to 0, unused upper lanes of a partial final word
+-- naturally contribute 0 bits without a separate branch in the mathematical specification.
+abbrev pub at : List ℕ → ℕ → ℕ
+at xs i = get_or xs i 0
+
+-- Low 4-bit truncation (`x & 0xF`).
+abbrev pub low4 : ℕ → ℕ
+low4 x = x % 16
+
+-- Low 8-bit truncation (`x & 0xFF`).
+abbrev pub low8 : ℕ → ℕ
+low8 x = x % 256
+
+-- Packs two low-4-bit values into a single byte (`(lo & 0xF) | ((hi & 0xF) << 4)`).
+abbrev pub pack_u4_pair : ℕ → ℕ → ℕ
+pack_u4_pair lo hi = low4 lo + low4 hi * 16
+
+-- Packs four bytes into a little-endian `u32`.
+abbrev pub pack_u32_le : ℕ → ℕ → ℕ → ℕ → ℕ
+pack_u32_le b0 b1 b2 b3 = b0 + b1 * 256 + b2 * 65536 + b3 * 16777216
+
+-- Packs two `u32` halves into a little-endian `u64`.
+abbrev pub pack_u64_le : ℕ → ℕ → ℕ
+pack_u64_le lo hi = lo + hi * 4294967296
+
+-- Ceiling division by 16 for 4-bit packed word counts (`src.len().div_ceil(16)`).
+abbrev pub words_needed_u4 : ℕ → ℕ
+words_needed_u4 n = (n + 15) / 16
+
+-- Ceiling division by 8 for 8-bit packed word counts (`src.len().div_ceil(8)`).
+abbrev pub words_needed_u8 : ℕ → ℕ
+words_needed_u8 n = (n + 7) / 8
+
+-- Packs 16 elements starting at `s` into one little-endian `u64` of 16 4-bit nibbles.
+-- Elements past `length xs` evaluate to `0`, zeroing unused upper bits of a partial final word.
+abbrev pub pack_u4_word_at : List ℕ → ℕ → ℕ
+pack_u4_word_at xs s =
+    pack_u64_le
+      (pack_u32_le
+        (pack_u4_pair (at xs s) (at xs (s + 1)))
+        (pack_u4_pair (at xs (s + 2)) (at xs (s + 3)))
+        (pack_u4_pair (at xs (s + 4)) (at xs (s + 5)))
+        (pack_u4_pair (at xs (s + 6)) (at xs (s + 7))))
+      (pack_u32_le
+        (pack_u4_pair (at xs (s + 8)) (at xs (s + 9)))
+        (pack_u4_pair (at xs (s + 10)) (at xs (s + 11)))
+        (pack_u4_pair (at xs (s + 12)) (at xs (s + 13)))
+        (pack_u4_pair (at xs (s + 14)) (at xs (s + 15))))
+
+-- Prefix of `n` 4-bit packed `u64` words.
+abbrev pub pack_u4_words : List ℕ → ℕ → List ℕ
+pack_u4_words xs zero = []
+pack_u4_words xs (suc w) = pack_u4_words xs w ++ [ pack_u4_word_at xs (w * 16) ]
+
+-- Packs 8 elements starting at `s` into one little-endian `u64` of 8 bytes.
+-- Elements past `length xs` evaluate to `0`, zeroing unused upper bits of a partial final word.
+abbrev pub pack_u8_word_at : List ℕ → ℕ → ℕ
+pack_u8_word_at xs s =
+    pack_u64_le
+      (pack_u32_le
+        (low8 (at xs s))
+        (low8 (at xs (s + 1)))
+        (low8 (at xs (s + 2)))
+        (low8 (at xs (s + 3))))
+      (pack_u32_le
+        (low8 (at xs (s + 4)))
+        (low8 (at xs (s + 5)))
+        (low8 (at xs (s + 6)))
+        (low8 (at xs (s + 7))))
+
+-- Prefix of `n` 8-bit packed `u64` words.
+abbrev pub pack_u8_words : List ℕ → ℕ → List ℕ
+pack_u8_words xs zero = []
+pack_u8_words xs (suc w) = pack_u8_words xs w ++ [ pack_u8_word_at xs (w * 8) ]
+
+-- Extracts the `k`-th 4-bit nibble (`0 <= k < 16`) from a `u64` word.
+abbrev pub nibble_at : ℕ → ℕ → ℕ
+nibble_at w k = (w / (2 ^ (k * 4))) % 16
+
+-- Remaps the `k`-th 4-bit nibble of `w` through `tbl` with `& 0xF` truncation.
+abbrev pub remap_nib : List ℕ → ℕ → ℕ → ℕ
+remap_nib tbl w k = low4 (at tbl (nibble_at w k))
+
+-- Remaps byte `b` (`0 <= b < 8`, nibbles `2*b` and `2*b+1`) of `w` through `tbl`.
+abbrev pub remap_byte_at : List ℕ → ℕ → ℕ → ℕ
+remap_byte_at tbl w b = remap_nib tbl w (b * 2) + remap_nib tbl w (b * 2 + 1) * 16
+
+-- Remaps all 16 4-bit nibbles of `w` through `tbl` (each entry truncated with `& 0xF`).
+abbrev pub remap_word : List ℕ → ℕ → ℕ
+remap_word tbl w =
+    pack_u64_le
+      (pack_u32_le
+        (remap_byte_at tbl w 0)
+        (remap_byte_at tbl w 1)
+        (remap_byte_at tbl w 2)
+        (remap_byte_at tbl w 3))
+      (pack_u32_le
+        (remap_byte_at tbl w 4)
+        (remap_byte_at tbl w 5)
+        (remap_byte_at tbl w 6)
+        (remap_byte_at tbl w 7))
+
+-- Prefix of `n` remapped `u64` words.
+abbrev pub remap_words : List ℕ → List ℕ → ℕ → List ℕ
+remap_words words tbl zero = []
+remap_words words tbl (suc i) = remap_words words tbl i ++ [ remap_word tbl (at words i) ]
+
+-- 256-entry byte remap LUT entry: maps byte `idx = lo | (hi << 4)` to
+-- `(tbl[lo] & 0xF) | ((tbl[hi] & 0xF) << 4)`.
+abbrev pub remap_lut256_entry : List ℕ → ℕ → ℕ
+remap_lut256_entry tbl idx = low4 (at tbl (idx % 16)) + low4 (at tbl (idx / 16)) * 16
+
+-- Prefix of `n` entries of the 256-byte remap LUT.
+abbrev pub remap_lut256 : List ℕ → ℕ → List ℕ
+remap_lut256 tbl zero = []
+remap_lut256 tbl (suc i) = remap_lut256 tbl i ++ [ remap_lut256_entry tbl i ]
+
+-- Indicator bit (`1` if `mask[idx] != 0`, else `0`).
+abbrev pub mask_bit : List ℕ → ℕ → ℕ
+mask_bit mask idx = cond (eqb (at mask idx) 0) 0 1
+
+-- Number of active entries (`!= 0`) across `mask[0..16]`.
+abbrev pub active_mask_count : List ℕ → ℕ
+active_mask_count mask =
+    ((mask_bit mask 0 + mask_bit mask 1) + (mask_bit mask 2 + mask_bit mask 3))
+    + ((mask_bit mask 4 + mask_bit mask 5) + (mask_bit mask 6 + mask_bit mask 7))
+    + (((mask_bit mask 8 + mask_bit mask 9) + (mask_bit mask 10 + mask_bit mask 11))
+       + ((mask_bit mask 12 + mask_bit mask 13) + (mask_bit mask 14 + mask_bit mask 15)))
+
+-- Number of nibbles in byte `b` (`0 <= b < 8`) of `w` matching `mask`.
+abbrev pub count_byte_mask : List ℕ → ℕ → ℕ → ℕ
+count_byte_mask mask w b = mask_bit mask (nibble_at w (b * 2)) + mask_bit mask (nibble_at w (b * 2 + 1))
+
+-- Number of nibbles in `w` (`0..=16`) matching `mask`.
+abbrev pub count_word_mask : List ℕ → ℕ → ℕ
+count_word_mask mask w =
+    ((count_byte_mask mask w 0 + count_byte_mask mask w 1)
+     + (count_byte_mask mask w 2 + count_byte_mask mask w 3))
+    + ((count_byte_mask mask w 4 + count_byte_mask mask w 5)
+       + (count_byte_mask mask w 6 + count_byte_mask mask w 7))
+
+-- Exact count of matching nibbles across the first `n` words.
+abbrev pub count_words_mask : List ℕ → List ℕ → ℕ → ℕ
+count_words_mask words mask zero = 0
+count_words_mask words mask (suc i) = count_words_mask words mask i + count_word_mask mask (at words i)
+
+-- 256-entry byte count LUT entry: `mask_bit(idx & 0xF) + mask_bit(idx >> 4)` in `{0, 1, 2}`.
+abbrev pub count_lut256_entry : List ℕ → ℕ → ℕ
+count_lut256_entry mask idx = mask_bit mask (idx % 16) + mask_bit mask (idx / 16)
+
+-- Prefix of `n` entries of the 256-byte count LUT.
+abbrev pub count_lut256 : List ℕ → ℕ → List ℕ
+count_lut256 mask zero = []
+count_lut256 mask (suc i) = count_lut256 mask i ++ [ count_lut256_entry mask i ]
+
+-- Saturating clamp to `u32::MAX` (`4294967295`).
+abbrev pub sat_u32 : ℕ → ℕ
+sat_u32 n = cond (ltb 4294967295 n) 4294967295 n
