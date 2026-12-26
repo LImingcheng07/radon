@@ -1,0 +1,74 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌*◌, ◌-◌, ◌≤◌
+from RattleGenerated.Prelude use ThisTarget, length, ◌≡◌
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.horizon_rattle_light_closest.crate.given use horizontal_sq_12_i32-given, closest4_12_i32-given, or_byte_slice-given, or_chunk_layers_16x16-given, emit_row-given, scatter_narrow_section_u32_to_u16-given, column-given, apply_sky-given, scan_sky_chunk_16x16-given
+from Rattle.horizon_rattle_light_closest.specs use horizontal, top, valid, masked, layers, scattered, emit, masks, union, scan, lit, rays, lows, peak, rejected
+
+abbrev pub or_byte_slice {𝓁} : or_byte_slice-given {𝓁, _}
+or_byte_slice = record {
+  loop-i = λ now. (now.i ≤ length now.xs.now) × (now.out ≡ masked now.xs.now now.mask now.i);
+  loop-i-measure = λ now. length now.xs - now.i;
+}
+
+abbrev pub horizontal_sq_12_i32 {𝓁} : horizontal_sq_12_i32-given {𝓁, _}
+horizontal_sq_12_i32 = record {
+  loop-i = λ now. (now.i ≤ 12) × (length now.out ≡ now.i) × (now.out ≡ horizontal now.xs.now now.zs.now now.x now.z now.i);
+  loop-i-measure = λ now. 12 - now.i;
+}
+
+abbrev pub closest4_12_i32 {𝓁} : closest4_12_i32-given {𝓁, _}
+closest4_12_i32 = record {
+  loop-i = λ now. (now.i ≤ 12)
+    × valid now.i now.best.a now.best.b now.best.c now.best.d
+    × ((now.best.a, (now.best.b, (now.best.c, now.best.d))) ≡ top now.ys.now now.hs.now now.y now.i);
+  loop-i-measure = λ now. 12 - now.i;
+}
+
+abbrev pub or_chunk_layers_16x16 {𝓁} : or_chunk_layers_16x16-given {𝓁, _}
+or_chunk_layers_16x16 = record {
+  loop-i = λ now. (now.i ≤ length now.dst.now) × (length now.out ≡ now.i)
+    × (now.out ≡ layers now.dst.now now.w now.x now.z now.lo now.hi now.mask now.i);
+  loop-i-measure = λ now. length now.dst - now.i;
+}
+
+abbrev pub emit_row {𝓁} : emit_row-given {𝓁, _}
+emit_row = record {
+  loop-j = λ now. (now.j ≤ 16) × (now.mask ≡ emit now.src.now now.base now.j);
+  loop-j-measure = λ now. 16 - now.j;
+}
+
+abbrev pub scatter_narrow_section_u32_to_u16 {𝓁} : scatter_narrow_section_u32_to_u16-given {𝓁, _}
+scatter_narrow_section_u32_to_u16 = record {
+  loop-i = λ now. (now.i ≤ length now.dst.now) × (length now.states ≡ now.i)
+    × (now.states ≡ scattered now.src.now now.dst.now now.w now.x now.z now.y now.i);
+  loop-i-measure = λ now. length now.dst - now.i;
+  loop-r = λ now. (now.r ≤ 256) × (length now.masks ≡ now.r)
+    × (now.masks ≡ masks now.src.now now.r) × (now.combined ≡ union now.src.now now.r);
+  loop-r-measure = λ now. 256 - now.r;
+}
+
+abbrev pub column {𝓁} : column-given {𝓁, _}
+column = record {
+  loop-i = λ now. (now.i ≤ now.start) × (now.y ≤ now.start)
+    × (now.status ≡ 0 → now.y + now.i ≡ now.start)
+    × ((now.y, now.status) ≡ scan now.states.now now.flags.now now.table.now now.types now.down now.start now.stride now.col now.i);
+  loop-i-measure = λ now. now.start - now.i;
+}
+
+abbrev pub apply_sky {𝓁} : apply_sky-given {𝓁, _}
+apply_sky = record {
+  loop-i = λ now. (now.i ≤ length now.light.now) × (length now.out ≡ now.i)
+    × (now.out ≡ lit now.light.now now.lows.now now.w now.x now.z now.start now.i);
+  loop-i-measure = λ now. length now.light - now.i;
+}
+
+abbrev pub scan_sky_chunk_16x16 {𝓁} : scan_sky_chunk_16x16-given {𝓁, _}
+scan_sky_chunk_16x16 = record {
+  loop-j = λ now.
+    let f = rays now.states.now now.flags.now now.table.now now.types now.down now.start now.w now.x now.z in
+    (now.j ≤ 256) × (length now.lowest ≡ now.j) × (now.lowest ≡ lows f now.j)
+    × (now.max_lowest ≤ now.start) × (now.max_lowest ≡ peak f now.j)
+    × (now.rejected ≡ rejected f now.j);
+  loop-j-measure = λ now. 256 - now.j;
+}

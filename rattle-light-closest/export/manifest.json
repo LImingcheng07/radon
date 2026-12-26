@@ -1,0 +1,242 @@
+{
+  "made_by": "rattle-litewait export",
+  "format": 1,
+  "crate": "horizon_rattle_light_closest",
+  "proof": "PROVED",
+  "proved": true,
+  "covers": "Rattle checked the source of the crate and of the C wrapper around it: every contract that is listed here, of the very functions that the library has, and that they have no undefined behaviour for any argument of their types. An empty program that has the whole library also got a verdict, which it can't if anything in it calls foreign code.",
+  "does_not_cover": [
+    "the machine code: no theorem covers the compiler's output in a library",
+    "the four lines that give the library the standard heap, which a program has by default",
+    "the step that joins that code to a shared object, and the system's linker and C library",
+    "the glue for Node.js and Java, and the package for each language",
+    "that a caller in C passes pointers to memory of the length it says, and leaves it alone during the call",
+    "running out of stack or memory, which ends the process"
+  ],
+  "axioms": [],
+  "trusts": "The standard library's proofs came checked in the bundle, so a PROVED here trusts whoever made that.",
+  "functions": [
+    {
+      "name": "or_byte_slice",
+      "symbol": "horizon_rattle_light_closest_or_byte_slice",
+      "signature": "pub fn or_byte_slice(xs: &[u8], mask: u8) -> Vec<u8>",
+      "c_prototype": "horizon_rattle_light_closest_or_byte_slice_result horizon_rattle_light_closest_or_byte_slice(const uint8_t *xs, size_t xs_len, uint8_t mask, uint8_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "(length result ≡ length xs.now) × (result ≡ specs.masked xs.now mask (length xs.now))"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : (List ℕ) = (take result.value_len out_value.new) in (length outcome ≡ length xs.now) × (outcome ≡ author_specs.masked xs.now mask (length xs.now))"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:3"
+    },
+    {
+      "name": "horizontal_sq_12_i32",
+      "symbol": "horizon_rattle_light_closest_horizontal_sq_12_i32",
+      "signature": "pub fn horizontal_sq_12_i32(xs: &[u32], zs: &[u32], x: u32, z: u32) -> Option<Vec<u32>>",
+      "c_prototype": "horizon_rattle_light_closest_horizontal_sq_12_i32_result horizon_rattle_light_closest_horizontal_sq_12_i32(const uint32_t *xs, size_t xs_len, const uint32_t *zs, size_t zs_len, uint32_t x, uint32_t z, uint32_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some v ↦ (length xs.now ≡ 12) × (length zs.now ≡ 12) × (length v ≡ 12) × (v ≡ specs.horizontal xs.now zs.now x z 12) | None ↦ (length xs.now ≢ 12) ⊎ (length zs.now ≢ 12) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some v ↦ (length xs.now ≡ 12) × (length zs.now ≡ 12) × (length v ≡ 12) × (v ≡ author_specs.horizontal xs.now zs.now x z 12) | None ↦ (length xs.now ≢ 12) ⊎ (length zs.now ≢ 12) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some v ↦ (length xs.now ≡ 12) × (length zs.now ≡ 12) × (length v ≡ 12) × (v ≡ author_specs.horizontal xs.now zs.now x z 12) | None ↦ (length xs.now ≢ 12) ⊎ (length zs.now ≢ 12) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:25"
+    },
+    {
+      "name": "closest4_12_i32",
+      "symbol": "horizon_rattle_light_closest_closest4_12_i32",
+      "signature": "pub fn closest4_12_i32(ys: &[u32], hs: &[u32], y: u32) -> Option<Four>",
+      "c_prototype": "horizon_rattle_light_closest_closest4_12_i32_result horizon_rattle_light_closest_closest4_12_i32(const uint32_t *ys, size_t ys_len, const uint32_t *hs, size_t hs_len, uint32_t y)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some v ↦ (length ys.now ≡ 12) × (length hs.now ≡ 12) × ((v.a, (v.b, (v.c, v.d))) ≡ specs.top ys.now hs.now y 12) × (v.a < v.b) × (v.b < v.c) × (v.c < v.d) × (v.d < 68719476736) × (v.a % 16 < 12) × (v.b % 16 < 12) × (v.c % 16 < 12) × (v.d % 16 < 12) × (length [ v.a, v.b, v.c, v.d ] ≡ 4) | None ↦ (length ys.now ≢ 12) ⊎ (length hs.now ≢ 12) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 1"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option Four = Some (record { a = result.value_a; b = result.value_b; c = result.value_c; d = result.value_d }) in elim outcome [ | Some v ↦ (length ys.now ≡ 12) × (length hs.now ≡ 12) × ((v.a, (v.b, (v.c, v.d))) ≡ author_specs.top ys.now hs.now y 12) × (v.a < v.b) × (v.b < v.c) × (v.c < v.d) × (v.d < 68719476736) × (v.a % 16 < 12) × (v.b % 16 < 12) × (v.c % 16 < 12) × (v.d % 16 < 12) × (length [ v.a, v.b, v.c, v.d ] ≡ 4) | None ↦ (length ys.now ≢ 12) ⊎ (length hs.now ≢ 12) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option Four = None in elim outcome [ | Some v ↦ (length ys.now ≡ 12) × (length hs.now ≡ 12) × ((v.a, (v.b, (v.c, v.d))) ≡ author_specs.top ys.now hs.now y 12) × (v.a < v.b) × (v.b < v.c) × (v.c < v.d) × (v.d < 68719476736) × (v.a % 16 < 12) × (v.b % 16 < 12) × (v.c % 16 < 12) × (v.d % 16 < 12) × (length [ v.a, v.b, v.c, v.d ] ≡ 4) | None ↦ (length ys.now ≢ 12) ⊎ (length hs.now ≢ 12) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:76"
+    },
+    {
+      "name": "or_chunk_layers_16x16",
+      "symbol": "horizon_rattle_light_closest_or_chunk_layers_16x16",
+      "signature": "pub fn or_chunk_layers_16x16( dst: &[u8], w: usize, x: usize, z: usize, lo: usize, end: usize, mask: u8, ) -> Option<Vec<u8>>",
+      "c_prototype": "horizon_rattle_light_closest_or_chunk_layers_16x16_result horizon_rattle_light_closest_or_chunk_layers_16x16(const uint8_t *dst, size_t dst_len, size_t w, size_t x, size_t z, size_t lo, size_t end, uint8_t mask, uint8_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some v ↦ (length v ≡ length dst.now) × ((((end ≤ lo) ⊎ (mask ≡ 0)) × (v ≡ dst.now)) ⊎ ((lo < end) × (0 < mask) × specs.covered w x z (end - 1) (length dst.now) (2 ^ usize_bits) × (v ≡ specs.layers dst.now w x z lo (end - 1) mask (length dst.now)))) | None ↦ (lo < end) × (0 < mask) × specs.outside w x z (end - 1) (length dst.now) (2 ^ usize_bits) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some v ↦ (length v ≡ length dst.now) × ((((end ≤ lo) ⊎ (mask ≡ 0)) × (v ≡ dst.now)) ⊎ ((lo < end) × (0 < mask) × author_specs.covered w x z (end - 1) (length dst.now) (2 ^ usize_bits) × (v ≡ author_specs.layers dst.now w x z lo (end - 1) mask (length dst.now)))) | None ↦ (lo < end) × (0 < mask) × author_specs.outside w x z (end - 1) (length dst.now) (2 ^ usize_bits) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some v ↦ (length v ≡ length dst.now) × ((((end ≤ lo) ⊎ (mask ≡ 0)) × (v ≡ dst.now)) ⊎ ((lo < end) × (0 < mask) × author_specs.covered w x z (end - 1) (length dst.now) (2 ^ usize_bits) × (v ≡ author_specs.layers dst.now w x z lo (end - 1) mask (length dst.now)))) | None ↦ (lo < end) × (0 < mask) × author_specs.outside w x z (end - 1) (length dst.now) (2 ^ usize_bits) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:162"
+    },
+    {
+      "name": "scatter_narrow_section_u32_to_u16",
+      "symbol": "horizon_rattle_light_closest_scatter_narrow_section_u32_to_u16",
+      "signature": "pub fn scatter_narrow_section_u32_to_u16( src: &[u32], dst: &[u16], w: usize, x: usize, z: usize, y: usize, ) -> Option<Scatter>",
+      "c_prototype": "horizon_rattle_light_closest_scatter_narrow_section_u32_to_u16_result horizon_rattle_light_closest_scatter_narrow_section_u32_to_u16(const uint32_t *src, size_t src_len, const uint16_t *dst, size_t dst_len, size_t w, size_t x, size_t z, size_t y, uint16_t *out_value_states, size_t out_value_states_room, uint16_t *out_value_masks, size_t out_value_masks_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some v ↦ (length src.now ≡ 4096) × specs.covered w x z (y + 15) (length dst.now) (2 ^ usize_bits) × (length v.states ≡ length dst.now) × (v.states ≡ specs.scattered src.now dst.now w x z y (length dst.now)) × (length v.masks ≡ 256) × (v.masks ≡ specs.masks src.now 256) × (v.any ≡ not (eqb (specs.union src.now 256) 0)) | None ↦ (length src.now ≢ 4096) ⊎ (2 ^ usize_bits ≤ y + 15) ⊎ specs.outside w x z (y + 15) (length dst.now) (2 ^ usize_bits) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option Scatter = Some (record { states = take result.value_states_len out_value_states.new; masks = take result.value_masks_len out_value_masks.new; any = result.value_any }) in elim outcome [ | Some v ↦ (length src.now ≡ 4096) × author_specs.covered w x z (y + 15) (length dst.now) (2 ^ usize_bits) × (length v.states ≡ length dst.now) × (v.states ≡ author_specs.scattered src.now dst.now w x z y (length dst.now)) × (length v.masks ≡ 256) × (v.masks ≡ author_specs.masks src.now 256) × (v.any ≡ not (eqb (author_specs.union src.now 256) 0)) | None ↦ (length src.now ≢ 4096) ⊎ (2 ^ usize_bits ≤ y + 15) ⊎ author_specs.outside w x z (y + 15) (length dst.now) (2 ^ usize_bits) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option Scatter = None in elim outcome [ | Some v ↦ (length src.now ≡ 4096) × author_specs.covered w x z (y + 15) (length dst.now) (2 ^ usize_bits) × (length v.states ≡ length dst.now) × (v.states ≡ author_specs.scattered src.now dst.now w x z y (length dst.now)) × (length v.masks ≡ 256) × (v.masks ≡ author_specs.masks src.now 256) × (v.any ≡ not (eqb (author_specs.union src.now 256) 0)) | None ↦ (length src.now ≢ 4096) ⊎ (2 ^ usize_bits ≤ y + 15) ⊎ author_specs.outside w x z (y + 15) (length dst.now) (2 ^ usize_bits) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:219"
+    },
+    {
+      "name": "scan_sky_chunk_16x16",
+      "symbol": "horizon_rattle_light_closest_scan_sky_chunk_16x16",
+      "signature": "pub fn scan_sky_chunk_16x16( states: &[u16], light: &[u8], lowest_len: usize, w: usize, x: usize, z: usize, start: usize, flags: &[u8], table: &[u8], types: usize, down: u8, ) -> Option<Sky>",
+      "c_prototype": "horizon_rattle_light_closest_scan_sky_chunk_16x16_result horizon_rattle_light_closest_scan_sky_chunk_16x16(const uint16_t *states, size_t states_len, const uint8_t *light, size_t light_len, size_t lowest_len, size_t w, size_t x, size_t z, size_t start, const uint8_t *flags, size_t flags_len, const uint8_t *table, size_t table_len, size_t types, uint8_t down, uint8_t *out_value_light, size_t out_value_light_room, size_t *out_value_lowest, size_t out_value_lowest_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "let f = specs.rays states.now flags.now table.now types down start w x z in elim result [ | Some v ↦ specs.sky_ok w x z start lowest_len (length states.now) (length light.now) (length flags.now) (2 ^ usize_bits) × specs.sky_image f light.now w x z start v.light v.lowest v.max_lowest | None ↦ specs.sky_bad w x z start lowest_len (length states.now) (length light.now) (length flags.now) (2 ^ usize_bits) ⊎ (specs.rejected f 256 ≡ true) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option Sky = Some (record { light = take result.value_light_len out_value_light.new; lowest = take result.value_lowest_len out_value_lowest.new; max_lowest = result.value_max_lowest }) in let f = author_specs.rays states.now flags.now table.now types down start w x z in elim outcome [ | Some v ↦ author_specs.sky_ok w x z start lowest_len (length states.now) (length light.now) (length flags.now) (2 ^ usize_bits) × author_specs.sky_image f light.now w x z start v.light v.lowest v.max_lowest | None ↦ author_specs.sky_bad w x z start lowest_len (length states.now) (length light.now) (length flags.now) (2 ^ usize_bits) ⊎ (author_specs.rejected f 256 ≡ true) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option Sky = None in let f = author_specs.rays states.now flags.now table.now types down start w x z in elim outcome [ | Some v ↦ author_specs.sky_ok w x z start lowest_len (length states.now) (length light.now) (length flags.now) (2 ^ usize_bits) × author_specs.sky_image f light.now w x z start v.light v.lowest v.max_lowest | None ↦ author_specs.sky_bad w x z start lowest_len (length states.now) (length light.now) (length flags.now) (2 ^ usize_bits) ⊎ (author_specs.rejected f 256 ≡ true) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:408"
+    }
+  ],
+  "languages": [
+    "rust"
+  ],
+  "optimized": "O3",
+  "platform": {
+    "os": "linux",
+    "arch": "x86-64",
+    "glibc": "2.34 or later"
+  },
+  "upstream": {
+    "repository": "https://github.com/anthropics/rattle",
+    "commit": "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+  },
+  "compiler_sha256": "f5f6452a01e1d6d631bf33719774c6e4e755175ffd7ebe7e048e336e353f92f1",
+  "gcc": "13.3.0",
+  "date": "2026-12-26",
+  "source_sha256": {
+    "horizon_rattle_light_closest": {
+      "proofs/Invariants.antt": "4536e10f7d5c2e683f4467dea74a4d28b0750ae9a5294fc4067969bfd6a43372",
+      "proofs/Lib.antt": "bed61f73a81b96edff5ab29514005241c8023b43ae9a477a4f19cc8cf218f39b",
+      "rattle-litewait.conf": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "specs/Lib.antt": "7ea7a21b4ab9dae7d9e55df242829e2c62a46e253676ae48d1504f984ae4a75c",
+      "src/lib.rt": "88e9cea62c72d40fd13d317f35f94bc126b902cd02fe56c6bc199e0472229c77"
+    }
+  },
+  "files_sha256": {
+    "README.md": "921695950f98509253a6cceea75145152c11883fdeb8c82ec11a82d08e479217",
+    "rust/Cargo.toml": "9dc8c2776ab8fc5da3240c1c0e428303a4dc6653205cf7eba3e455af8c9cb088",
+    "rust/libhorizon_rattle_light_closest.so": "df8c27a040ae94d3f5054d66080a1f5964ae55a0e1ea5f6091af29c6184b8086",
+    "rust/src/lib.rs": "515ed8431c7eedba7ab501fe9e7466eaa2788d529d701214e799b307ffec54e2",
+    "wrapper/heap/lib.rt": "0554bb4c5ba02f5b90140192b471efe4254bc28d0450bf5daf6b4241ddc0e236",
+    "wrapper/proofs/Lib.antt": "99fa53c995ce42a1b13dddafff5ef709117b5587b0f991d7d5fbcefed44ea14c",
+    "wrapper/src/lib.rt": "bfe3ff07c04f4ba98de34aa5c418b64e50b044f0ed951dd3a2205b4fe1b516ad"
+  }
+}

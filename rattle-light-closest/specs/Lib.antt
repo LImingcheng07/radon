@@ -1,0 +1,180 @@
+from Prim.Native.Nat use bit_and, bit_or, bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from RattleGenerated.Prelude use ◌⊎◌, leb, ◌||◌, ◌&&◌, ◌≡◌
+from native.Bool use eqb, ltb
+from native.List use get_or, length
+from std.Bool use Bool, cond, false, not, true
+from std.List use List, [], ◌++◌, ◌∷◌
+
+abbrev pub at : List ℕ → ℕ → ℕ
+at xs i = get_or xs i 0
+
+abbrev pub masked : List ℕ → ℕ → ℕ → List ℕ
+masked xs m zero = []
+masked xs m (suc j) = masked xs m j ++ [ bit_or (at xs j) m ]
+
+abbrev pub square : ℕ → ℕ → ℕ
+square a b = (((a + 4294967296 - b) % 4294967296) ^ 2) % 4294967296
+
+abbrev pub horizontal : List ℕ → List ℕ → ℕ → ℕ → ℕ → List ℕ
+horizontal xs zs x z zero = []
+horizontal xs zs x z (suc j) = horizontal xs zs x z j ++ [ (square (at xs j) x + square (at zs j) z) % 4294967296 ]
+
+-- Sign-bit bias turns signed order into unsigned order. Each of the
+-- twelve possible slots has a distinct four-bit suffix.
+abbrev pub key : List ℕ → List ℕ → ℕ → ℕ → ℕ
+key ys hs y j = (((square (at ys j) y + at hs j) % 4294967296 + 2147483648) % 4294967296) * 16 + j
+
+abbrev pub valid : ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+valid n a b c d =
+    (a < b) × (b < c) × (c < d)
+    × ((a % 16 < n) ⊎ (68719476736 ≤ a)) × ((a < 68719476736) ⊎ (n ≤ 0))
+    × ((b % 16 < n) ⊎ (68719476736 ≤ b)) × ((b < 68719476736) ⊎ (n ≤ 1))
+    × ((c % 16 < n) ⊎ (68719476736 ≤ c)) × ((c < 68719476736) ⊎ (n ≤ 2))
+    × ((d % 16 < n) ⊎ (68719476736 ≤ d)) × ((d < 68719476736) ⊎ (n ≤ 3))
+
+-- Insert a key in rank order and keep the first four ranks.
+abbrev pub place : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ × (ℕ × (ℕ × ℕ))
+place k a b c d =
+    cond (ltb k a) (k, (a, (b, c)))
+    (cond (ltb k b) (a, (k, (b, c)))
+    (cond (ltb k c) (a, (b, (k, c)))
+    (cond (ltb k d) (a, (b, (c, k))) (a, (b, (c, d))))))
+
+abbrev pub top : List ℕ → List ℕ → ℕ → ℕ → ℕ × (ℕ × (ℕ × ℕ))
+top ys hs y zero = (68719476736, (68719476737, (68719476738, 68719476739)))
+top ys hs y (suc j) =
+    let t = top ys hs y j in
+    place (key ys hs y j) t.0 t.1.0 t.1.1.0 t.1.1.1
+
+-- Exclusive one-past-last address, evaluated in mathematical naturals.
+abbrev pub need : ℕ → ℕ → ℕ → ℕ → ℕ
+need w x z top = top * (w * w) + ((z + 15) * w + x + 16)
+
+abbrev pub covered : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+covered w x z top len limit =
+    (x + 16 ≤ w) × (z + 16 ≤ w) × (w * w < limit) × (need w x z top ≤ len)
+
+abbrev pub outside : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+outside w x z top len limit =
+    (w < x + 16) ⊎ (w < z + 16) ⊎ (limit ≤ w * w) ⊎ (len < need w x z top)
+
+abbrev pub inside : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool
+inside i w x z lo hi =
+    let u = i % w in let v = (i / w) % w in let h = (i / w) / w in
+    leb x u && ltb u (x + 16) && leb z v && ltb v (z + 16) && leb lo h && leb h hi
+
+abbrev pub layers : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → List ℕ
+layers dst w x z lo hi m zero = []
+layers dst w x z lo hi m (suc i) =
+    layers dst w x z lo hi m i ++ [ cond (inside i w x z lo hi) (bit_or (at dst i) m) (at dst i) ]
+
+-- YZX linearization inside a section. The destination includes arbitrary
+-- padding and partial outer planes, so preserve every unselected cell.
+abbrev pub local : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
+local i w x z y = ((i / w) / w - y) * 256 + ((i / w) % w - z) * 16 + (i % w - x)
+
+abbrev pub scattered : List ℕ → List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → List ℕ
+scattered src dst w x z y zero = []
+scattered src dst w x z y (suc i) =
+    scattered src dst w x z y i ++
+    [ cond (inside i w x z y (y + 15)) (at src (local i w x z y) % 65536) (at dst i) ]
+
+abbrev pub emit : List ℕ → ℕ → ℕ → ℕ
+emit src base zero = 0
+emit src base (suc j) =
+    cond (ltb 65535 (at src (base + j))) (bit_or (emit src base j) ((2 ^ j) % 65536)) (emit src base j)
+
+abbrev pub masks : List ℕ → ℕ → List ℕ
+masks src zero = []
+masks src (suc r) = masks src r ++ [ emit src (r * 16) 16 ]
+
+abbrev pub union : List ℕ → ℕ → ℕ
+union src zero = 0
+union src (suc r) = bit_or (union src r) (emit src (r * 16) 16)
+
+-- One edge has three possible outcomes: 0 lets sky through, 1 stops
+-- the column and 2 rejects an out-of-range directional mask lookup.
+abbrev pub face : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
+face table types down a b =
+    let k = (a / 16) * types + b / 16 in
+    cond (ltb (bit_or a b) 16) 0
+        (cond (ltb k (length table)) (cond (eqb (bit_and (at table k) down) 0) 0 1) 2)
+
+abbrev pub flag : List ℕ → ℕ → ℕ
+flag flags i = cond (ltb i (length flags)) (at flags i) 0
+
+-- At the ceiling the upper flag may be absent. At later boundaries only
+-- the upper section's shaped (nontransparent) branch carries a shape.
+abbrev pub check_faces : ℕ → ℕ → ℕ → ℕ → Bool
+check_faces f upper y start =
+    eqb (bit_and f 3) 2 ||
+    (cond (eqb y start) (not (eqb (bit_and upper 2) 0)) (eqb (y % 16) 0 && eqb (bit_and upper 3) 2))
+
+abbrev pub edge : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
+edge table types down f upper y start a b =
+    cond (eqb (bit_and f 1) 0 && not (eqb (bit_and b 15) 0)) 1
+        (cond (check_faces f upper y start) (face table types down a b) 0)
+
+abbrev pub sample : List ℕ → List ℕ → List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
+sample states flags table types down start stride c y =
+    edge table types down (flag flags ((y - 1) / 16)) (flag flags (y / 16)) y start
+        (at states (y * stride + c)) (at states ((y - 1) * stride + c))
+
+-- A prefix of the scan consists of a lowest reachable height and
+-- a stop code. The first blocking edge (or bad lookup) is absorbing.
+abbrev pub scan : List ℕ → List ℕ → List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ × ℕ
+scan states flags table types down start stride c zero = (start, 0)
+scan states flags table types down start stride c (suc i) =
+    let prev = scan states flags table types down start stride c i in
+    let code = sample states flags table types down start stride c prev.0 in
+    cond (eqb prev.1 0) (cond (eqb code 0) (prev.0 - 1, 0) (prev.0, code)) prev
+
+abbrev pub col : ℕ → ℕ → ℕ → ℕ → ℕ
+col w x z j = (z + j / 16) * w + x + j % 16
+
+-- Outside the visible interval [lowest, start), even the previous high
+-- nibble is preserved. Inside, the low nibble stays untouched.
+abbrev pub lit : List ℕ → List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → List ℕ
+lit light lows w x z start zero = []
+lit light lows w x z start (suc i) =
+    let j = ((i / w) % w - z) * 16 + (i % w - x) in
+    let y = (i / w) / w in
+    let visible = inside i w x z 0 start && leb (at lows j) y && ltb y start in
+    lit light lows w x z start i ++ [ cond visible (bit_or (at light i) 240) (at light i) ]
+
+abbrev pub sky_ok : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+sky_ok w x z start nl ns nb nf limit =
+    (x + 16 ≤ w) × (z + 16 ≤ w) × ((z + 15) * w + x + 16 ≤ nl)
+    × ((start ≡ 0) ⊎ (covered w x z start ns limit × covered w x z start nb limit × ((start - 1) / 16 < nf)))
+
+abbrev pub sky_bad : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+sky_bad w x z start nl ns nb nf limit =
+    (w < x + 16) ⊎ (w < z + 16) ⊎ (nl < (z + 15) * w + x + 16)
+    ⊎ ((0 < start) × (outside w x z start ns limit ⊎ outside w x z start nb limit ⊎ (nf ≤ (start - 1) / 16)))
+
+abbrev pub rays : List ℕ → List ℕ → List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ × ℕ
+rays states flags table types down start w x z j =
+    scan states flags table types down start (cond (eqb start 0) 0 (w * w)) (col w x z j) start
+
+abbrev pub lows : (ℕ → ℕ × ℕ) → ℕ → List ℕ
+lows f zero = []
+lows f (suc j) = lows f j ++ [ (f j).0 ]
+
+abbrev pub peak : (ℕ → ℕ × ℕ) → ℕ → ℕ
+peak f zero = 0
+peak f (suc j) = cond (ltb (peak f j) (f j).0) (f j).0 (peak f j)
+
+abbrev pub rejected : (ℕ → ℕ × ℕ) → ℕ → Bool
+rejected f zero = false
+rejected f (suc j) = cond (eqb (f j).1 2) true (rejected f j)
+
+-- Prove this relation once in the source proof. The export proof can then
+-- transport it directly over the two unchanged vectors copied by the ABI.
+unfoldable pub sky_image :
+    (ℕ → ℕ × ℕ) → List ℕ → ℕ → ℕ → ℕ → ℕ → List ℕ → List ℕ → ℕ → Type 0
+sky_image f light w x z start out heights highest =
+    (rejected f 256 ≡ false)
+    × (length heights ≡ 256) × (heights ≡ lows f 256)
+    × (highest ≡ peak f 256) × (highest ≤ start)
+    × (length out ≡ length light)
+    × (out ≡ lit light heights w x z start (length light))

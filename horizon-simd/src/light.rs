@@ -76,6 +76,15 @@ pub struct SkyTables<'a> {
 /// ISA (honoring `HORIZON_SIMD`).
 #[inline]
 pub fn or_byte_slice(dst: &mut [u8], mask: u8) {
+    #[cfg(all(
+        feature = "rattle-light-closest-verified",
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_env = "gnu"
+    ))]
+    if let Some(verified) = crate::rattle_light_closest::Verified::detect() {
+        return verified.or_byte_slice(dst, mask);
+    }
     or_byte_slice_with_isa(dst, mask, Isa::detect());
 }
 
@@ -165,6 +174,15 @@ pub fn or_byte_slice_with_isa(dst: &mut [u8], mask: u8, isa: Isa) {
 /// `dst` cannot cover `y_range`.
 #[inline]
 pub fn or_chunk_layers_16x16(dst: &mut [u8], origin: ChunkOrigin, y_range: Range<usize>, mask: u8) {
+    #[cfg(all(
+        feature = "rattle-light-closest-verified",
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_env = "gnu"
+    ))]
+    if let Some(verified) = crate::rattle_light_closest::Verified::detect() {
+        return verified.or_chunk_layers_16x16(dst, origin, y_range, mask);
+    }
     or_chunk_layers_16x16_with_isa(dst, origin, y_range, mask, Isa::detect());
 }
 
@@ -253,6 +271,15 @@ pub fn scatter_narrow_section_u32_to_u16(
     origin: SectionOrigin,
     emit_masks: &mut [u16; 256],
 ) -> bool {
+    #[cfg(all(
+        feature = "rattle-light-closest-verified",
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_env = "gnu"
+    ))]
+    if let Some(verified) = crate::rattle_light_closest::Verified::detect() {
+        return verified.scatter_narrow_section_u32_to_u16(src, states, origin, emit_masks);
+    }
     scatter_narrow_section_u32_to_u16_with_isa(src, states, origin, emit_masks, Isa::detect())
 }
 
@@ -381,6 +408,15 @@ pub fn scan_sky_chunk_16x16(
     region: SkyScanRegion<'_>,
     tables: SkyTables<'_>,
 ) -> usize {
+    #[cfg(all(
+        feature = "rattle-light-closest-verified",
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_env = "gnu"
+    ))]
+    if let Some(verified) = crate::rattle_light_closest::Verified::detect() {
+        return verified.scan_sky_chunk_16x16(states, light, lowest, region, tables);
+    }
     scan_sky_chunk_16x16_with_isa(states, light, lowest, region, tables, Isa::detect())
 }
 

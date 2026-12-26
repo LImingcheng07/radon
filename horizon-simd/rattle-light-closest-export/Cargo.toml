@@ -1,0 +1,8 @@
+[package]
+name = "horizon_rattle_light_closest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "../../rattle-light-closest/export/rust/src/lib.rs"
