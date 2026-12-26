@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>PROVED: horizon_rattle_pack, a proof report</title><style>
+:root{--paper:#fff;--ink:#1a2027;--soft:#55606c;--rule:#cfd5dc;--tint:#f4f6f8;--state:#1c6338;--gap:#8a4b00}
+.bad{--state:#a11d1d}.old{--state:#8a4b00}.part{--state:#8a4b00}
+@media (prefers-color-scheme:dark){
+:root{--paper:#14181d;--ink:#e4e8ec;--soft:#a3adb8;--rule:#38414b;--tint:#1c2229;--state:#7fcf9c;--gap:#e5b36a}
+.bad{--state:#ff9b93}.old{--state:#e5b36a}.part{--state:#e5b36a}}
+*{box-sizing:border-box}
+html{color-scheme:light dark;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:1.0625rem/1.55 Charter,"Bitstream Charter","Sitka Text",Cambria,serif}
+.page{max-width:66rem;margin:0 auto;padding:2.5rem 1.5rem 4rem}
+code,pre{font-family:ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;font-size:.86em}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+code{overflow-wrap:anywhere}
+a{color:inherit}
+a:focus-visible{outline:3px solid var(--state);outline-offset:2px}
+.skip{position:absolute;left:-99rem}.skip:focus{left:1rem;top:1rem;background:var(--paper);padding:.5rem}
+h1{font-size:1.25rem;font-weight:400;margin:0}
+h2{font-size:1.6rem;line-height:1.25;margin:3.5rem 0 .6rem;font-weight:600}
+h3{font-size:1.15rem;margin:2.2rem 0 .4rem;font-weight:600}
+h4{font-size:1rem;margin:1.1rem 0 .2rem;font-weight:600}
+p,ul{margin:.5rem 0;max-width:44rem}ul{padding-left:1.2rem}li{margin:.25rem 0}
+.state{border-left:.6rem solid var(--state);padding:.2rem 0 .3rem 1.4rem;margin:1.2rem 0 1.6rem}
+.word{color:var(--state);font-size:clamp(2.6rem,9vw,5rem);line-height:1.02;font-weight:700;letter-spacing:-.02em;margin:0}
+.state p:last-child{margin-bottom:0;font-size:1.15rem}
+.soft{color:var(--soft)}.small{font-size:.92rem}
+nav ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.2rem 1.6rem;max-width:none}
+.fn{border-top:1px solid var(--rule);padding-top:.2rem}
+.fn>pre,.block{background:var(--tint);padding:.7rem .9rem;margin:.5rem 0}
+table{border-collapse:collapse;width:100%;margin:.8rem 0}
+th,td{text-align:left;vertical-align:top;padding:.6rem 1.2rem .6rem 0;border-top:1px solid var(--rule)}
+th{font-weight:600}thead th{border-top:0;padding-bottom:.3rem}
+.hash{overflow-wrap:anywhere}.hash code{font-size:.8rem}
+.facing{table-layout:fixed}.facing td:first-child,.facing th:first-child{width:46%}
+.facing p{margin:0 0 .3rem}.facing ul{margin:0}
+.gap{color:var(--gap);font-weight:600}
+@media (max-width:42rem){.facing,.facing tbody,.facing tr,.facing td,.facing thead,.facing th{display:block;width:auto!important}
+.facing thead{position:absolute;left:-99rem}.facing td{padding-right:0}.facing td+td{border-top:0;padding-top:0}.page{padding:1.5rem 1rem 3rem}}
+@media print{:root{--paper:#fff;--ink:#000;--soft:#333;--rule:#999;--tint:#fff}.page{max-width:none;padding:0}nav,.skip{display:none}
+body{font-size:10.5pt}h2,h3,h4{break-after:avoid}tr,.state{break-inside:avoid}.fn>pre,.block{border:1px solid var(--rule)}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{margin:18mm}}
+</style></head>
+<body class=""><a class="skip" href="#promises">Go to the contracts</a><div class="page">
+<header><h1>Proof report for the library <strong>horizon_rattle_pack</strong></h1>
+<div class="state"><p class="word">PROVED</p><p>Rattle checked the proofs of this library. The contracts below hold for every input that they allow, given the assumptions below. Some checks only run on a whole program, so rely on them only through a program that verifies.</p></div>
+<p class="small soft">The last run that passed was on 2026-12-26 at 13:05 (UTC).
+rattle-litewait 0.2.0. This page is about the files whose hashes are at its end, and says nothing of later ones.</p>
+<nav aria-label="On this page"><ul><li><a href="#promises">The contracts</a></li><li><a href="#limits">What is not claimed</a></li>
+<li><a href="#rests">What this rests on</a></li><li><a href="#words">Definitions</a></li><li><a href="#hashes">Versions and hashes</a></li></ul></nav></header><main>
+<section aria-labelledby="promises"><h2 id="promises">What each public function promises</h2><p>On the left is the contract as the author wrote it. On the right is our reading of it, made by fixed rules. If they seem to differ, the left one counts.</p>
+<section class="fn" aria-labelledby="f0"><h3 id="f0"><code>pack_u32_to_u4</code></h3>
+<p class="small soft">src/lib.rt, line 261</p>
+<pre>pub fn pack_u32_to_u4(src: &amp;[u32]) -&gt; Vec&lt;u64&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { (length result ≡ specs.words_needed_u4 (length src.now))
+× (result ≡ specs.pack_u4_words src.now (specs.words_needed_u4 (length src.now))) }</pre></td><td><p class="small soft">When it returns, this holds:</p><ul><li>The length of the result equals <code>specs.words_needed_u4</code> of the length of <code>src</code>.</li><li>The result equals (<code>specs.pack_u4_words</code> of <code>src</code> and <code>specs.words_needed_u4</code> of the length of <code>src</code>).</li></ul><p class="small soft">Uses <a href="#words"><code>specs.words_needed_u4</code></a>, <a href="#words"><code>specs.pack_u4_words</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<section class="fn" aria-labelledby="f1"><h3 id="f1"><code>pack_u32_to_u8</code></h3>
+<p class="small soft">src/lib.rt, line 287</p>
+<pre>pub fn pack_u32_to_u8(src: &amp;[u32]) -&gt; Vec&lt;u64&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { (length result ≡ specs.words_needed_u8 (length src.now))
+× (result ≡ specs.pack_u8_words src.now (specs.words_needed_u8 (length src.now))) }</pre></td><td><p class="small soft">When it returns, this holds:</p><ul><li>The length of the result equals <code>specs.words_needed_u8</code> of the length of <code>src</code>.</li><li>The result equals (<code>specs.pack_u8_words</code> of <code>src</code> and <code>specs.words_needed_u8</code> of the length of <code>src</code>).</li></ul><p class="small soft">Uses <a href="#words"><code>specs.words_needed_u8</code></a>, <a href="#words"><code>specs.pack_u8_words</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<section class="fn" aria-labelledby="f2"><h3 id="f2"><code>pack_u16_to_u4</code></h3>
+<p class="small soft">src/lib.rt, line 313</p>
+<pre>pub fn pack_u16_to_u4(src: &amp;[u16]) -&gt; Vec&lt;u64&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { (length result ≡ specs.words_needed_u4 (length src.now))
+× (result ≡ specs.pack_u4_words src.now (specs.words_needed_u4 (length src.now))) }</pre></td><td><p class="small soft">When it returns, this holds:</p><ul><li>The length of the result equals <code>specs.words_needed_u4</code> of the length of <code>src</code>.</li><li>The result equals (<code>specs.pack_u4_words</code> of <code>src</code> and <code>specs.words_needed_u4</code> of the length of <code>src</code>).</li></ul><p class="small soft">Uses <a href="#words"><code>specs.words_needed_u4</code></a>, <a href="#words"><code>specs.pack_u4_words</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<section class="fn" aria-labelledby="f3"><h3 id="f3"><code>pack_u16_to_u8</code></h3>
+<p class="small soft">src/lib.rt, line 339</p>
+<pre>pub fn pack_u16_to_u8(src: &amp;[u16]) -&gt; Vec&lt;u64&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { (length result ≡ specs.words_needed_u8 (length src.now))
+× (result ≡ specs.pack_u8_words src.now (specs.words_needed_u8 (length src.now))) }</pre></td><td><p class="small soft">When it returns, this holds:</p><ul><li>The length of the result equals <code>specs.words_needed_u8</code> of the length of <code>src</code>.</li><li>The result equals (<code>specs.pack_u8_words</code> of <code>src</code> and <code>specs.words_needed_u8</code> of the length of <code>src</code>).</li></ul><p class="small soft">Uses <a href="#words"><code>specs.words_needed_u8</code></a>, <a href="#words"><code>specs.pack_u8_words</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<section class="fn" aria-labelledby="f4"><h3 id="f4"><code>remap_u4_words</code></h3>
+<p class="small soft">src/lib.rt, line 462</p>
+<pre>pub fn remap_u4_words(words: &amp;[u64], remap: &amp;[u8]) -&gt; Option&lt;Vec&lt;u64&gt;&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
+  | Some out ↦ (length remap.now ≡ 16)
+      × (length out ≡ length words.now)
+      × (out ≡ specs.remap_words words.now remap.now (length words.now))
+  | None ↦ length remap.now ≢ 16
+] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.remap_words</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul>
+<h4>How much the contract pins down</h4><p>We changed the code in small ways and proved it again. The proof rejected 100% of the changes that count. None slipped through.</p></section>
+<section class="fn" aria-labelledby="f5"><h3 id="f5"><code>count_u4_mask</code></h3>
+<p class="small soft">src/lib.rt, line 618</p>
+<pre>pub fn count_u4_mask(words: &amp;[u64], mask16: &amp;[u8]) -&gt; Option&lt;u32&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
+  | Some total ↦ (length mask16.now ≡ 16)
+      × (total ≡ specs.sat_u32 (specs.count_words_mask words.now mask16.now (length words.now)))
+  | None ↦ length mask16.now ≢ 16
+] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.sat_u32</code></a>, <a href="#words"><code>specs.count_words_mask</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<h3>Inside the crate</h3><p>These functions aren't public. Their contracts help to prove the ones above.</p>
+<div class="block"><pre>fn pack_u4_pair_bytes(lo: u8, hi: u8) -&gt; u8
+    requires { (lo &lt; 16) × (hi &lt; 16) }
+    ensures { result ≡ lo + hi * 16 }</pre></div><div class="block"><pre>fn pack_u32_le(b0: u8, b1: u8, b2: u8, b3: u8) -&gt; u32
+    ensures { result ≡ specs.pack_u32_le b0 b1 b2 b3 }</pre></div><div class="block"><pre>fn pack_u64_le(lo: u32, hi: u32) -&gt; u64
+    ensures { result ≡ specs.pack_u64_le lo hi }</pre></div><div class="block"><pre>fn u32_low4(v: u32) -&gt; u8
+    ensures { (result ≡ specs.low4 v) × (result &lt; 16) }</pre></div><div class="block"><pre>fn u32_low8(v: u32) -&gt; u8
+    ensures { result ≡ specs.low8 v }</pre></div><div class="block"><pre>fn u16_low4(v: u16) -&gt; u8
+    ensures { (result ≡ specs.low4 v) × (result &lt; 16) }</pre></div><div class="block"><pre>fn u16_low8(v: u16) -&gt; u8
+    ensures { result ≡ specs.low8 v }</pre></div><div class="block"><pre>fn u8_low4(v: u8) -&gt; u8
+    ensures { (result ≡ specs.low4 v) × (result &lt; 16) }</pre></div><div class="block"><pre>fn u32_or_zero_at(src: &amp;[u32], start: usize, off: usize) -&gt; u32
+    requires { start ≤ length src.now }
+    ensures { result ≡ specs.at src.now (start + off) }</pre></div><div class="block"><pre>fn u16_or_zero_at(src: &amp;[u16], start: usize, off: usize) -&gt; u16
+    requires { start ≤ length src.now }
+    ensures { result ≡ specs.at src.now (start + off) }</pre></div><div class="block"><pre>fn pack_u32_u4_full_word(src: &amp;[u32], start: usize) -&gt; u64
+    requires { start + 16 ≤ length src.now }
+    ensures { result ≡ specs.pack_u4_word_at src.now start }</pre></div><div class="block"><pre>fn pack_u32_u4_tail_word(src: &amp;[u32], start: usize) -&gt; u64
+    requires { start ≤ length src.now }
+    ensures { result ≡ specs.pack_u4_word_at src.now start }</pre></div><div class="block"><pre>fn pack_u32_u8_full_word(src: &amp;[u32], start: usize) -&gt; u64
+    requires { start + 8 ≤ length src.now }
+    ensures { result ≡ specs.pack_u8_word_at src.now start }</pre></div><div class="block"><pre>fn pack_u32_u8_tail_word(src: &amp;[u32], start: usize) -&gt; u64
+    requires { start ≤ length src.now }
+    ensures { result ≡ specs.pack_u8_word_at src.now start }</pre></div><div class="block"><pre>fn pack_u16_u4_full_word(src: &amp;[u16], start: usize) -&gt; u64
+    requires { start + 16 ≤ length src.now }
+    ensures { result ≡ specs.pack_u4_word_at src.now start }</pre></div><div class="block"><pre>fn pack_u16_u4_tail_word(src: &amp;[u16], start: usize) -&gt; u64
+    requires { start ≤ length src.now }
+    ensures { result ≡ specs.pack_u4_word_at src.now start }</pre></div><div class="block"><pre>fn pack_u16_u8_full_word(src: &amp;[u16], start: usize) -&gt; u64
+    requires { start + 8 ≤ length src.now }
+    ensures { result ≡ specs.pack_u8_word_at src.now start }</pre></div><div class="block"><pre>fn pack_u16_u8_tail_word(src: &amp;[u16], start: usize) -&gt; u64
+    requires { start ≤ length src.now }
+    ensures { result ≡ specs.pack_u8_word_at src.now start }</pre></div><div class="block"><pre>fn word_byte_idx(w: u64, b: usize) -&gt; usize
+    requires { b &lt; 8 }
+    ensures { (result ≡ (w / (2 ^ (b * 8))) % 256) × (result &lt; 256) }</pre></div><div class="block"><pre>fn remap_word_byte_direct(w: u64, b: usize, remap: &amp;[u8]) -&gt; u8
+    requires { (b &lt; 8) × (length remap.now ≡ 16) }
+    ensures { result ≡ specs.remap_byte_at remap.now w b }</pre></div><div class="block"><pre>fn remap_word_direct(w: u64, remap: &amp;[u8]) -&gt; u64
+    requires { length remap.now ≡ 16 }
+    ensures { result ≡ specs.remap_word remap.now w }</pre></div><div class="block"><pre>fn build_remap_lut256(remap: &amp;[u8]) -&gt; Vec&lt;u8&gt;
+    requires { length remap.now ≡ 16 }
+    ensures { (length result ≡ 256) × (result ≡ specs.remap_lut256 remap.now 256) }</pre></div><div class="block"><pre>fn remap_word_byte_lut(w: u64, b: usize, lut: &amp;[u8], remap: &amp;[u8]) -&gt; u8
+    requires { (b &lt; 8) × (length remap.now ≡ 16)
+× (length lut.now ≡ 256) × (lut.now ≡ specs.remap_lut256 remap.now 256) }
+    ensures { result ≡ specs.remap_byte_at remap.now w b }</pre></div><div class="block"><pre>fn remap_word_lut(w: u64, lut: &amp;[u8], remap: &amp;[u8]) -&gt; u64
+    requires { (length remap.now ≡ 16)
+× (length lut.now ≡ 256) × (lut.now ≡ specs.remap_lut256 remap.now 256) }
+    ensures { result ≡ specs.remap_word remap.now w }</pre></div><div class="block"><pre>fn mask_bit_u8(v: u8) -&gt; u8
+    ensures { ((v ≡ 0) → (result ≡ 0))
+× ((v ≢ 0) → (result ≡ 1))
+× (result ≤ 1) }</pre></div><div class="block"><pre>fn mask_bit_at(mask16: &amp;[u8], idx: usize) -&gt; u8
+    requires { (length mask16.now ≡ 16) × (idx &lt; 16) }
+    ensures { (result ≡ specs.mask_bit mask16.now idx) × (result ≤ 1) }</pre></div><div class="block"><pre>fn count_active_mask(mask16: &amp;[u8]) -&gt; u32
+    requires { length mask16.now ≡ 16 }
+    ensures { (result ≡ specs.active_mask_count mask16.now) × (result ≤ 16) }</pre></div><div class="block"><pre>fn count_word_byte_direct(w: u64, b: usize, mask16: &amp;[u8]) -&gt; u32
+    requires { (b &lt; 8) × (length mask16.now ≡ 16) }
+    ensures { (result ≡ specs.count_byte_mask mask16.now w b) × (result ≤ 2) }</pre></div><div class="block"><pre>fn count_word_direct(w: u64, mask16: &amp;[u8]) -&gt; u32
+    requires { length mask16.now ≡ 16 }
+    ensures { (result ≡ specs.count_word_mask mask16.now w) × (result ≤ 16) }</pre></div><div class="block"><pre>fn build_count_lut256(mask16: &amp;[u8]) -&gt; Vec&lt;u8&gt;
+    requires { length mask16.now ≡ 16 }
+    ensures { (length result ≡ 256) × (result ≡ specs.count_lut256 mask16.now 256) }</pre></div><div class="block"><pre>fn count_word_byte_lut(w: u64, b: usize, lut: &amp;[u8], mask16: &amp;[u8]) -&gt; u32
+    requires { (b &lt; 8) × (length mask16.now ≡ 16)
+× (length lut.now ≡ 256) × (lut.now ≡ specs.count_lut256 mask16.now 256) }
+    ensures { (result ≡ specs.count_byte_mask mask16.now w b) × (result ≤ 2) }</pre></div><div class="block"><pre>fn count_word_lut(w: u64, lut: &amp;[u8], mask16: &amp;[u8]) -&gt; u32
+    requires { (length mask16.now ≡ 16)
+× (length lut.now ≡ 256) × (lut.now ≡ specs.count_lut256 mask16.now 256) }
+    ensures { (result ≡ specs.count_word_mask mask16.now w) × (result ≤ 16) }</pre></div><div class="block"><pre>fn sat_add_word_count(acc: u32, add: u32) -&gt; u32
+    requires { add ≤ 16 }
+    ensures { result ≡ specs.sat_u32 (acc + add) }</pre></div>
+</section>
+<section aria-labelledby="limits"><h2 id="limits">What is not claimed</h2><ul><li>That the contracts say what you want. The proof shows that the code does what they say, and only that.</li><li>That it won&#x27;t run out of stack or memory. That can stop it at any call, whatever a contract says.</li><li>Anything about its speed, how much memory it takes, or what leaks through timing.</li><li>Anything about its 1 test. <code>verify</code> doesn&#x27;t run or prove them.</li><li>Safety, if code that isn&#x27;t proved calls it. Only proved callers are known to meet each <code>requires</code>.</li><li>All that <code>rattle-litewait doubt</code> might find. Its last run was limited to some of the functions or changes.</li></ul></section>
+<section aria-labelledby="rests"><h2 id="rests">What this rests on</h2><h3>Axioms</h3>
+<p>None. The run listed no axiom.</p>
+<h3>Parts with no proof</h3>
+<p>The project's settings leave out no module, and this report found no foreign code.</p>
+<h3>Other crates of this project</h3><p>The same run proved <code>rattle_litewait_whole</code>. This page doesn't show their contracts. For those, run <code>rattle-litewait report</code> in each one's folder.</p>
+<h3>The standard library</h3><p>Its proofs weren't checked by this run. They came already checked in the bundle, so this trusts whoever made that. The hashes below name the bundle's list of its files. This page didn't compare the files with it; <code>rattle-litewait doctor</code> does.</p>
+<h3>The tools and the machine</h3><ul><li>AnTT, the proof checker, and the logic that says what a program does</li><li>Rattle&#x27;s front end, which turns the source and its contracts into what is proved. Its authors know of bugs there.</li><li>The compiler that ran. Its bytes aren&#x27;t themselves proved.</li><li>A model of the processor (x86-64-v3) and of Linux, and that nothing else changes the program&#x27;s memory</li></ul><p>Upstream's <code>rattle/docs/THREAT_MODEL.md</code> has the whole list, with the known holes.</p></section>
+<section aria-labelledby="words"><h2 id="words">Definitions</h2><p>A contract that says <code>specs.name</code> means what these files define. They are part of what you have to read, as a wrong definition makes a wrong promise. They are written in AnTT, Rattle's proof language.</p>
+<h3><code>specs/Lib.antt</code></h3><div class="block"><pre>from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌^◌
+from native.Bool use eqb, ltb
+from native.List use get_or
+from std.Bool use cond
+from std.List use List, [], ◌++◌, ◌∷◌
+
+-- Safe default-0 indexing into a list of natural numbers (matches Rattle&#x27;s slice model).
+-- Because out-of-bounds indices evaluate to 0, unused upper lanes of a partial final word
+-- naturally contribute 0 bits without a separate branch in the mathematical specification.
+abbrev pub at : List ℕ → ℕ → ℕ
+at xs i = get_or xs i 0
+
+-- Low 4-bit truncation (`x &amp; 0xF`).
+abbrev pub low4 : ℕ → ℕ
+low4 x = x % 16
+
+-- Low 8-bit truncation (`x &amp; 0xFF`).
+abbrev pub low8 : ℕ → ℕ
+low8 x = x % 256
+
+-- Packs two low-4-bit values into a single byte (`(lo &amp; 0xF) | ((hi &amp; 0xF) &lt;&lt; 4)`).
+abbrev pub pack_u4_pair : ℕ → ℕ → ℕ
+pack_u4_pair lo hi = low4 lo + low4 hi * 16
+
+-- Packs four bytes into a little-endian `u32`.
+abbrev pub pack_u32_le : ℕ → ℕ → ℕ → ℕ → ℕ
+pack_u32_le b0 b1 b2 b3 = b0 + b1 * 256 + b2 * 65536 + b3 * 16777216
+
+-- Packs two `u32` halves into a little-endian `u64`.
+abbrev pub pack_u64_le : ℕ → ℕ → ℕ
+pack_u64_le lo hi = lo + hi * 4294967296
+
+-- Ceiling division by 16 for 4-bit packed word counts (`src.len().div_ceil(16)`).
+abbrev pub words_needed_u4 : ℕ → ℕ
+words_needed_u4 n = (n + 15) / 16
+
+-- Ceiling division by 8 for 8-bit packed word counts (`src.len().div_ceil(8)`).
+abbrev pub words_needed_u8 : ℕ → ℕ
+words_needed_u8 n = (n + 7) / 8
+
+-- Packs 16 elements starting at `s` into one little-endian `u64` of 16 4-bit nibbles.
+-- Elements past `length xs` evaluate to `0`, zeroing unused upper bits of a partial final word.
+abbrev pub pack_u4_word_at : List ℕ → ℕ → ℕ
+pack_u4_word_at xs s =
+    pack_u64_le
+      (pack_u32_le
+        (pack_u4_pair (at xs s) (at xs (s + 1)))
+        (pack_u4_pair (at xs (s + 2)) (at xs (s + 3)))
+        (pack_u4_pair (at xs (s + 4)) (at xs (s + 5)))
+        (pack_u4_pair (at xs (s + 6)) (at xs (s + 7))))
+      (pack_u32_le
+        (pack_u4_pair (at xs (s + 8)) (at xs (s + 9)))
+        (pack_u4_pair (at xs (s + 10)) (at xs (s + 11)))
+        (pack_u4_pair (at xs (s + 12)) (at xs (s + 13)))
+        (pack_u4_pair (at xs (s + 14)) (at xs (s + 15))))
+
+-- Prefix of `n` 4-bit packed `u64` words.
+abbrev pub pack_u4_words : List ℕ → ℕ → List ℕ
+pack_u4_words xs zero = []
+pack_u4_words xs (suc w) = pack_u4_words xs w ++ [ pack_u4_word_at xs (w * 16) ]
+
+-- Packs 8 elements starting at `s` into one little-endian `u64` of 8 bytes.
+-- Elements past `length xs` evaluate to `0`, zeroing unused upper bits of a partial final word.
+abbrev pub pack_u8_word_at : List ℕ → ℕ → ℕ
+pack_u8_word_at xs s =
+    pack_u64_le
+      (pack_u32_le
+        (low8 (at xs s))
+        (low8 (at xs (s + 1)))
+        (low8 (at xs (s + 2)))
+        (low8 (at xs (s + 3))))
+      (pack_u32_le
+        (low8 (at xs (s + 4)))
+        (low8 (at xs (s + 5)))
+        (low8 (at xs (s + 6)))
+        (low8 (at xs (s + 7))))
+
+-- Prefix of `n` 8-bit packed `u64` words.
+abbrev pub pack_u8_words : List ℕ → ℕ → List ℕ
+pack_u8_words xs zero = []
+pack_u8_words xs (suc w) = pack_u8_words xs w ++ [ pack_u8_word_at xs (w * 8) ]
+
+-- Extracts the `k`-th 4-bit nibble (`0 &lt;= k &lt; 16`) from a `u64` word.
+abbrev pub nibble_at : ℕ → ℕ → ℕ
+nibble_at w k = (w / (2 ^ (k * 4))) % 16
+
+-- Remaps the `k`-th 4-bit nibble of `w` through `tbl` with `&amp; 0xF` truncation.
+abbrev pub remap_nib : List ℕ → ℕ → ℕ → ℕ
+remap_nib tbl w k = low4 (at tbl (nibble_at w k))
+
+-- Remaps byte `b` (`0 &lt;= b &lt; 8`, nibbles `2*b` and `2*b+1`) of `w` through `tbl`.
+abbrev pub remap_byte_at : List ℕ → ℕ → ℕ → ℕ
+remap_byte_at tbl w b = remap_nib tbl w (b * 2) + remap_nib tbl w (b * 2 + 1) * 16
+
+-- Remaps all 16 4-bit nibbles of `w` through `tbl` (each entry truncated with `&amp; 0xF`).
+abbrev pub remap_word : List ℕ → ℕ → ℕ
+remap_word tbl w =
+    pack_u64_le
+      (pack_u32_le
+        (remap_byte_at tbl w 0)
+        (remap_byte_at tbl w 1)
+        (remap_byte_at tbl w 2)
+        (remap_byte_at tbl w 3))
+      (pack_u32_le
+        (remap_byte_at tbl w 4)
+        (remap_byte_at tbl w 5)
+        (remap_byte_at tbl w 6)
+        (remap_byte_at tbl w 7))
+
+-- Prefix of `n` remapped `u64` words.
+abbrev pub remap_words : List ℕ → List ℕ → ℕ → List ℕ
+remap_words words tbl zero = []
+remap_words words tbl (suc i) = remap_words words tbl i ++ [ remap_word tbl (at words i) ]
+
+-- 256-entry byte remap LUT entry: maps byte `idx = lo | (hi &lt;&lt; 4)` to
+-- `(tbl[lo] &amp; 0xF) | ((tbl[hi] &amp; 0xF) &lt;&lt; 4)`.
+abbrev pub remap_lut256_entry : List ℕ → ℕ → ℕ
+remap_lut256_entry tbl idx = low4 (at tbl (idx % 16)) + low4 (at tbl (idx / 16)) * 16
+
+-- Prefix of `n` entries of the 256-byte remap LUT.
+abbrev pub remap_lut256 : List ℕ → ℕ → List ℕ
+remap_lut256 tbl zero = []
+remap_lut256 tbl (suc i) = remap_lut256 tbl i ++ [ remap_lut256_entry tbl i ]
+
+-- Indicator bit (`1` if `mask[idx] != 0`, else `0`).
+abbrev pub mask_bit : List ℕ → ℕ → ℕ
+mask_bit mask idx = cond (eqb (at mask idx) 0) 0 1
+
+-- Number of active entries (`!= 0`) across `mask[0..16]`.
+abbrev pub active_mask_count : List ℕ → ℕ
+active_mask_count mask =
+    ((mask_bit mask 0 + mask_bit mask 1) + (mask_bit mask 2 + mask_bit mask 3))
+    + ((mask_bit mask 4 + mask_bit mask 5) + (mask_bit mask 6 + mask_bit mask 7))
+    + (((mask_bit mask 8 + mask_bit mask 9) + (mask_bit mask 10 + mask_bit mask 11))
+       + ((mask_bit mask 12 + mask_bit mask 13) + (mask_bit mask 14 + mask_bit mask 15)))
+
+-- Number of nibbles in byte `b` (`0 &lt;= b &lt; 8`) of `w` matching `mask`.
+abbrev pub count_byte_mask : List ℕ → ℕ → ℕ → ℕ
+count_byte_mask mask w b = mask_bit mask (nibble_at w (b * 2)) + mask_bit mask (nibble_at w (b * 2 + 1))
+
+-- Number of nibbles in `w` (`0..=16`) matching `mask`.
+abbrev pub count_word_mask : List ℕ → ℕ → ℕ
+count_word_mask mask w =
+    ((count_byte_mask mask w 0 + count_byte_mask mask w 1)
+     + (count_byte_mask mask w 2 + count_byte_mask mask w 3))
+    + ((count_byte_mask mask w 4 + count_byte_mask mask w 5)
+       + (count_byte_mask mask w 6 + count_byte_mask mask w 7))
+
+-- Exact count of matching nibbles across the first `n` words.
+abbrev pub count_words_mask : List ℕ → List ℕ → ℕ → ℕ
+count_words_mask words mask zero = 0
+count_words_mask words mask (suc i) = count_words_mask words mask i + count_word_mask mask (at words i)
+
+-- 256-entry byte count LUT entry: `mask_bit(idx &amp; 0xF) + mask_bit(idx &gt;&gt; 4)` in `{0, 1, 2}`.
+abbrev pub count_lut256_entry : List ℕ → ℕ → ℕ
+count_lut256_entry mask idx = mask_bit mask (idx % 16) + mask_bit mask (idx / 16)
+
+-- Prefix of `n` entries of the 256-byte count LUT.
+abbrev pub count_lut256 : List ℕ → ℕ → List ℕ
+count_lut256 mask zero = []
+count_lut256 mask (suc i) = count_lut256 mask i ++ [ count_lut256_entry mask i ]
+
+-- Saturating clamp to `u32::MAX` (`4294967295`).
+abbrev pub sat_u32 : ℕ → ℕ
+sat_u32 n = cond (ltb 4294967295 n) 4294967295 n</pre></div>
+</section>
+<section aria-labelledby="hashes"><h2 id="hashes">Versions and hashes</h2>
+<table><tbody><tr><th scope="row">Compiler (SHA-256)</th><td class="hash"><code>f5f6452a01e1d6d631bf33719774c6e4e755175ffd7ebe7e048e336e353f92f1</code></td></tr><tr><th scope="row">Bundle</th><td class="hash"><code>rattle-litewait-3237c1496bb7-x86_64-linux</code></td></tr><tr><th scope="row">Upstream commit</th><td class="hash"><code>3237c1496bb7566637d2bacf51c67d8c984d4e56</code></td></tr><tr><th scope="row">Bundle&#x27;s manifest (SHA-256)</th><td class="hash"><code>3e98723681cfb6c5e3f2e87910132cceba2b87ff25cce0ed4e3ada6a50a13c87</code></td></tr><tr><th scope="row">List of the logic&#x27;s hashes (SHA-256)</th><td class="hash"><code>594b7a278027d0b69d339ed250c1ccbd0c09dc88aaf6ab6019e3d89fc8e5963f</code></td></tr><tr><th scope="row">All the sources together (SHA-256)</th><td class="hash"><code>83f9493b64e8a310bb87efc00d59d314d5e5766ed654d975246ec0767e78de2d</code></td></tr></tbody></table><h3>Source files</h3><p>The hash of all of them is that of this list as <code>sha256sum</code> would print it, sorted by name.</p><table><thead><tr><th scope="col">File</th><th scope="col">SHA-256</th></tr></thead><tbody><tr><td><code>proofs/Invariants.antt</code></td><td class="hash"><code>2f2bd00825508f1b25ae5fa56ea8ad24772733f52c42ff41f6f4d9747105c5d8</code></td></tr><tr><td><code>proofs/Lib.antt</code></td><td class="hash"><code>f21ce87106d9aef2e299943a6f0df595dc51da7a5c952d1f44661a07a4691a26</code></td></tr><tr><td><code>rattle-litewait.conf</code></td><td class="hash"><code>fdd7e6c04c1cfc4caec9aaa347c54ae361d45e6d02f0a82b74f0b35f7673132f</code></td></tr><tr><td><code>specs/Lib.antt</code></td><td class="hash"><code>9621e2600acadf1ee61f9cab85874c3429925b7f4a1033c49c3f3dcfe8892ed0</code></td></tr><tr><td><code>src/lib.rt</code></td><td class="hash"><code>5e19b4656ebf20592304802f85cf23f2f6766ecd06a1401882a5f207097b79bc</code></td></tr></tbody></table></section>
+</main><footer class="small soft"><p>Written on 2026-12-26 at 13:24 (UTC) by <code>rattle-litewait report</code>. Rattle Litewait is unofficial, and isn't made by Anthropic. This page is a summary by a program, not an audit.</p></footer></div></body></html>

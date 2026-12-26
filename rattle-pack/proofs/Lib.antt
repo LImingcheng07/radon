@@ -1,0 +1,348 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.horizon_rattle_pack.specs use
+    active_mask_count, at, count_byte_mask, count_lut256, count_lut256_entry, count_word_mask,
+    count_words_mask, low4, mask_bit, nibble_at, pack_u4_words, pack_u8_words, remap_byte_at,
+    remap_lut256, remap_lut256_entry, remap_nib, remap_word, remap_words, sat_u32,
+    words_needed_u4, words_needed_u8
+from RattleGenerated.Prelude use ThisTarget
+from native.Bits use bit_laws
+from native.Bool use eqb, ltb
+from native.List use elements, get_elem?, get_elem?-eq-get_or, get_or, length, length-append, lengths
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use some as Some
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.horizon_rattle_pack.crate.needs use
+    count_u4_mask-loop-f-preserved-goal,
+    count_u4_mask-loop-k-preserved-goal,
+    count_u4_mask-loop-s-preserved-goal,
+    remap_u4_words-loop-i-preserved-goal,
+    remap_u4_words-loop-j-preserved-goal,
+    remap_word_byte_lut-returns-goal
+
+pub elem-eq-at : (xs : List ℕ) (i v : ℕ) → i < length xs → get_elem? xs i ≡ Some v → v ≡ at xs i
+elem-eq-at xs i v hi he = grind_qf (get_elem?-eq-get_or xs 0 hi)
+
+pub at-out-of-bounds : (xs : List ℕ) (i : ℕ) → length xs ≤ i → at xs i ≡ 0
+at-out-of-bounds [] zero _ = refl
+at-out-of-bounds [] (suc i) _ = refl
+at-out-of-bounds (x ∷ xs) zero h = omega h
+at-out-of-bounds (x ∷ xs) (suc i) h = at-out-of-bounds xs i (omega h)
+
+pub length-pack_u4_words : (xs : List ℕ) (n : ℕ) → length (pack_u4_words xs n) ≡ n
+length-pack_u4_words xs zero = refl
+length-pack_u4_words xs (suc n) =
+    length-append (pack_u4_words xs n) _ ∙ omega (length-pack_u4_words xs n)
+
+pub length-pack_u8_words : (xs : List ℕ) (n : ℕ) → length (pack_u8_words xs n) ≡ n
+length-pack_u8_words xs zero = refl
+length-pack_u8_words xs (suc n) =
+    length-append (pack_u8_words xs n) _ ∙ omega (length-pack_u8_words xs n)
+
+pub length-remap_words : (words tbl : List ℕ) (n : ℕ) → length (remap_words words tbl n) ≡ n
+length-remap_words words tbl zero = refl
+length-remap_words words tbl (suc n) =
+    length-append (remap_words words tbl n) _ ∙ omega (length-remap_words words tbl n)
+
+pub length-remap_lut256 : (tbl : List ℕ) (n : ℕ) → length (remap_lut256 tbl n) ≡ n
+length-remap_lut256 tbl zero = refl
+length-remap_lut256 tbl (suc n) =
+    length-append (remap_lut256 tbl n) _ ∙ omega (length-remap_lut256 tbl n)
+
+pub length-count_lut256 : (mask : List ℕ) (n : ℕ) → length (count_lut256 mask n) ≡ n
+length-count_lut256 mask zero = refl
+length-count_lut256 mask (suc n) =
+    length-append (count_lut256 mask n) _ ∙ omega (length-count_lut256 mask n)
+
+pub get_or-append-left : (xs ys : List ℕ) (i d : ℕ) → i < length xs → get_or (xs ++ ys) i d ≡ get_or xs i d
+get_or-append-left [] ys i d hi = omega hi
+get_or-append-left (x ∷ xs) ys zero d hi = refl
+get_or-append-left (x ∷ xs) ys (suc i) d hi = get_or-append-left xs ys i d (omega hi)
+
+pub get_or-append-right : (xs ys : List ℕ) (i d : ℕ) → length xs ≤ i → get_or (xs ++ ys) i d ≡ get_or ys (i - length xs) d
+get_or-append-right [] ys i d h = ap (λ k. get_or ys k d) omega
+get_or-append-right (x ∷ xs) ys zero d h = omega h
+get_or-append-right (x ∷ xs) ys (suc i) d h = get_or-append-right xs ys i d (omega h) ∙ ap (λ k. get_or ys k d) omega
+
+pub at-remap_lut256 : (tbl : List ℕ) (n idx : ℕ) → idx < n → at (remap_lut256 tbl n) idx ≡ remap_lut256_entry tbl idx
+at-remap_lut256 tbl zero idx hi = omega hi
+at-remap_lut256 tbl (suc n) idx hi = step (eqb idx n) refl (λ hlt. at-remap_lut256 tbl n idx hlt)
+  where
+    step : (b : Bool) → eqb idx n ≡ b → (idx < n → at (remap_lut256 tbl n) idx ≡ remap_lut256_entry tbl idx)
+        → at (remap_lut256 tbl (suc n)) idx ≡ remap_lut256_entry tbl idx
+    step true heq _ =
+        let hidx : idx ≡ n = grind_qf heq in
+        let hsub : idx - length (remap_lut256 tbl n) ≡ 0 = omega (hidx, length-remap_lut256 tbl n) in
+        get_or-append-right (remap_lut256 tbl n) [ remap_lut256_entry tbl n ] idx 0
+          (omega (length-remap_lut256 tbl n, hidx))
+        ∙ ap (λ k. get_or [ remap_lut256_entry tbl n ] k 0) hsub
+        ∙ grind_qf hidx
+    step false hne ih =
+        let hlt : idx < n = grind_qf (hi, hne) in
+        get_or-append-left (remap_lut256 tbl n) [ remap_lut256_entry tbl n ] idx 0
+          (omega (length-remap_lut256 tbl n, hlt))
+        ∙ ih hlt
+
+pub at-count_lut256 : (mask : List ℕ) (n idx : ℕ) → idx < n → at (count_lut256 mask n) idx ≡ count_lut256_entry mask idx
+at-count_lut256 mask zero idx hi = omega hi
+at-count_lut256 mask (suc n) idx hi = step (eqb idx n) refl (λ hlt. at-count_lut256 mask n idx hlt)
+  where
+    step : (b : Bool) → eqb idx n ≡ b → (idx < n → at (count_lut256 mask n) idx ≡ count_lut256_entry mask idx)
+        → at (count_lut256 mask (suc n)) idx ≡ count_lut256_entry mask idx
+    step true heq _ =
+        let hidx : idx ≡ n = grind_qf heq in
+        let hsub : idx - length (count_lut256 mask n) ≡ 0 = omega (hidx, length-count_lut256 mask n) in
+        get_or-append-right (count_lut256 mask n) [ count_lut256_entry mask n ] idx 0
+          (omega (length-count_lut256 mask n, hidx))
+        ∙ ap (λ k. get_or [ count_lut256_entry mask n ] k 0) hsub
+        ∙ grind_qf hidx
+    step false hne ih =
+        let hlt : idx < n = grind_qf (hi, hne) in
+        get_or-append-left (count_lut256 mask n) [ count_lut256_entry mask n ] idx 0
+          (omega (length-count_lut256 mask n, hlt))
+        ∙ ih hlt
+
+-- Byte-to-nibble extraction identities for `b < 8`.
+pub byte-lo-nibble : (w b : ℕ) → b < 8 → ((w / (2 ^ (b * 8))) % 256) % 16 ≡ nibble_at w (b * 2)
+byte-lo-nibble w zero _ = grind_qf
+byte-lo-nibble w (suc zero) _ = grind_qf
+byte-lo-nibble w (suc (suc zero)) _ = grind_qf
+byte-lo-nibble w (suc (suc (suc zero))) _ = grind_qf
+byte-lo-nibble w (suc (suc (suc (suc zero)))) _ = grind_qf
+byte-lo-nibble w (suc (suc (suc (suc (suc zero))))) _ = grind_qf
+byte-lo-nibble w (suc (suc (suc (suc (suc (suc zero)))))) _ = grind_qf
+byte-lo-nibble w (suc (suc (suc (suc (suc (suc (suc zero))))))) _ = grind_qf
+byte-lo-nibble w (suc (suc (suc (suc (suc (suc (suc (suc b)))))))) h = omega h
+
+pub byte-hi-nibble : (w b : ℕ) → b < 8 → ((w / (2 ^ (b * 8))) % 256) / 16 ≡ nibble_at w (b * 2 + 1)
+byte-hi-nibble w zero _ = grind_qf
+byte-hi-nibble w (suc zero) _ = grind_qf
+byte-hi-nibble w (suc (suc zero)) _ = grind_qf
+byte-hi-nibble w (suc (suc (suc zero))) _ = grind_qf
+byte-hi-nibble w (suc (suc (suc (suc zero)))) _ = grind_qf
+byte-hi-nibble w (suc (suc (suc (suc (suc zero))))) _ = grind_qf
+byte-hi-nibble w (suc (suc (suc (suc (suc (suc zero)))))) _ = grind_qf
+byte-hi-nibble w (suc (suc (suc (suc (suc (suc (suc zero))))))) _ = grind_qf
+byte-hi-nibble w (suc (suc (suc (suc (suc (suc (suc (suc b)))))))) h = omega h
+
+pub remap-lut-eq-byte : (tbl : List ℕ) (w b : ℕ) → b < 8 → remap_lut256_entry tbl ((w / (2 ^ (b * 8))) % 256) ≡ remap_byte_at tbl w b
+remap-lut-eq-byte tbl w b hb =
+    grind_qf (byte-lo-nibble w b hb, byte-hi-nibble w b hb)
+
+pub count-lut-eq-byte : (mask : List ℕ) (w b : ℕ) → b < 8 → count_lut256_entry mask ((w / (2 ^ (b * 8))) % 256) ≡ count_byte_mask mask w b
+count-lut-eq-byte mask w b hb =
+    grind_qf (byte-lo-nibble w b hb, byte-hi-nibble w b hb)
+
+pub mask_bit-le-1 : (mask : List ℕ) (k : ℕ) → mask_bit mask k ≤ 1
+mask_bit-le-1 mask k = step (eqb (at mask k) 0) refl
+  where
+    step : (b : Bool) → eqb (at mask k) 0 ≡ b → mask_bit mask k ≤ 1
+    step true h = grind_qf h
+    step false h = grind_qf h
+
+pub count_byte_mask-le-2 : (mask : List ℕ) (w b : ℕ) → count_byte_mask mask w b ≤ 2
+count_byte_mask-le-2 mask w b =
+    omega (mask_bit-le-1 mask (nibble_at w (b * 2)), mask_bit-le-1 mask (nibble_at w (b * 2 + 1)))
+
+pub mask_bit-zero-of-active-zero : (mask : List ℕ) (k : ℕ) → active_mask_count mask ≡ 0 → k < 16 → mask_bit mask k ≡ 0
+mask_bit-zero-of-active-zero mask zero h _ = omega h
+mask_bit-zero-of-active-zero mask (suc zero) h _ = omega h
+mask_bit-zero-of-active-zero mask (suc (suc zero)) h _ = omega h
+mask_bit-zero-of-active-zero mask (suc (suc (suc zero))) h _ = omega h
+mask_bit-zero-of-active-zero mask (suc (suc (suc (suc zero)))) h _ = omega h
+mask_bit-zero-of-active-zero mask (suc (suc (suc (suc (suc zero))))) h _ = omega h
+mask_bit-zero-of-active-zero mask (suc (suc (suc (suc (suc (suc zero)))))) h _ = omega h
+mask_bit-zero-of-active-zero mask (suc (suc (suc (suc (suc (suc (suc zero))))))) h _ = omega h
+mask_bit-zero-of-active-zero mask (suc (suc (suc (suc (suc (suc (suc (suc zero)))))))) h _ = omega h
+mask_bit-zero-of-active-zero mask (suc (suc (suc (suc (suc (suc (suc (suc (suc zero))))))))) h _ = omega h
+mask_bit-zero-of-active-zero mask (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc zero)))))))))) h _ = omega h
+mask_bit-zero-of-active-zero mask (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc zero))))))))))) h _ = omega h
+mask_bit-zero-of-active-zero mask (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc zero)))))))))))) h _ = omega h
+mask_bit-zero-of-active-zero mask (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc zero))))))))))))) h _ = omega h
+mask_bit-zero-of-active-zero mask (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc zero)))))))))))))) h _ = omega h
+mask_bit-zero-of-active-zero mask (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc zero))))))))))))))) h _ = omega h
+mask_bit-zero-of-active-zero mask (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc k)))))))))))))))) _ hk = omega hk
+
+pub mask_bit-one-of-active-16 : (mask : List ℕ) (k : ℕ) → active_mask_count mask ≡ 16 → k < 16 → mask_bit mask k ≡ 1
+mask_bit-one-of-active-16 mask k h hk =
+    let h0 = mask_bit-le-1 mask 0 in
+    let h1 = mask_bit-le-1 mask 1 in
+    let h2 = mask_bit-le-1 mask 2 in
+    let h3 = mask_bit-le-1 mask 3 in
+    let h4 = mask_bit-le-1 mask 4 in
+    let h5 = mask_bit-le-1 mask 5 in
+    let h6 = mask_bit-le-1 mask 6 in
+    let h7 = mask_bit-le-1 mask 7 in
+    let h8 = mask_bit-le-1 mask 8 in
+    let h9 = mask_bit-le-1 mask 9 in
+    let h10 = mask_bit-le-1 mask 10 in
+    let h11 = mask_bit-le-1 mask 11 in
+    let h12 = mask_bit-le-1 mask 12 in
+    let h13 = mask_bit-le-1 mask 13 in
+    let h14 = mask_bit-le-1 mask 14 in
+    let h15 = mask_bit-le-1 mask 15 in
+    helper k h hk h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15
+  where
+    helper : (k : ℕ) → active_mask_count mask ≡ 16 → k < 16
+        → mask_bit mask 0 ≤ 1 → mask_bit mask 1 ≤ 1 → mask_bit mask 2 ≤ 1 → mask_bit mask 3 ≤ 1
+        → mask_bit mask 4 ≤ 1 → mask_bit mask 5 ≤ 1 → mask_bit mask 6 ≤ 1 → mask_bit mask 7 ≤ 1
+        → mask_bit mask 8 ≤ 1 → mask_bit mask 9 ≤ 1 → mask_bit mask 10 ≤ 1 → mask_bit mask 11 ≤ 1
+        → mask_bit mask 12 ≤ 1 → mask_bit mask 13 ≤ 1 → mask_bit mask 14 ≤ 1 → mask_bit mask 15 ≤ 1
+        → mask_bit mask k ≡ 1
+    helper zero h _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 = omega
+    helper (suc zero) h _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 = omega
+    helper (suc (suc zero)) h _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 = omega
+    helper (suc (suc (suc zero))) h _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 = omega
+    helper (suc (suc (suc (suc zero)))) h _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 = omega
+    helper (suc (suc (suc (suc (suc zero))))) h _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 = omega
+    helper (suc (suc (suc (suc (suc (suc zero)))))) h _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 = omega
+    helper (suc (suc (suc (suc (suc (suc (suc zero))))))) h _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 = omega
+    helper (suc (suc (suc (suc (suc (suc (suc (suc zero)))))))) h _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 = omega
+    helper (suc (suc (suc (suc (suc (suc (suc (suc (suc zero))))))))) h _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 = omega
+    helper (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc zero)))))))))) h _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 = omega
+    helper (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc zero))))))))))) h _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 = omega
+    helper (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc zero)))))))))))) h _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 = omega
+    helper (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc zero))))))))))))) h _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 = omega
+    helper (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc zero)))))))))))))) h _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 = omega
+    helper (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc zero))))))))))))))) h _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 = omega
+    helper (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc k)))))))))))))))) _ hk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = omega hk
+
+pub count_byte_mask-zero : (mask : List ℕ) (w b : ℕ) → active_mask_count mask ≡ 0 → count_byte_mask mask w b ≡ 0
+count_byte_mask-zero mask w b h =
+    omega (mask_bit-zero-of-active-zero mask (nibble_at w (b * 2)) h omega,
+           mask_bit-zero-of-active-zero mask (nibble_at w (b * 2 + 1)) h omega)
+
+pub count_word_mask-zero : (mask : List ℕ) (w : ℕ) → active_mask_count mask ≡ 0 → count_word_mask mask w ≡ 0
+count_word_mask-zero mask w h =
+    omega (count_byte_mask-zero mask w 0 h, count_byte_mask-zero mask w 1 h,
+           count_byte_mask-zero mask w 2 h, count_byte_mask-zero mask w 3 h,
+           count_byte_mask-zero mask w 4 h, count_byte_mask-zero mask w 5 h,
+           count_byte_mask-zero mask w 6 h, count_byte_mask-zero mask w 7 h)
+
+pub count_words_mask-zero : (words mask : List ℕ) (n : ℕ) → active_mask_count mask ≡ 0 → count_words_mask words mask n ≡ 0
+count_words_mask-zero words mask zero h = refl
+count_words_mask-zero words mask (suc n) h =
+    omega (count_words_mask-zero words mask n h, count_word_mask-zero mask (at words n) h)
+
+pub count_byte_mask-two : (mask : List ℕ) (w b : ℕ) → active_mask_count mask ≡ 16 → count_byte_mask mask w b ≡ 2
+count_byte_mask-two mask w b h =
+    omega (mask_bit-one-of-active-16 mask (nibble_at w (b * 2)) h omega,
+           mask_bit-one-of-active-16 mask (nibble_at w (b * 2 + 1)) h omega)
+
+pub count_word_mask-16 : (mask : List ℕ) (w : ℕ) → active_mask_count mask ≡ 16 → count_word_mask mask w ≡ 16
+count_word_mask-16 mask w h =
+    omega (count_byte_mask-two mask w 0 h, count_byte_mask-two mask w 1 h,
+           count_byte_mask-two mask w 2 h, count_byte_mask-two mask w 3 h,
+           count_byte_mask-two mask w 4 h, count_byte_mask-two mask w 5 h,
+           count_byte_mask-two mask w 6 h, count_byte_mask-two mask w 7 h)
+
+pub count_words_mask-16 : (words mask : List ℕ) (n : ℕ) → active_mask_count mask ≡ 16 → count_words_mask words mask n ≡ n * 16
+count_words_mask-16 words mask zero h = refl
+count_words_mask-16 words mask (suc n) h =
+    omega (count_words_mask-16 words mask n h, count_word_mask-16 mask (at words n) h)
+
+pub sat_u32-add : (s c : ℕ) → sat_u32 (sat_u32 s + c) ≡ sat_u32 (s + c)
+sat_u32-add s c = step (ltb 4294967295 s) refl
+  where
+    step : (b : Bool) → ltb 4294967295 s ≡ b → sat_u32 (sat_u32 s + c) ≡ sat_u32 (s + c)
+    step true h = grind_qf h
+    step false h = grind_qf h
+
+pub sat_u32-of-le : (n : ℕ) → n ≤ 4294967295 → sat_u32 n ≡ n
+sat_u32-of-le n h = grind_qf
+
+pub sat_u32-of-gt : (n : ℕ) → 4294967295 < n → sat_u32 n ≡ 4294967295
+sat_u32-of-gt n h = grind_qf
+
+pub words_needed_u4-rem0 : (n : ℕ) → n % 16 ≡ 0 → words_needed_u4 n ≡ n / 16
+words_needed_u4-rem0 n h = omega h
+
+pub words_needed_u4-rempos : (n : ℕ) → 0 < n % 16 → words_needed_u4 n ≡ suc (n / 16)
+words_needed_u4-rempos n h = omega h
+
+pub words_needed_u8-rem0 : (n : ℕ) → n % 8 ≡ 0 → words_needed_u8 n ≡ n / 8
+words_needed_u8-rem0 n h = omega h
+
+pub words_needed_u8-rempos : (n : ℕ) → 0 < n % 8 → words_needed_u8 n ≡ suc (n / 8)
+words_needed_u8-rempos n h = omega h
+
+pub ruleset default_tactic = (auto, bit_laws, lengths, elements, get_elem?-eq-get_or,
+    elem-eq-at, at-out-of-bounds,
+    words_needed_u4-rem0, words_needed_u4-rempos, words_needed_u8-rem0, words_needed_u8-rempos,
+    length-pack_u4_words, length-pack_u8_words, length-remap_words,
+    length-remap_lut256, length-count_lut256,
+    at-remap_lut256, at-count_lut256,
+    byte-lo-nibble, byte-hi-nibble, remap-lut-eq-byte, count-lut-eq-byte,
+    mask_bit-le-1, count_byte_mask-le-2,
+    count_words_mask-zero, count_words_mask-16,
+    sat_u32-add, sat_u32-of-le, sat_u32-of-gt)
+
+pub remap_word_byte_lut-returns {𝓁} : remap_word_byte_lut-returns-goal {𝓁}
+remap_word_byte_lut-returns known =
+    let hbyte : known.word_byte_idx-byte.result ≡ (known.args.w / (2 ^ (known.args.b * 8))) % 256 =
+        grind_qf known.word_byte_idx-byte.ensures.value in
+    let hlt : known.word_byte_idx-byte.result < 256 =
+        grind_qf known.word_byte_idx-byte.ensures.value in
+    let hlen : length known.args.lut.now ≡ 256 = grind_qf known.requires in
+    let hlut : known.args.lut.now ≡ remap_lut256 known.args.remap.now 256 =
+        grind_qf known.requires in
+    let hb : known.args.b < 8 = grind_qf known.requires in
+    let hval : known.element-lut.value ≡ at known.args.lut.now known.word_byte_idx-byte.result =
+        elem-eq-at known.args.lut.now known.word_byte_idx-byte.result known.element-lut.value
+          (omega (hlt, hlen)) known.element-lut.is in
+    hval
+    ∙ ap (λ l. at l known.word_byte_idx-byte.result) hlut
+    ∙ at-remap_lut256 known.args.remap.now 256 known.word_byte_idx-byte.result hlt
+    ∙ ap (remap_lut256_entry known.args.remap.now) hbyte
+    ∙ remap-lut-eq-byte known.args.remap.now known.args.w known.args.b hb
+
+pub remap_u4_words-loop-i-preserved {𝓁} : remap_u4_words-loop-i-preserved-goal {𝓁}
+remap_u4_words-loop-i-preserved known =
+    let hi : known.loop-i.i < length known.args.words.now =
+        grind_qf (known.loop-i-test.is, known.len-n.ensures.value) in
+    let hw : known.element-words.value ≡ at known.args.words.now known.loop-i.i =
+        elem-eq-at known.args.words.now known.loop-i.i known.element-words.value hi known.element-words.is in
+    grind_qf (known.loop-i.invariant, known.loop-i-test.is, known.i.is, known.push.ensures.value,
+        known.remap_word_direct.ensures.value, hw)
+
+pub remap_u4_words-loop-j-preserved {𝓁} : remap_u4_words-loop-j-preserved-goal {𝓁}
+remap_u4_words-loop-j-preserved known =
+    let hj : known.loop-j.j < length known.args.words.now =
+        grind_qf (known.loop-j-test.is, known.len-n.ensures.value) in
+    let hw : known.element-words.value ≡ at known.args.words.now known.loop-j.j =
+        elem-eq-at known.args.words.now known.loop-j.j known.element-words.value hj known.element-words.is in
+    grind_qf (known.loop-j.invariant, known.loop-j-test.is, known.j.is, known.push-2.ensures.value,
+        known.remap_word_lut.ensures.value, hw)
+
+pub count_u4_mask-loop-s-preserved {𝓁} : count_u4_mask-loop-s-preserved-goal {𝓁}
+count_u4_mask-loop-s-preserved known =
+    let hs : known.loop-s.s < length known.args.words.now =
+        grind_qf (known.loop-s-test.is, known.len-n.ensures.value) in
+    let hw : known.element-words.value ≡ at known.args.words.now known.loop-s.s =
+        elem-eq-at known.args.words.now known.loop-s.s known.element-words.value hs known.element-words.is in
+    grind_qf (known.loop-s.invariant, known.loop-s-test.is, known.s.is, known.total_small.is,
+        known.count_word_direct.ensures.value, hw)
+
+pub count_u4_mask-loop-f-preserved {𝓁} : count_u4_mask-loop-f-preserved-goal {𝓁}
+count_u4_mask-loop-f-preserved known =
+    let hf : known.loop-f.f < length known.args.words.now =
+        grind_qf (known.loop-f-test.is, known.len-n.ensures.value) in
+    let hw : known.element-words.value ≡ at known.args.words.now known.loop-f.f =
+        elem-eq-at known.args.words.now known.loop-f.f known.element-words.value hf known.element-words.is in
+    grind_qf (known.loop-f.invariant, known.loop-f-test.is, known.f.is, known.total_fast.is,
+        known.count_word_lut.ensures.value, hw)
+
+pub count_u4_mask-loop-k-preserved {𝓁} : count_u4_mask-loop-k-preserved-goal {𝓁}
+count_u4_mask-loop-k-preserved known =
+    let hk : known.loop-k.k < length known.args.words.now =
+        grind_qf (known.loop-k-test.is, known.len-n.ensures.value) in
+    let hw : known.element-words.value ≡ at known.args.words.now known.loop-k.k =
+        elem-eq-at known.args.words.now known.loop-k.k known.element-words.value hk known.element-words.is in
+    let hsat = sat_u32-add (count_words_mask known.args.words.now known.args.mask16.now known.loop-k.k)
+        (count_word_mask known.args.mask16.now (at known.args.words.now known.loop-k.k)) in
+    grind_qf (known.loop-k.invariant, known.loop-k-test.is, known.k.is,
+        known.sat_add_word_count-total_sat.ensures.value, known.count_word_lut-2.ensures.value, hw, hsat)

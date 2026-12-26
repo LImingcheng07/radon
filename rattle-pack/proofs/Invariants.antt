@@ -1,0 +1,94 @@
+from Prim.Native.Nat use ℕ, ◌*◌, ◌-◌, ◌≤◌
+from RattleGenerated.Prelude use ThisTarget, length, ◌≡◌
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.horizon_rattle_pack.crate.given use
+    build_count_lut256-given,
+    build_remap_lut256-given,
+    count_u4_mask-given,
+    pack_u16_to_u4-given,
+    pack_u16_to_u8-given,
+    pack_u32_to_u4-given,
+    pack_u32_to_u8-given,
+    remap_u4_words-given
+from Rattle.horizon_rattle_pack.specs use
+    count_lut256, count_words_mask, pack_u4_words, pack_u8_words, remap_lut256, remap_words,
+    sat_u32
+
+abbrev pub pack_u32_to_u4 {𝓁} : pack_u32_to_u4-given {𝓁, _}
+pack_u32_to_u4 = record {
+  loop-w = λ now.
+      (now.w ≤ now.full)
+      × (now.words ≡ pack_u4_words now.src.now now.w);
+  loop-w-measure = λ now. now.full - now.w;
+}
+
+abbrev pub pack_u32_to_u8 {𝓁} : pack_u32_to_u8-given {𝓁, _}
+pack_u32_to_u8 = record {
+  loop-w = λ now.
+      (now.w ≤ now.full)
+      × (now.words ≡ pack_u8_words now.src.now now.w);
+  loop-w-measure = λ now. now.full - now.w;
+}
+
+abbrev pub pack_u16_to_u4 {𝓁} : pack_u16_to_u4-given {𝓁, _}
+pack_u16_to_u4 = record {
+  loop-w = λ now.
+      (now.w ≤ now.full)
+      × (now.words ≡ pack_u4_words now.src.now now.w);
+  loop-w-measure = λ now. now.full - now.w;
+}
+
+abbrev pub pack_u16_to_u8 {𝓁} : pack_u16_to_u8-given {𝓁, _}
+pack_u16_to_u8 = record {
+  loop-w = λ now.
+      (now.w ≤ now.full)
+      × (now.words ≡ pack_u8_words now.src.now now.w);
+  loop-w-measure = λ now. now.full - now.w;
+}
+
+abbrev pub build_remap_lut256 {𝓁} : build_remap_lut256-given {𝓁, _}
+build_remap_lut256 = record {
+  loop-idx = λ now.
+      (now.idx ≤ 256)
+      × (now.lut ≡ remap_lut256 now.remap.now now.idx);
+  loop-idx-measure = λ now. 256 - now.idx;
+}
+
+abbrev pub remap_u4_words {𝓁} : remap_u4_words-given {𝓁, _}
+remap_u4_words = record {
+  loop-i = λ now.
+      (now.i ≤ now.n)
+      × (now.out ≡ remap_words now.words.now now.remap.now now.i);
+  loop-i-measure = λ now. now.n - now.i;
+  loop-j = λ now.
+      (now.j ≤ now.n)
+      × (now.out ≡ remap_words now.words.now now.remap.now now.j);
+  loop-j-measure = λ now. now.n - now.j;
+}
+
+abbrev pub build_count_lut256 {𝓁} : build_count_lut256-given {𝓁, _}
+build_count_lut256 = record {
+  loop-idx = λ now.
+      (now.idx ≤ 256)
+      × (now.lut ≡ count_lut256 now.mask16.now now.idx);
+  loop-idx-measure = λ now. 256 - now.idx;
+}
+
+abbrev pub count_u4_mask {𝓁} : count_u4_mask-given {𝓁, _}
+count_u4_mask = record {
+  loop-s = λ now.
+      (now.s ≤ now.n)
+      × (now.total_small ≡ count_words_mask now.words.now now.mask16.now now.s)
+      × (now.total_small ≤ now.s * 16);
+  loop-s-measure = λ now. now.n - now.s;
+  loop-f = λ now.
+      (now.f ≤ now.n)
+      × (now.total_fast ≡ count_words_mask now.words.now now.mask16.now now.f)
+      × (now.total_fast ≤ now.f * 16);
+  loop-f-measure = λ now. now.n - now.f;
+  loop-k = λ now.
+      (now.k ≤ now.n)
+      × (now.total_sat ≡ sat_u32 (count_words_mask now.words.now now.mask16.now now.k));
+  loop-k-measure = λ now. now.n - now.k;
+}

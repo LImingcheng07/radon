@@ -1,0 +1,723 @@
+//! Formally verified rewrite of Horizon's `horizon-simd::pack` PalettedContainer bit-packing,
+//! 4-bit nibble remapping, and masked nibble counting kernels.
+//!
+//! Covers all 6 underlying kernels of `horizon-simd/src/pack.rs` (plus `remap_u4_words_in_place`
+//! via `remap_u4_words`):
+//! - `pack_u32_to_u4`
+//! - `pack_u32_to_u8`
+//! - `pack_u16_to_u4`
+//! - `pack_u16_to_u8`
+//! - `remap_u4_words`
+//! - `count_u4_mask`
+//!
+//! Written in plain Rattle (no `#![dialect(Rust)]`): every arithmetic operation, bit shift, and
+//! slice index is mathematically proved free of overflow, shift UB, and out-of-bounds access,
+//! and every output bit / count is proved equal to its AnTT functional specification in
+//! `specs/Lib.antt`.
+
+/// Packs two 4-bit values (`< 16`) into one byte (`lo | (hi << 4)`).
+#[total]
+fn pack_u4_pair_bytes(lo: u8, hi: u8) -> u8
+    requires { (lo < 16) × (hi < 16) }
+    ensures { result ≡ lo + hi * 16 }
+{
+    lo | (hi << 4u32)
+}
+
+/// Packs 4 bytes into a little-endian `u32`.
+#[total]
+fn pack_u32_le(b0: u8, b1: u8, b2: u8, b3: u8) -> u32
+    ensures { result ≡ specs.pack_u32_le b0 b1 b2 b3 }
+{
+    let lo = (b0 as u32) | ((b1 as u32) << 8u32);
+    let hi = ((b2 as u32) << 16u32) | ((b3 as u32) << 24u32);
+    lo | hi
+}
+
+/// Packs two `u32` halves into a little-endian `u64`.
+#[total]
+fn pack_u64_le(lo: u32, hi: u32) -> u64
+    ensures { result ≡ specs.pack_u64_le lo hi }
+{
+    (lo as u64) | ((hi as u64) << 32u32)
+}
+
+/// Extracts `v & 0xF` from a `u32`.
+#[total]
+fn u32_low4(v: u32) -> u8
+    ensures { (result ≡ specs.low4 v) × (result < 16) }
+{
+    (v & 0x0Fu32) as u8
+}
+
+/// Extracts `v & 0xFF` from a `u32`.
+#[total]
+fn u32_low8(v: u32) -> u8
+    ensures { result ≡ specs.low8 v }
+{
+    (v & 0xFFu32) as u8
+}
+
+/// Extracts `v & 0xF` from a `u16`.
+#[total]
+fn u16_low4(v: u16) -> u8
+    ensures { (result ≡ specs.low4 v) × (result < 16) }
+{
+    (v & 0x0Fu16) as u8
+}
+
+/// Extracts `v & 0xFF` from a `u16`.
+#[total]
+fn u16_low8(v: u16) -> u8
+    ensures { result ≡ specs.low8 v }
+{
+    (v & 0xFFu16) as u8
+}
+
+/// Extracts `v & 0xF` from a `u8`.
+#[total]
+fn u8_low4(v: u8) -> u8
+    ensures { (result ≡ specs.low4 v) × (result < 16) }
+{
+    v & 0x0Fu8
+}
+
+/// Reads `src[start + off]` if in bounds, or `0u32` otherwise (overflow-free for any target width).
+#[total]
+fn u32_or_zero_at(src: &[u32], start: usize, off: usize) -> u32
+    requires { start ≤ length src.now }
+    ensures { result ≡ specs.at src.now (start + off) }
+{
+    let rem = src.len() - start;
+    if off < rem { src[start + off] } else { 0u32 }
+}
+
+/// Reads `src[start + off]` if in bounds, or `0u16` otherwise (overflow-free for any target width).
+#[total]
+fn u16_or_zero_at(src: &[u16], start: usize, off: usize) -> u16
+    requires { start ≤ length src.now }
+    ensures { result ≡ specs.at src.now (start + off) }
+{
+    let rem = src.len() - start;
+    if off < rem { src[start + off] } else { 0u16 }
+}
+
+/// Packs 16 contiguous `u32` elements at `src[start..start + 16]` into one 4-bit packed `u64`.
+#[total]
+fn pack_u32_u4_full_word(src: &[u32], start: usize) -> u64
+    requires { start + 16 ≤ length src.now }
+    ensures { result ≡ specs.pack_u4_word_at src.now start }
+{
+    let b0 = pack_u4_pair_bytes(u32_low4(src[start]), u32_low4(src[start + 1]));
+    let b1 = pack_u4_pair_bytes(u32_low4(src[start + 2]), u32_low4(src[start + 3]));
+    let b2 = pack_u4_pair_bytes(u32_low4(src[start + 4]), u32_low4(src[start + 5]));
+    let b3 = pack_u4_pair_bytes(u32_low4(src[start + 6]), u32_low4(src[start + 7]));
+    let b4 = pack_u4_pair_bytes(u32_low4(src[start + 8]), u32_low4(src[start + 9]));
+    let b5 = pack_u4_pair_bytes(u32_low4(src[start + 10]), u32_low4(src[start + 11]));
+    let b6 = pack_u4_pair_bytes(u32_low4(src[start + 12]), u32_low4(src[start + 13]));
+    let b7 = pack_u4_pair_bytes(u32_low4(src[start + 14]), u32_low4(src[start + 15]));
+    pack_u64_le(pack_u32_le(b0, b1, b2, b3), pack_u32_le(b4, b5, b6, b7))
+}
+
+/// Packs a partial final `u32` word starting at `start` (zeroing unused upper nibble lanes).
+#[total]
+fn pack_u32_u4_tail_word(src: &[u32], start: usize) -> u64
+    requires { start ≤ length src.now }
+    ensures { result ≡ specs.pack_u4_word_at src.now start }
+{
+    let b0 = pack_u4_pair_bytes(u32_low4(u32_or_zero_at(src, start, 0)), u32_low4(u32_or_zero_at(src, start, 1)));
+    let b1 = pack_u4_pair_bytes(u32_low4(u32_or_zero_at(src, start, 2)), u32_low4(u32_or_zero_at(src, start, 3)));
+    let b2 = pack_u4_pair_bytes(u32_low4(u32_or_zero_at(src, start, 4)), u32_low4(u32_or_zero_at(src, start, 5)));
+    let b3 = pack_u4_pair_bytes(u32_low4(u32_or_zero_at(src, start, 6)), u32_low4(u32_or_zero_at(src, start, 7)));
+    let b4 = pack_u4_pair_bytes(u32_low4(u32_or_zero_at(src, start, 8)), u32_low4(u32_or_zero_at(src, start, 9)));
+    let b5 = pack_u4_pair_bytes(u32_low4(u32_or_zero_at(src, start, 10)), u32_low4(u32_or_zero_at(src, start, 11)));
+    let b6 = pack_u4_pair_bytes(u32_low4(u32_or_zero_at(src, start, 12)), u32_low4(u32_or_zero_at(src, start, 13)));
+    let b7 = pack_u4_pair_bytes(u32_low4(u32_or_zero_at(src, start, 14)), u32_low4(u32_or_zero_at(src, start, 15)));
+    pack_u64_le(pack_u32_le(b0, b1, b2, b3), pack_u32_le(b4, b5, b6, b7))
+}
+
+/// Packs 8 contiguous `u32` elements at `src[start..start + 8]` into one 8-bit packed `u64`.
+#[total]
+fn pack_u32_u8_full_word(src: &[u32], start: usize) -> u64
+    requires { start + 8 ≤ length src.now }
+    ensures { result ≡ specs.pack_u8_word_at src.now start }
+{
+    let lo = pack_u32_le(
+        u32_low8(src[start]),
+        u32_low8(src[start + 1]),
+        u32_low8(src[start + 2]),
+        u32_low8(src[start + 3]),
+    );
+    let hi = pack_u32_le(
+        u32_low8(src[start + 4]),
+        u32_low8(src[start + 5]),
+        u32_low8(src[start + 6]),
+        u32_low8(src[start + 7]),
+    );
+    pack_u64_le(lo, hi)
+}
+
+/// Packs a partial final `u32` word starting at `start` (zeroing unused upper byte lanes).
+#[total]
+fn pack_u32_u8_tail_word(src: &[u32], start: usize) -> u64
+    requires { start ≤ length src.now }
+    ensures { result ≡ specs.pack_u8_word_at src.now start }
+{
+    let lo = pack_u32_le(
+        u32_low8(u32_or_zero_at(src, start, 0)),
+        u32_low8(u32_or_zero_at(src, start, 1)),
+        u32_low8(u32_or_zero_at(src, start, 2)),
+        u32_low8(u32_or_zero_at(src, start, 3)),
+    );
+    let hi = pack_u32_le(
+        u32_low8(u32_or_zero_at(src, start, 4)),
+        u32_low8(u32_or_zero_at(src, start, 5)),
+        u32_low8(u32_or_zero_at(src, start, 6)),
+        u32_low8(u32_or_zero_at(src, start, 7)),
+    );
+    pack_u64_le(lo, hi)
+}
+
+/// Packs 16 contiguous `u16` elements at `src[start..start + 16]` into one 4-bit packed `u64`.
+#[total]
+fn pack_u16_u4_full_word(src: &[u16], start: usize) -> u64
+    requires { start + 16 ≤ length src.now }
+    ensures { result ≡ specs.pack_u4_word_at src.now start }
+{
+    let b0 = pack_u4_pair_bytes(u16_low4(src[start]), u16_low4(src[start + 1]));
+    let b1 = pack_u4_pair_bytes(u16_low4(src[start + 2]), u16_low4(src[start + 3]));
+    let b2 = pack_u4_pair_bytes(u16_low4(src[start + 4]), u16_low4(src[start + 5]));
+    let b3 = pack_u4_pair_bytes(u16_low4(src[start + 6]), u16_low4(src[start + 7]));
+    let b4 = pack_u4_pair_bytes(u16_low4(src[start + 8]), u16_low4(src[start + 9]));
+    let b5 = pack_u4_pair_bytes(u16_low4(src[start + 10]), u16_low4(src[start + 11]));
+    let b6 = pack_u4_pair_bytes(u16_low4(src[start + 12]), u16_low4(src[start + 13]));
+    let b7 = pack_u4_pair_bytes(u16_low4(src[start + 14]), u16_low4(src[start + 15]));
+    pack_u64_le(pack_u32_le(b0, b1, b2, b3), pack_u32_le(b4, b5, b6, b7))
+}
+
+/// Packs a partial final `u16` word starting at `start` (zeroing unused upper nibble lanes).
+#[total]
+fn pack_u16_u4_tail_word(src: &[u16], start: usize) -> u64
+    requires { start ≤ length src.now }
+    ensures { result ≡ specs.pack_u4_word_at src.now start }
+{
+    let b0 = pack_u4_pair_bytes(u16_low4(u16_or_zero_at(src, start, 0)), u16_low4(u16_or_zero_at(src, start, 1)));
+    let b1 = pack_u4_pair_bytes(u16_low4(u16_or_zero_at(src, start, 2)), u16_low4(u16_or_zero_at(src, start, 3)));
+    let b2 = pack_u4_pair_bytes(u16_low4(u16_or_zero_at(src, start, 4)), u16_low4(u16_or_zero_at(src, start, 5)));
+    let b3 = pack_u4_pair_bytes(u16_low4(u16_or_zero_at(src, start, 6)), u16_low4(u16_or_zero_at(src, start, 7)));
+    let b4 = pack_u4_pair_bytes(u16_low4(u16_or_zero_at(src, start, 8)), u16_low4(u16_or_zero_at(src, start, 9)));
+    let b5 = pack_u4_pair_bytes(u16_low4(u16_or_zero_at(src, start, 10)), u16_low4(u16_or_zero_at(src, start, 11)));
+    let b6 = pack_u4_pair_bytes(u16_low4(u16_or_zero_at(src, start, 12)), u16_low4(u16_or_zero_at(src, start, 13)));
+    let b7 = pack_u4_pair_bytes(u16_low4(u16_or_zero_at(src, start, 14)), u16_low4(u16_or_zero_at(src, start, 15)));
+    pack_u64_le(pack_u32_le(b0, b1, b2, b3), pack_u32_le(b4, b5, b6, b7))
+}
+
+/// Packs 8 contiguous `u16` elements at `src[start..start + 8]` into one 8-bit packed `u64`.
+#[total]
+fn pack_u16_u8_full_word(src: &[u16], start: usize) -> u64
+    requires { start + 8 ≤ length src.now }
+    ensures { result ≡ specs.pack_u8_word_at src.now start }
+{
+    let lo = pack_u32_le(
+        u16_low8(src[start]),
+        u16_low8(src[start + 1]),
+        u16_low8(src[start + 2]),
+        u16_low8(src[start + 3]),
+    );
+    let hi = pack_u32_le(
+        u16_low8(src[start + 4]),
+        u16_low8(src[start + 5]),
+        u16_low8(src[start + 6]),
+        u16_low8(src[start + 7]),
+    );
+    pack_u64_le(lo, hi)
+}
+
+/// Packs a partial final `u16` word starting at `start` (zeroing unused upper byte lanes).
+#[total]
+fn pack_u16_u8_tail_word(src: &[u16], start: usize) -> u64
+    requires { start ≤ length src.now }
+    ensures { result ≡ specs.pack_u8_word_at src.now start }
+{
+    let lo = pack_u32_le(
+        u16_low8(u16_or_zero_at(src, start, 0)),
+        u16_low8(u16_or_zero_at(src, start, 1)),
+        u16_low8(u16_or_zero_at(src, start, 2)),
+        u16_low8(u16_or_zero_at(src, start, 3)),
+    );
+    let hi = pack_u32_le(
+        u16_low8(u16_or_zero_at(src, start, 4)),
+        u16_low8(u16_or_zero_at(src, start, 5)),
+        u16_low8(u16_or_zero_at(src, start, 6)),
+        u16_low8(u16_or_zero_at(src, start, 7)),
+    );
+    pack_u64_le(lo, hi)
+}
+
+/// Packs `u32` values into 4-bit nibbles (16 entries per `u64`, low nibble first, truncating
+/// each input with `& 0xF` and zeroing unused upper bits of a partial final word).
+//@ export
+#[total]
+pub fn pack_u32_to_u4(src: &[u32]) -> Vec<u64>
+    ensures {
+        (length result ≡ specs.words_needed_u4 (length src.now))
+        × (result ≡ specs.pack_u4_words src.now (specs.words_needed_u4 (length src.now)))
+    }
+{
+    let full = src.len() / 16;
+    let rem = src.len() % 16;
+    let needed = if rem != 0 { full + 1 } else { full };
+    let mut words: Vec<u64> = Vec::with_capacity(needed);
+    let mut w: usize = 0;
+    while w < full {
+        words.push(pack_u32_u4_full_word(src, w * 16));
+        w += 1;
+    }
+    if rem != 0 {
+        words.push(pack_u32_u4_tail_word(src, full * 16));
+        return words;
+    }
+    words
+}
+
+/// Packs `u32` values into 8-bit bytes (8 entries per `u64`, low byte first, truncating
+/// each input with `& 0xFF` and zeroing unused upper bits of a partial final word).
+//@ export
+#[total]
+pub fn pack_u32_to_u8(src: &[u32]) -> Vec<u64>
+    ensures {
+        (length result ≡ specs.words_needed_u8 (length src.now))
+        × (result ≡ specs.pack_u8_words src.now (specs.words_needed_u8 (length src.now)))
+    }
+{
+    let full = src.len() / 8;
+    let rem = src.len() % 8;
+    let needed = if rem != 0 { full + 1 } else { full };
+    let mut words: Vec<u64> = Vec::with_capacity(needed);
+    let mut w: usize = 0;
+    while w < full {
+        words.push(pack_u32_u8_full_word(src, w * 8));
+        w += 1;
+    }
+    if rem != 0 {
+        words.push(pack_u32_u8_tail_word(src, full * 8));
+        return words;
+    }
+    words
+}
+
+/// Packs `u16` values into 4-bit nibbles (16 entries per `u64`, low nibble first, truncating
+/// each input with `& 0xF` and zeroing unused upper bits of a partial final word).
+//@ export
+#[total]
+pub fn pack_u16_to_u4(src: &[u16]) -> Vec<u64>
+    ensures {
+        (length result ≡ specs.words_needed_u4 (length src.now))
+        × (result ≡ specs.pack_u4_words src.now (specs.words_needed_u4 (length src.now)))
+    }
+{
+    let full = src.len() / 16;
+    let rem = src.len() % 16;
+    let needed = if rem != 0 { full + 1 } else { full };
+    let mut words: Vec<u64> = Vec::with_capacity(needed);
+    let mut w: usize = 0;
+    while w < full {
+        words.push(pack_u16_u4_full_word(src, w * 16));
+        w += 1;
+    }
+    if rem != 0 {
+        words.push(pack_u16_u4_tail_word(src, full * 16));
+        return words;
+    }
+    words
+}
+
+/// Packs `u16` values into 8-bit bytes (8 entries per `u64`, low byte first, truncating
+/// each input with `& 0xFF` and zeroing unused upper bits of a partial final word).
+//@ export
+#[total]
+pub fn pack_u16_to_u8(src: &[u16]) -> Vec<u64>
+    ensures {
+        (length result ≡ specs.words_needed_u8 (length src.now))
+        × (result ≡ specs.pack_u8_words src.now (specs.words_needed_u8 (length src.now)))
+    }
+{
+    let full = src.len() / 8;
+    let rem = src.len() % 8;
+    let needed = if rem != 0 { full + 1 } else { full };
+    let mut words: Vec<u64> = Vec::with_capacity(needed);
+    let mut w: usize = 0;
+    while w < full {
+        words.push(pack_u16_u8_full_word(src, w * 8));
+        w += 1;
+    }
+    if rem != 0 {
+        words.push(pack_u16_u8_tail_word(src, full * 8));
+        return words;
+    }
+    words
+}
+
+/// Extracts byte `b` (`0 <= b < 8`) from `w` as `usize` (`< 256`).
+#[total]
+fn word_byte_idx(w: u64, b: usize) -> usize
+    requires { b < 8 }
+    ensures { (result ≡ (w / (2 ^ (b * 8))) % 256) × (result < 256) }
+{
+    let sh = (b * 8) as u32;
+    ((w >> sh) & 0xFFu64) as usize
+}
+
+/// Remaps byte `b` of `w` directly through a 16-entry `remap` table.
+#[total]
+fn remap_word_byte_direct(w: u64, b: usize, remap: &[u8]) -> u8
+    requires { (b < 8) × (length remap.now ≡ 16) }
+    ensures { result ≡ specs.remap_byte_at remap.now w b }
+{
+    let byte = word_byte_idx(w, b);
+    let lo = u8_low4(remap[byte & 0x0F]);
+    let hi = u8_low4(remap[byte >> 4]);
+    pack_u4_pair_bytes(lo, hi)
+}
+
+/// Remaps all 16 nibbles of `w` directly through `remap` (no LUT allocation).
+#[total]
+fn remap_word_direct(w: u64, remap: &[u8]) -> u64
+    requires { length remap.now ≡ 16 }
+    ensures { result ≡ specs.remap_word remap.now w }
+{
+    let lo = pack_u32_le(
+        remap_word_byte_direct(w, 0, remap),
+        remap_word_byte_direct(w, 1, remap),
+        remap_word_byte_direct(w, 2, remap),
+        remap_word_byte_direct(w, 3, remap),
+    );
+    let hi = pack_u32_le(
+        remap_word_byte_direct(w, 4, remap),
+        remap_word_byte_direct(w, 5, remap),
+        remap_word_byte_direct(w, 6, remap),
+        remap_word_byte_direct(w, 7, remap),
+    );
+    pack_u64_le(lo, hi)
+}
+
+/// Builds a 256-entry byte remap LUT from a 16-entry nibble remap table.
+#[total]
+fn build_remap_lut256(remap: &[u8]) -> Vec<u8>
+    requires { length remap.now ≡ 16 }
+    ensures { (length result ≡ 256) × (result ≡ specs.remap_lut256 remap.now 256) }
+{
+    let mut lut: Vec<u8> = Vec::with_capacity(256);
+    let mut idx: usize = 0;
+    while idx < 256 {
+        let lo = u8_low4(remap[idx & 0x0F]);
+        let hi = u8_low4(remap[idx >> 4]);
+        lut.push(pack_u4_pair_bytes(lo, hi));
+        idx += 1;
+    }
+    lut
+}
+
+/// Remaps byte `b` of `w` via a prebuilt 256-entry LUT.
+#[total]
+fn remap_word_byte_lut(w: u64, b: usize, lut: &[u8], remap: &[u8]) -> u8
+    requires {
+        (b < 8) × (length remap.now ≡ 16)
+        × (length lut.now ≡ 256) × (lut.now ≡ specs.remap_lut256 remap.now 256)
+    }
+    ensures { result ≡ specs.remap_byte_at remap.now w b }
+{
+    let byte = word_byte_idx(w, b);
+    lut[byte]
+}
+
+/// Remaps all 16 nibbles of `w` via a prebuilt 256-entry LUT (8 lookups per word).
+#[total]
+fn remap_word_lut(w: u64, lut: &[u8], remap: &[u8]) -> u64
+    requires {
+        (length remap.now ≡ 16)
+        × (length lut.now ≡ 256) × (lut.now ≡ specs.remap_lut256 remap.now 256)
+    }
+    ensures { result ≡ specs.remap_word remap.now w }
+{
+    let lo = pack_u32_le(
+        remap_word_byte_lut(w, 0, lut, remap),
+        remap_word_byte_lut(w, 1, lut, remap),
+        remap_word_byte_lut(w, 2, lut, remap),
+        remap_word_byte_lut(w, 3, lut, remap),
+    );
+    let hi = pack_u32_le(
+        remap_word_byte_lut(w, 4, lut, remap),
+        remap_word_byte_lut(w, 5, lut, remap),
+        remap_word_byte_lut(w, 6, lut, remap),
+        remap_word_byte_lut(w, 7, lut, remap),
+    );
+    pack_u64_le(lo, hi)
+}
+
+/// Remaps every 4-bit nibble `n` in `words` to `remap[n] & 0xF` in a single pass.
+/// Returns `None` iff `remap.len() != 16`.
+//@ export
+#[total]
+pub fn remap_u4_words(words: &[u64], remap: &[u8]) -> Option<Vec<u64>>
+    ensures {
+        elim result [
+          | Some out ↦ (length remap.now ≡ 16)
+              × (length out ≡ length words.now)
+              × (out ≡ specs.remap_words words.now remap.now (length words.now))
+          | None ↦ length remap.now ≢ 16
+        ]
+    }
+{
+    if remap.len() != 16 {
+        return None;
+    }
+    let n = words.len();
+    let mut out: Vec<u64> = Vec::with_capacity(n);
+    if n < 32 {
+        let mut i: usize = 0;
+        while i < n {
+            out.push(remap_word_direct(words[i], remap));
+            i += 1;
+        }
+        return Some(out);
+    }
+    let lut = build_remap_lut256(remap);
+    let mut j: usize = 0;
+    while j < n {
+        out.push(remap_word_lut(words[j], &lut, remap));
+        j += 1;
+    }
+    Some(out)
+}
+
+/// Converts a mask byte to `0u8` or `1u8`.
+#[total]
+fn mask_bit_u8(v: u8) -> u8
+    ensures {
+        ((v ≡ 0) → (result ≡ 0))
+        × ((v ≢ 0) → (result ≡ 1))
+        × (result ≤ 1)
+    }
+{
+    if v != 0u8 { 1u8 } else { 0u8 }
+}
+
+/// Reads indicator bit `mask16[idx] != 0` as `u8` (`0` or `1`).
+#[total]
+fn mask_bit_at(mask16: &[u8], idx: usize) -> u8
+    requires { (length mask16.now ≡ 16) × (idx < 16) }
+    ensures { (result ≡ specs.mask_bit mask16.now idx) × (result ≤ 1) }
+{
+    mask_bit_u8(mask16[idx])
+}
+
+/// Counts active entries in `mask16[0..16]` (`0..=16`).
+#[total]
+fn count_active_mask(mask16: &[u8]) -> u32
+    requires { length mask16.now ≡ 16 }
+    ensures { (result ≡ specs.active_mask_count mask16.now) × (result ≤ 16) }
+{
+    let a = ((mask_bit_at(mask16, 0) as u32 + mask_bit_at(mask16, 1) as u32)
+        + (mask_bit_at(mask16, 2) as u32 + mask_bit_at(mask16, 3) as u32))
+        + ((mask_bit_at(mask16, 4) as u32 + mask_bit_at(mask16, 5) as u32)
+            + (mask_bit_at(mask16, 6) as u32 + mask_bit_at(mask16, 7) as u32));
+    let b = ((mask_bit_at(mask16, 8) as u32 + mask_bit_at(mask16, 9) as u32)
+        + (mask_bit_at(mask16, 10) as u32 + mask_bit_at(mask16, 11) as u32))
+        + ((mask_bit_at(mask16, 12) as u32 + mask_bit_at(mask16, 13) as u32)
+            + (mask_bit_at(mask16, 14) as u32 + mask_bit_at(mask16, 15) as u32));
+    a + b
+}
+
+/// Counts matching nibbles in byte `b` of `w` directly through `mask16`.
+#[total]
+fn count_word_byte_direct(w: u64, b: usize, mask16: &[u8]) -> u32
+    requires { (b < 8) × (length mask16.now ≡ 16) }
+    ensures { (result ≡ specs.count_byte_mask mask16.now w b) × (result ≤ 2) }
+{
+    let byte = word_byte_idx(w, b);
+    (mask_bit_at(mask16, byte & 0x0F) as u32) + (mask_bit_at(mask16, byte >> 4) as u32)
+}
+
+/// Counts matching nibbles in `w` directly through `mask16` (`0..=16`).
+#[total]
+fn count_word_direct(w: u64, mask16: &[u8]) -> u32
+    requires { length mask16.now ≡ 16 }
+    ensures { (result ≡ specs.count_word_mask mask16.now w) × (result ≤ 16) }
+{
+    let lo = (count_word_byte_direct(w, 0, mask16) + count_word_byte_direct(w, 1, mask16))
+        + (count_word_byte_direct(w, 2, mask16) + count_word_byte_direct(w, 3, mask16));
+    let hi = (count_word_byte_direct(w, 4, mask16) + count_word_byte_direct(w, 5, mask16))
+        + (count_word_byte_direct(w, 6, mask16) + count_word_byte_direct(w, 7, mask16));
+    lo + hi
+}
+
+/// Builds a 256-entry byte count LUT where `lut[b] = mask_bit(b & 0xF) + mask_bit(b >> 4)`.
+#[total]
+fn build_count_lut256(mask16: &[u8]) -> Vec<u8>
+    requires { length mask16.now ≡ 16 }
+    ensures { (length result ≡ 256) × (result ≡ specs.count_lut256 mask16.now 256) }
+{
+    let mut lut: Vec<u8> = Vec::with_capacity(256);
+    let mut idx: usize = 0;
+    while idx < 256 {
+        let c = mask_bit_at(mask16, idx & 0x0F) + mask_bit_at(mask16, idx >> 4);
+        lut.push(c);
+        idx += 1;
+    }
+    lut
+}
+
+/// Counts matching nibbles in byte `b` of `w` via a prebuilt 256-entry LUT.
+#[total]
+fn count_word_byte_lut(w: u64, b: usize, lut: &[u8], mask16: &[u8]) -> u32
+    requires {
+        (b < 8) × (length mask16.now ≡ 16)
+        × (length lut.now ≡ 256) × (lut.now ≡ specs.count_lut256 mask16.now 256)
+    }
+    ensures { (result ≡ specs.count_byte_mask mask16.now w b) × (result ≤ 2) }
+{
+    let byte = word_byte_idx(w, b);
+    lut[byte] as u32
+}
+
+/// Counts matching nibbles in `w` via a prebuilt 256-entry LUT (8 lookups per word, `0..=16`).
+#[total]
+fn count_word_lut(w: u64, lut: &[u8], mask16: &[u8]) -> u32
+    requires {
+        (length mask16.now ≡ 16)
+        × (length lut.now ≡ 256) × (lut.now ≡ specs.count_lut256 mask16.now 256)
+    }
+    ensures { (result ≡ specs.count_word_mask mask16.now w) × (result ≤ 16) }
+{
+    let lo = (count_word_byte_lut(w, 0, lut, mask16) + count_word_byte_lut(w, 1, lut, mask16))
+        + (count_word_byte_lut(w, 2, lut, mask16) + count_word_byte_lut(w, 3, lut, mask16));
+    let hi = (count_word_byte_lut(w, 4, lut, mask16) + count_word_byte_lut(w, 5, lut, mask16))
+        + (count_word_byte_lut(w, 6, lut, mask16) + count_word_byte_lut(w, 7, lut, mask16));
+    lo + hi
+}
+
+/// Overflow-safe saturating addition of a word count (`<= 16`) onto a `u32` accumulator.
+#[total]
+fn sat_add_word_count(acc: u32, add: u32) -> u32
+    requires { add ≤ 16 }
+    ensures { result ≡ specs.sat_u32 (acc + add) }
+{
+    if acc > 4294967295u32 - add {
+        4294967295u32
+    } else {
+        acc + add
+    }
+}
+
+/// Counts how many 4-bit nibbles across `words` satisfy `mask16[nibble] != 0`, saturating at
+/// `u32::MAX` if the exact count exceeds `u32::MAX`.
+/// Returns `None` iff `mask16.len() != 16`.
+//@ export
+#[total]
+pub fn count_u4_mask(words: &[u64], mask16: &[u8]) -> Option<u32>
+    ensures {
+        elim result [
+          | Some total ↦ (length mask16.now ≡ 16)
+              × (total ≡ specs.sat_u32 (specs.count_words_mask words.now mask16.now (length words.now)))
+          | None ↦ length mask16.now ≢ 16
+        ]
+    }
+{
+    if mask16.len() != 16 {
+        return None;
+    }
+    let n = words.len();
+    if n == 0 {
+        return Some(0u32);
+    }
+    let active = count_active_mask(mask16);
+    if active == 0 {
+        return Some(0u32);
+    }
+    if active == 16 {
+        if n > 268435455usize {
+            return Some(4294967295u32);
+        }
+        return Some((n * 16) as u32);
+    }
+    if n < 32 {
+        let mut total_small: u32 = 0;
+        let mut s: usize = 0;
+        while s < n {
+            total_small += count_word_direct(words[s], mask16);
+            s += 1;
+        }
+        return Some(total_small);
+    }
+    let lut = build_count_lut256(mask16);
+    if n <= 268435455usize {
+        let mut total_fast: u32 = 0;
+        let mut f: usize = 0;
+        while f < n {
+            total_fast += count_word_lut(words[f], &lut, mask16);
+            f += 1;
+        }
+        return Some(total_fast);
+    }
+    let mut total_sat: u32 = 0;
+    let mut k: usize = 0;
+    while k < n {
+        total_sat = sat_add_word_count(total_sat, count_word_lut(words[k], &lut, mask16));
+        k += 1;
+    }
+    Some(total_sat)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        count_u4_mask, pack_u16_to_u4, pack_u16_to_u8, pack_u32_to_u4, pack_u32_to_u8,
+        remap_u4_words,
+    };
+
+    #[test]
+    fn pack_and_remap_and_count_basic() {
+        let mut src32 = Vec::with_capacity(17);
+        let mut i: usize = 0;
+        while i < 17 {
+            src32.push(((i as u32) | 0xABCD_0000u32));
+            i += 1;
+        }
+        let p4 = pack_u32_to_u4(&src32);
+        assert_eq!(p4.len(), 2);
+        assert_eq!(p4[0], 0xFEDC_BA98_7654_3210u64);
+        assert_eq!(p4[1], 0x0000_0000_0000_0000u64);
+
+        let p8 = pack_u32_to_u8(&src32);
+        assert_eq!(p8.len(), 3);
+        assert_eq!(p8[0], 0x0706_0504_0302_0100u64);
+        assert_eq!(p8[1], 0x0F0E_0D0C_0B0A_0908u64);
+        assert_eq!(p8[2], 0x0000_0000_0000_0010u64);
+
+        let mut src16 = Vec::with_capacity(17);
+        let mut j: usize = 0;
+        while j < 17 {
+            src16.push(((j as u16) | 0xAB00u16));
+            j += 1;
+        }
+        assert_eq!(pack_u16_to_u4(&src16), p4);
+        assert_eq!(pack_u16_to_u8(&src16), p8);
+
+        let remap: Vec<u8> = vec![
+            0xFF, 0xFE, 0xFD, 0xFC, 0xFB, 0xFA, 0xF9, 0xF8,
+            0xF7, 0xF6, 0xF5, 0xF4, 0xF3, 0xF2, 0xF1, 0xF0,
+        ];
+        let Some(remapped) = remap_u4_words(&p4, &remap) else {
+            panic!("remap failed");
+        };
+        assert_eq!(remapped[0], 0x0123_4567_89AB_CDEFu64);
+        assert_eq!(remapped[1], 0xFFFF_FFFF_FFFF_FFFFu64);
+
+        let mask: Vec<u8> = vec![1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0];
+        let Some(cnt) = count_u4_mask(&p4, &mask) else {
+            panic!("count failed");
+        };
+        assert_eq!(cnt, 24u32);
+    }
+}
