@@ -46,13 +46,13 @@ body{font-size:10.5pt}h2,h3,h4{break-after:avoid}tr,.state{break-inside:avoid}.f
 <body class=""><a class="skip" href="#promises">Go to the contracts</a><div class="page">
 <header><h1>Proof report for the library <strong>horizon_rattle_nibble</strong></h1>
 <div class="state"><p class="word">PROVED</p><p>Rattle checked the proofs of this library. The contracts below hold for every input that they allow, given the assumptions below. Some checks only run on a whole program, so rely on them only through a program that verifies.</p></div>
-<p class="small soft"><code>rattle-litewait verify</code> ran for this page on 2026-12-26 at 12:19 (UTC).
+<p class="small soft"><code>rattle-litewait verify</code> ran for this page on 2026-12-26 at 14:37 (UTC).
 rattle-litewait 0.2.0. This page is about the files whose hashes are at its end, and says nothing of later ones.</p>
 <nav aria-label="On this page"><ul><li><a href="#promises">The contracts</a></li><li><a href="#limits">What is not claimed</a></li>
 <li><a href="#rests">What this rests on</a></li><li><a href="#words">Definitions</a></li><li><a href="#hashes">Versions and hashes</a></li></ul></nav></header><main>
 <section aria-labelledby="promises"><h2 id="promises">What each public function promises</h2><p>On the left is the contract as the author wrote it. On the right is our reading of it, made by fixed rules. If they seem to differ, the left one counts.</p>
 <section class="fn" aria-labelledby="f0"><h3 id="f0"><code>pack_nibbles_from_u8_rows</code></h3>
-<p class="small soft">src/lib.rt, line 157</p>
+<p class="small soft">src/lib.rt, line 497</p>
 <pre>pub fn pack_nibbles_from_u8_rows(light: &amp;[u8], shift: u32) -&gt; Option&lt;Vec&lt;u64&gt;&gt;</pre>
 <table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
   | Some rows ↦ (length light.now ≡ 4096) × (shift &lt; 8) × (length rows ≡ 256)
@@ -61,7 +61,7 @@ rattle-litewait 0.2.0. This page is about the files whose hashes are at its end,
 ] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.pack_rows</code></a></p></td></tr></tbody></table>
 <h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
 <section class="fn" aria-labelledby="f1"><h3 id="f1"><code>pack_both_nibbles_from_u8_rows</code></h3>
-<p class="small soft">src/lib.rt, line 185</p>
+<p class="small soft">src/lib.rt, line 539</p>
 <pre>pub fn pack_both_nibbles_from_u8_rows(light: &amp;[u8]) -&gt; Option&lt;PackedBoth&gt;</pre>
 <table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
   | Some out ↦ (length light.now ≡ 4096)
@@ -72,7 +72,7 @@ rattle-litewait 0.2.0. This page is about the files whose hashes are at its end,
 ] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.pack_rows</code></a></p></td></tr></tbody></table>
 <h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
 <section class="fn" aria-labelledby="f2"><h3 id="f2"><code>classify_and_pack_strided_section</code></h3>
-<p class="small soft">src/lib.rt, line 274</p>
+<p class="small soft">src/lib.rt, line 628</p>
 <pre>pub fn classify_and_pack_strided_section(
     light: &amp;[u8],
     base: usize,
@@ -94,7 +94,7 @@ rattle-litewait 0.2.0. This page is about the files whose hashes are at its end,
 ] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.section_first</code></a>, <a href="#words"><code>specs.section_sky_varies</code></a>, <a href="#words"><code>specs.section_block_varies</code></a>, <a href="#words"><code>specs.strided_rows</code></a></p></td></tr></tbody></table>
 <h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
 <section class="fn" aria-labelledby="f3"><h3 id="f3"><code>unpack_nibble_rows_to_u8</code></h3>
-<p class="small soft">src/lib.rt, line 360</p>
+<p class="small soft">src/lib.rt, line 719</p>
 <pre>pub fn unpack_nibble_rows_to_u8(
     rows: &amp;[u64],
     init: &amp;[u8],
@@ -111,7 +111,7 @@ rattle-litewait 0.2.0. This page is about the files whose hashes are at its end,
 ] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.rows_needed</code></a>, <a href="#words"><code>specs.unpack_rows</code></a></p></td></tr></tbody></table>
 <h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
 <section class="fn" aria-labelledby="f4"><h3 id="f4"><code>merge_nibble_layers</code></h3>
-<p class="small soft">src/lib.rt, line 402</p>
+<p class="small soft">src/lib.rt, line 803</p>
 <pre>pub fn merge_nibble_layers(sky: &amp;[u8], block: &amp;[u8]) -&gt; Option&lt;Vec&lt;u8&gt;&gt;</pre>
 <table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
   | Some out ↦ (length sky.now ≡ 2048) × (length block.now ≡ 2048)
@@ -121,7 +121,7 @@ rattle-litewait 0.2.0. This page is about the files whose hashes are at its end,
 ] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.merge_layers</code></a></p></td></tr></tbody></table>
 <h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
 <section class="fn" aria-labelledby="f5"><h3 id="f5"><code>merge_nibble_rows</code></h3>
-<p class="small soft">src/lib.rt, line 433</p>
+<p class="small soft">src/lib.rt, line 834</p>
 <pre>pub fn merge_nibble_rows(sky: &amp;[u64], block: &amp;[u64], out_len: usize) -&gt; Option&lt;Vec&lt;u8&gt;&gt;</pre>
 <table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
   | Some out ↦ (specs.rows_needed out_len ≤ length sky.now)
@@ -142,14 +142,100 @@ rattle-litewait 0.2.0. This page is about the files whose hashes are at its end,
     ensures { result ≡ specs.pack_u32 b0 b1 b2 b3 }</pre></div><div class="block"><pre>fn pack_u64(lo: u32, hi: u32) -&gt; u64
     ensures { result ≡ specs.pack_u64 lo hi }</pre></div><div class="block"><pre>fn pack_row_at(light: &amp;[u8], start: usize, shift: u32) -&gt; u64
     requires { (start + 16 ≤ length light.now) × (shift &lt; 8) }
-    ensures { result ≡ specs.pack_row_at light.now start shift }</pre></div><div class="block"><pre>fn row_diff_mask(light: &amp;[u8], start: usize, first: u8) -&gt; u8
+    ensures { result ≡ specs.pack_row_at light.now start shift }</pre></div><div class="block"><pre>fn spread_byte(b: u8) -&gt; u64
+    ensures { (result ≡ specs.spread_byte b)
+× (specs.byte_at result 0 ≡ b) × (specs.byte_at result 1 ≡ b)
+× (specs.byte_at result 2 ≡ b) × (specs.byte_at result 3 ≡ b)
+× (specs.byte_at result 4 ≡ b) × (specs.byte_at result 5 ≡ b)
+× (specs.byte_at result 6 ≡ b) × (specs.byte_at result 7 ≡ b) }</pre></div><div class="block"><pre>fn load_u64_le(bytes: &amp;[u8], start: usize) -&gt; u64
+    requires { start + 8 ≤ length bytes.now }
+    ensures { (result ≡ specs.load_u64_le bytes.now start)
+× (specs.byte_at result 0 ≡ specs.at bytes.now start)
+× (specs.byte_at result 1 ≡ specs.at bytes.now (start + 1))
+× (specs.byte_at result 2 ≡ specs.at bytes.now (start + 2))
+× (specs.byte_at result 3 ≡ specs.at bytes.now (start + 3))
+× (specs.byte_at result 4 ≡ specs.at bytes.now (start + 4))
+× (specs.byte_at result 5 ≡ specs.at bytes.now (start + 5))
+× (specs.byte_at result 6 ≡ specs.at bytes.now (start + 6))
+× (specs.byte_at result 7 ≡ specs.at bytes.now (start + 7)) }</pre></div><div class="block"><pre>fn pack_oct_sky(x: u64) -&gt; u32
+    ensures { result ≡ specs.pack_oct_spec x 4 }</pre></div><div class="block"><pre>fn pack_oct_block(x: u64) -&gt; u32
+    ensures { result ≡ specs.pack_oct_spec x 0 }</pre></div><div class="block"><pre>fn pack_oct_both(x: u64) -&gt; (u32, u32)
+    ensures { (result.0 ≡ specs.pack_oct_spec x 4) × (result.1 ≡ specs.pack_oct_spec x 0) }</pre></div><div class="block"><pre>fn fold_u64_or_bytes(w: u64) -&gt; u8
+    ensures { result ≡ specs.fold_u64_or_bytes w }</pre></div><div class="block"><pre>fn pack_row_sky(light: &amp;[u8], start: usize) -&gt; u64
     requires { start + 16 ≤ length light.now }
-    ensures { result ≡ specs.row_diff_mask light.now start first }</pre></div><div class="block"><pre>fn unpack_nibble_cell(row: u64, k: usize, shift: u32, rest: u8) -&gt; u8
+    ensures { result ≡ specs.pack_row_at light.now start 4 }</pre></div><div class="block"><pre>fn pack_row_block(light: &amp;[u8], start: usize) -&gt; u64
+    requires { start + 16 ≤ length light.now }
+    ensures { result ≡ specs.pack_row_at light.now start 0 }</pre></div><div class="block"><pre>fn pack_both_row(light: &amp;[u8], start: usize) -&gt; (u64, u64)
+    requires { start + 16 ≤ length light.now }
+    ensures { (result.0 ≡ specs.pack_row_at light.now start 4)
+× (result.1 ≡ specs.pack_row_at light.now start 0) }</pre></div><div class="block"><pre>fn pack_planes_64(light: &amp;[u8], start: usize, first: u8, first8: u64) -&gt; (u64, u64, u64)
+    requires { (start + 16 ≤ length light.now) × (first8 ≡ specs.spread_byte first) }
+    ensures { (result.0 ≡ specs.pack_row_at light.now start 4)
+× (result.1 ≡ specs.pack_row_at light.now start 0)
+× (specs.fold_u64_or_bytes result.2 ≡ specs.row_diff_mask light.now start first) }</pre></div><div class="block"><pre>fn unpack_nibbles_u32(packed4: u32) -&gt; u64
+    ensures { (specs.byte_at result 0 ≡ specs.nib_at packed4 0)
+× (specs.byte_at result 1 ≡ specs.nib_at packed4 1)
+× (specs.byte_at result 2 ≡ specs.nib_at packed4 2)
+× (specs.byte_at result 3 ≡ specs.nib_at packed4 3)
+× (specs.byte_at result 4 ≡ specs.nib_at packed4 4)
+× (specs.byte_at result 5 ≡ specs.nib_at packed4 5)
+× (specs.byte_at result 6 ≡ specs.nib_at packed4 6)
+× (specs.byte_at result 7 ≡ specs.nib_at packed4 7) }</pre></div><div class="block"><pre>fn merge_half_word(sky_half: u32, blk_half: u32) -&gt; u64
+    ensures { (specs.byte_at result 0 ≡ specs.merge_row_cell sky_half blk_half 0)
+× (specs.byte_at result 1 ≡ specs.merge_row_cell sky_half blk_half 1)
+× (specs.byte_at result 2 ≡ specs.merge_row_cell sky_half blk_half 2)
+× (specs.byte_at result 3 ≡ specs.merge_row_cell sky_half blk_half 3)
+× (specs.byte_at result 4 ≡ specs.merge_row_cell sky_half blk_half 4)
+× (specs.byte_at result 5 ≡ specs.merge_row_cell sky_half blk_half 5)
+× (specs.byte_at result 6 ≡ specs.merge_row_cell sky_half blk_half 6)
+× (specs.byte_at result 7 ≡ specs.merge_row_cell sky_half blk_half 7) }</pre></div><div class="block"><pre>fn unpack_half_sh4(half: u32, rest: u8, rest8: u64) -&gt; u64
+    requires { rest8 ≡ specs.spread_byte rest }
+    ensures { (specs.byte_at result 0 ≡ specs.unpack_cell half 0 4 rest)
+× (specs.byte_at result 1 ≡ specs.unpack_cell half 1 4 rest)
+× (specs.byte_at result 2 ≡ specs.unpack_cell half 2 4 rest)
+× (specs.byte_at result 3 ≡ specs.unpack_cell half 3 4 rest)
+× (specs.byte_at result 4 ≡ specs.unpack_cell half 4 4 rest)
+× (specs.byte_at result 5 ≡ specs.unpack_cell half 5 4 rest)
+× (specs.byte_at result 6 ≡ specs.unpack_cell half 6 4 rest)
+× (specs.byte_at result 7 ≡ specs.unpack_cell half 7 4 rest) }</pre></div><div class="block"><pre>fn unpack_half_sh0(half: u32, rest: u8, rest8: u64) -&gt; u64
+    requires { rest8 ≡ specs.spread_byte rest }
+    ensures { (specs.byte_at result 0 ≡ specs.unpack_cell half 0 0 rest)
+× (specs.byte_at result 1 ≡ specs.unpack_cell half 1 0 rest)
+× (specs.byte_at result 2 ≡ specs.unpack_cell half 2 0 rest)
+× (specs.byte_at result 3 ≡ specs.unpack_cell half 3 0 rest)
+× (specs.byte_at result 4 ≡ specs.unpack_cell half 4 0 rest)
+× (specs.byte_at result 5 ≡ specs.unpack_cell half 5 0 rest)
+× (specs.byte_at result 6 ≡ specs.unpack_cell half 6 0 rest)
+× (specs.byte_at result 7 ≡ specs.unpack_cell half 7 0 rest) }</pre></div><div class="block"><pre>fn words_to_16_bytes(lo: u64, hi: u64) -&gt; [u8; 16]
+    ensures { result ≡ [
+    specs.byte_at lo 0, specs.byte_at lo 1, specs.byte_at lo 2, specs.byte_at lo 3,
+    specs.byte_at lo 4, specs.byte_at lo 5, specs.byte_at lo 6, specs.byte_at lo 7,
+    specs.byte_at hi 0, specs.byte_at hi 1, specs.byte_at hi 2, specs.byte_at hi 3,
+    specs.byte_at hi 4, specs.byte_at hi 5, specs.byte_at hi 6, specs.byte_at hi 7,
+] }</pre></div><div class="block"><pre>fn unpack_row_sh4_set(rows: &amp;[u64], init: &amp;[u8], r: usize, rest: u8, rest8: u64) -&gt; [u8; 16]
+    requires { (r &lt; length rows.now) × (rest8 ≡ specs.spread_byte rest) }
+    ensures { result ≡ specs.unpack_span rows.now init.now 4 rest false (r * 16) 16 }</pre></div><div class="block"><pre>fn unpack_row_sh4_or(rows: &amp;[u64], init: &amp;[u8], r: usize, rest: u8, rest8: u64) -&gt; [u8; 16]
+    requires { (r &lt; length rows.now) × (r * 16 + 16 ≤ length init.now) × (rest8 ≡ specs.spread_byte rest) }
+    ensures { result ≡ specs.unpack_span rows.now init.now 4 rest true (r * 16) 16 }</pre></div><div class="block"><pre>fn unpack_row_sh0_set(rows: &amp;[u64], init: &amp;[u8], r: usize, rest: u8, rest8: u64) -&gt; [u8; 16]
+    requires { (r &lt; length rows.now) × (rest8 ≡ specs.spread_byte rest) }
+    ensures { result ≡ specs.unpack_span rows.now init.now 0 rest false (r * 16) 16 }</pre></div><div class="block"><pre>fn unpack_row_sh0_or(rows: &amp;[u64], init: &amp;[u8], r: usize, rest: u8, rest8: u64) -&gt; [u8; 16]
+    requires { (r &lt; length rows.now) × (r * 16 + 16 ≤ length init.now) × (rest8 ≡ specs.spread_byte rest) }
+    ensures { result ≡ specs.unpack_span rows.now init.now 0 rest true (r * 16) 16 }</pre></div><div class="block"><pre>fn unpack_nibble_cell(row: u64, k: usize, shift: u32, rest: u8) -&gt; u8
     requires { (k &lt; 16) × (shift &lt; 8) }
     ensures { result ≡ specs.unpack_cell row k shift rest }</pre></div><div class="block"><pre>fn merge_layer_pair(s: u8, b: u8) -&gt; (u8, u8)
     ensures { (result.0 ≡ specs.merge_even s b) × (result.1 ≡ specs.merge_odd s b) }</pre></div><div class="block"><pre>fn merge_row_nibble_cell(sky_row: u64, blk_row: u64, k: usize) -&gt; u8
     requires { k &lt; 16 }
-    ensures { result ≡ specs.merge_row_cell sky_row blk_row k }</pre></div><div class="block"><pre>fn rows_needed(len: usize) -&gt; usize
+    ensures { result ≡ specs.merge_row_cell sky_row blk_row k }</pre></div><div class="block"><pre>fn unpack_lane(
+    rows: &amp;[u64], init: &amp;[u8], r: usize, k: usize, shift: u32, rest: u8, or: bool,
+) -&gt; u8
+    requires { (r &lt; length rows.now) × (r * 16 + 16 ≤ length init.now)
+× (k &lt; 16) × (shift &lt; 8) }
+    ensures { result ≡ specs.unpack_byte rows.now init.now (r * 16 + k) shift rest or }</pre></div><div class="block"><pre>fn unpack_row(rows: &amp;[u64], init: &amp;[u8], r: usize, shift: u32, rest: u8, or: bool) -&gt; [u8; 16]
+    requires { (r &lt; length rows.now) × (r * 16 + 16 ≤ length init.now) × (shift &lt; 8) }
+    ensures { result ≡ specs.unpack_span rows.now init.now shift rest or (r * 16) 16 }</pre></div><div class="block"><pre>fn merge_row(sky: &amp;[u64], block: &amp;[u64], r: usize) -&gt; [u8; 16]
+    requires { (r &lt; length sky.now) × (r &lt; length block.now) }
+    ensures { result ≡ specs.merge_span sky.now block.now (r * 16) 16 }</pre></div><div class="block"><pre>fn append_bytes(out: &amp;mut Vec&lt;u8&gt;, bytes: &amp;[u8])
+    ensures { out.new ≡ out.old ++ bytes.now }</pre></div><div class="block"><pre>fn rows_needed(len: usize) -&gt; usize
     ensures { result ≡ specs.rows_needed len }</pre></div><div class="block"><pre>fn check_strided_bounds(
     len: usize,
     base: usize,
@@ -331,8 +417,61 @@ merge_rows sky blk (suc i) =
 
 -- Ceiling division by 16 for row counts.
 abbrev pub rows_needed : ℕ → ℕ
-rows_needed n = (n + 15) / 16</pre></div>
+rows_needed n = (n + 15) / 16
+
+-- A run of consecutive bytes, starting at i. The original prefix specs
+-- above remain the contracts for full rows as well as partial tails.
+abbrev pub unpack_span : List ℕ → List ℕ → ℕ → ℕ → Bool → ℕ → ℕ → List ℕ
+unpack_span rows init sh rest use_or i zero = []
+unpack_span rows init sh rest use_or i (suc n) =
+    unpack_byte rows init i sh rest use_or ∷ unpack_span rows init sh rest use_or (suc i) n
+
+abbrev pub merge_byte : List ℕ → List ℕ → ℕ → ℕ
+merge_byte sky blk i = merge_row_cell (at sky (i / 16)) (at blk (i / 16)) (i % 16)
+
+abbrev pub merge_span : List ℕ → List ℕ → ℕ → ℕ → List ℕ
+merge_span sky blk i zero = []
+merge_span sky blk i (suc n) =
+    merge_byte sky blk i ∷ merge_span sky blk (suc i) n
+
+-- SWAR 64-bit word helpers (purely internal specs; exported contracts above are unchanged).
+abbrev pub byte_at : ℕ → ℕ → ℕ
+byte_at w k = (w / (2 ^ (k * 8))) % 256
+
+abbrev pub nib_at : ℕ → ℕ → ℕ
+nib_at w k = (w / (2 ^ (k * 4))) % 16
+
+abbrev pub load_u64_le : List ℕ → ℕ → ℕ
+load_u64_le xs s =
+    pack_u64
+      (pack_u32 (at xs s) (at xs (s + 1)) (at xs (s + 2)) (at xs (s + 3)))
+      (pack_u32 (at xs (s + 4)) (at xs (s + 5)) (at xs (s + 6)) (at xs (s + 7)))
+
+abbrev pub spread_byte : ℕ → ℕ
+spread_byte b = pack_u64 (pack_u32 b b b b) (pack_u32 b b b b)
+
+abbrev pub pack_oct_spec : ℕ → ℕ → ℕ
+pack_oct_spec x sh =
+    pack_u32
+      (pack_pair (byte_at x 0) (byte_at x 1) sh)
+      (pack_pair (byte_at x 2) (byte_at x 3) sh)
+      (pack_pair (byte_at x 4) (byte_at x 5) sh)
+      (pack_pair (byte_at x 6) (byte_at x 7) sh)
+
+abbrev pub fold_u64_or_bytes : ℕ → ℕ
+fold_u64_or_bytes w =
+    bit_or
+      (bit_or (bit_or (byte_at w 0) (byte_at w 1))
+              (bit_or (byte_at w 2) (byte_at w 3)))
+      (bit_or (bit_or (byte_at w 4) (byte_at w 5))
+              (bit_or (byte_at w 6) (byte_at w 7)))
+
+abbrev pub unpack_nibbles_u32 : ℕ → ℕ
+unpack_nibbles_u32 p =
+    pack_u64
+      (pack_u32 (nib_at p 0) (nib_at p 1) (nib_at p 2) (nib_at p 3))
+      (pack_u32 (nib_at p 4) (nib_at p 5) (nib_at p 6) (nib_at p 7))</pre></div>
 </section>
 <section aria-labelledby="hashes"><h2 id="hashes">Versions and hashes</h2>
-<table><tbody><tr><th scope="row">Compiler (SHA-256)</th><td class="hash"><code>f5f6452a01e1d6d631bf33719774c6e4e755175ffd7ebe7e048e336e353f92f1</code></td></tr><tr><th scope="row">Bundle</th><td class="hash"><code>rattle-litewait-3237c1496bb7-x86_64-linux</code></td></tr><tr><th scope="row">Upstream commit</th><td class="hash"><code>3237c1496bb7566637d2bacf51c67d8c984d4e56</code></td></tr><tr><th scope="row">Bundle&#x27;s manifest (SHA-256)</th><td class="hash"><code>3e98723681cfb6c5e3f2e87910132cceba2b87ff25cce0ed4e3ada6a50a13c87</code></td></tr><tr><th scope="row">List of the logic&#x27;s hashes (SHA-256)</th><td class="hash"><code>594b7a278027d0b69d339ed250c1ccbd0c09dc88aaf6ab6019e3d89fc8e5963f</code></td></tr><tr><th scope="row">All the sources together (SHA-256)</th><td class="hash"><code>70ab5c4cc2051baf8e23707c705d3dc6702e5a7b076eef81cf468cb502140eab</code></td></tr></tbody></table><h3>Source files</h3><p>The hash of all of them is that of this list as <code>sha256sum</code> would print it, sorted by name.</p><table><thead><tr><th scope="col">File</th><th scope="col">SHA-256</th></tr></thead><tbody><tr><td><code>proofs/Invariants.antt</code></td><td class="hash"><code>afb449743daa51cd32ef15aa9e0b3fcaf5d97995fa79d46cf991ceacd071acf4</code></td></tr><tr><td><code>proofs/Lib.antt</code></td><td class="hash"><code>40d8acb579d808cf76e86db78c67e502b61c4c1f340403bdb51621a49ccc2fc0</code></td></tr><tr><td><code>rattle-litewait.conf</code></td><td class="hash"><code>cfe4ada6c9520fb5779346244595e2ee818cbeaa842a6f97cd1dfb607d29ec23</code></td></tr><tr><td><code>specs/Lib.antt</code></td><td class="hash"><code>5e6b39f2736d3484ece89c77faa77af99b69dbfae484fab7f56c5569b1e39551</code></td></tr><tr><td><code>src/lib.rt</code></td><td class="hash"><code>f9bba83b0bf1cc5824cfec5ec13282bdd8b3e8343dc51d0c3caed45f8be46ab1</code></td></tr></tbody></table></section>
-</main><footer class="small soft"><p>Written on 2026-12-26 at 12:20 (UTC) by <code>rattle-litewait report</code>. Rattle Litewait is unofficial, and isn't made by Anthropic. This page is a summary by a program, not an audit.</p></footer></div></body></html>
+<table><tbody><tr><th scope="row">Compiler (SHA-256)</th><td class="hash"><code>f5f6452a01e1d6d631bf33719774c6e4e755175ffd7ebe7e048e336e353f92f1</code></td></tr><tr><th scope="row">Bundle</th><td class="hash"><code>rattle-litewait-3237c1496bb7-x86_64-linux</code></td></tr><tr><th scope="row">Upstream commit</th><td class="hash"><code>3237c1496bb7566637d2bacf51c67d8c984d4e56</code></td></tr><tr><th scope="row">Bundle&#x27;s manifest (SHA-256)</th><td class="hash"><code>3e98723681cfb6c5e3f2e87910132cceba2b87ff25cce0ed4e3ada6a50a13c87</code></td></tr><tr><th scope="row">List of the logic&#x27;s hashes (SHA-256)</th><td class="hash"><code>594b7a278027d0b69d339ed250c1ccbd0c09dc88aaf6ab6019e3d89fc8e5963f</code></td></tr><tr><th scope="row">All the sources together (SHA-256)</th><td class="hash"><code>0b789f0b6e82d73365ae1ffa4fff4cbd7319ff087a987b43957b3d295799eb3d</code></td></tr></tbody></table><h3>Source files</h3><p>The hash of all of them is that of this list as <code>sha256sum</code> would print it, sorted by name.</p><table><thead><tr><th scope="col">File</th><th scope="col">SHA-256</th></tr></thead><tbody><tr><td><code>proofs/Invariants.antt</code></td><td class="hash"><code>0452f2025217613848f8f925872871402547a3ae8fd8e99a67c62e73b631ea45</code></td></tr><tr><td><code>proofs/Lib.antt</code></td><td class="hash"><code>d2039e603a856c2e20c68a2b54391f04dbd9b7b3e6e8d1644cba904a86d5db0a</code></td></tr><tr><td><code>rattle-litewait.conf</code></td><td class="hash"><code>bdbcf5c3354497956f2ae2cb2a7c3bd2038555acfd235a4a77735cf54dd20647</code></td></tr><tr><td><code>specs/Lib.antt</code></td><td class="hash"><code>1893826715fa8d2cb81edd5658952d37393e9300fc9a66a95956281860a267c9</code></td></tr><tr><td><code>src/lib.rt</code></td><td class="hash"><code>b69228d5f97afa9b4c3d825191d8c81370c3800eb66c1730d281ca80f73a7cb9</code></td></tr></tbody></table></section>
+</main><footer class="small soft"><p>Written on 2026-12-26 at 14:39 (UTC) by <code>rattle-litewait report</code>. Rattle Litewait is unofficial, and isn't made by Anthropic. This page is a summary by a program, not an audit.</p></footer></div></body></html>

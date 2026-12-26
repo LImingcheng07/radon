@@ -148,3 +148,56 @@ merge_rows sky blk (suc i) =
 -- Ceiling division by 16 for row counts.
 abbrev pub rows_needed : ℕ → ℕ
 rows_needed n = (n + 15) / 16
+
+-- A run of consecutive bytes, starting at i. The original prefix specs
+-- above remain the contracts for full rows as well as partial tails.
+abbrev pub unpack_span : List ℕ → List ℕ → ℕ → ℕ → Bool → ℕ → ℕ → List ℕ
+unpack_span rows init sh rest use_or i zero = []
+unpack_span rows init sh rest use_or i (suc n) =
+    unpack_byte rows init i sh rest use_or ∷ unpack_span rows init sh rest use_or (suc i) n
+
+abbrev pub merge_byte : List ℕ → List ℕ → ℕ → ℕ
+merge_byte sky blk i = merge_row_cell (at sky (i / 16)) (at blk (i / 16)) (i % 16)
+
+abbrev pub merge_span : List ℕ → List ℕ → ℕ → ℕ → List ℕ
+merge_span sky blk i zero = []
+merge_span sky blk i (suc n) =
+    merge_byte sky blk i ∷ merge_span sky blk (suc i) n
+
+-- SWAR 64-bit word helpers (purely internal specs; exported contracts above are unchanged).
+abbrev pub byte_at : ℕ → ℕ → ℕ
+byte_at w k = (w / (2 ^ (k * 8))) % 256
+
+abbrev pub nib_at : ℕ → ℕ → ℕ
+nib_at w k = (w / (2 ^ (k * 4))) % 16
+
+abbrev pub load_u64_le : List ℕ → ℕ → ℕ
+load_u64_le xs s =
+    pack_u64
+      (pack_u32 (at xs s) (at xs (s + 1)) (at xs (s + 2)) (at xs (s + 3)))
+      (pack_u32 (at xs (s + 4)) (at xs (s + 5)) (at xs (s + 6)) (at xs (s + 7)))
+
+abbrev pub spread_byte : ℕ → ℕ
+spread_byte b = pack_u64 (pack_u32 b b b b) (pack_u32 b b b b)
+
+abbrev pub pack_oct_spec : ℕ → ℕ → ℕ
+pack_oct_spec x sh =
+    pack_u32
+      (pack_pair (byte_at x 0) (byte_at x 1) sh)
+      (pack_pair (byte_at x 2) (byte_at x 3) sh)
+      (pack_pair (byte_at x 4) (byte_at x 5) sh)
+      (pack_pair (byte_at x 6) (byte_at x 7) sh)
+
+abbrev pub fold_u64_or_bytes : ℕ → ℕ
+fold_u64_or_bytes w =
+    bit_or
+      (bit_or (bit_or (byte_at w 0) (byte_at w 1))
+              (bit_or (byte_at w 2) (byte_at w 3)))
+      (bit_or (bit_or (byte_at w 4) (byte_at w 5))
+              (bit_or (byte_at w 6) (byte_at w 7)))
+
+abbrev pub unpack_nibbles_u32 : ℕ → ℕ
+unpack_nibbles_u32 p =
+    pack_u64
+      (pack_u32 (nib_at p 0) (nib_at p 1) (nib_at p 2) (nib_at p 3))
+      (pack_u32 (nib_at p 4) (nib_at p 5) (nib_at p 6) (nib_at p 7))

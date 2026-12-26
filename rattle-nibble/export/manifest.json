@@ -46,7 +46,7 @@
       "never_panics": true,
       "always_ends": true,
       "wrapper_proof": "safety and this contract",
-      "source": "src/lib.rt:157"
+      "source": "src/lib.rt:497"
     },
     {
       "name": "pack_both_nibbles_from_u8_rows",
@@ -78,7 +78,7 @@
       "never_panics": true,
       "always_ends": true,
       "wrapper_proof": "safety and this contract",
-      "source": "src/lib.rt:185"
+      "source": "src/lib.rt:539"
     },
     {
       "name": "classify_and_pack_strided_section",
@@ -110,7 +110,7 @@
       "never_panics": true,
       "always_ends": true,
       "wrapper_proof": "safety and this contract",
-      "source": "src/lib.rt:274"
+      "source": "src/lib.rt:628"
     },
     {
       "name": "unpack_nibble_rows_to_u8",
@@ -142,7 +142,7 @@
       "never_panics": true,
       "always_ends": true,
       "wrapper_proof": "safety and this contract",
-      "source": "src/lib.rt:360"
+      "source": "src/lib.rt:719"
     },
     {
       "name": "merge_nibble_layers",
@@ -174,7 +174,7 @@
       "never_panics": true,
       "always_ends": true,
       "wrapper_proof": "safety and this contract",
-      "source": "src/lib.rt:402"
+      "source": "src/lib.rt:803"
     },
     {
       "name": "merge_nibble_rows",
@@ -206,7 +206,7 @@
       "never_panics": true,
       "always_ends": true,
       "wrapper_proof": "safety and this contract",
-      "source": "src/lib.rt:433"
+      "source": "src/lib.rt:834"
     }
   ],
   "languages": [
@@ -227,17 +227,17 @@
   "date": "2026-12-26",
   "source_sha256": {
     "horizon_rattle_nibble": {
-      "proofs/Invariants.antt": "afb449743daa51cd32ef15aa9e0b3fcaf5d97995fa79d46cf991ceacd071acf4",
-      "proofs/Lib.antt": "40d8acb579d808cf76e86db78c67e502b61c4c1f340403bdb51621a49ccc2fc0",
+      "proofs/Invariants.antt": "0452f2025217613848f8f925872871402547a3ae8fd8e99a67c62e73b631ea45",
+      "proofs/Lib.antt": "d2039e603a856c2e20c68a2b54391f04dbd9b7b3e6e8d1644cba904a86d5db0a",
       "rattle-litewait.conf": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "specs/Lib.antt": "5e6b39f2736d3484ece89c77faa77af99b69dbfae484fab7f56c5569b1e39551",
-      "src/lib.rt": "f9bba83b0bf1cc5824cfec5ec13282bdd8b3e8343dc51d0c3caed45f8be46ab1"
+      "specs/Lib.antt": "1893826715fa8d2cb81edd5658952d37393e9300fc9a66a95956281860a267c9",
+      "src/lib.rt": "b69228d5f97afa9b4c3d825191d8c81370c3800eb66c1730d281ca80f73a7cb9"
     }
   },
   "files_sha256": {
     "README.md": "ce2902e6a3e075f7a5604aa7185778a146709b11dc0ad77d88f15acca12f0767",
     "rust/Cargo.toml": "22dc0fbff1515c4d73a34442fddaef9fd9f9dd591feec5bd8722524304334949",
-    "rust/libhorizon_rattle_nibble.so": "d986703ad42a2a0454403d3a051a4e9d7683bd93e49ad6656b2f74a3572f756f",
+    "rust/libhorizon_rattle_nibble.so": "c4e4d16ec32bfdd574bbcdec88274f628977f1d42e4cc61af7d1f9dbe4b1a2ea",
     "rust/src/lib.rs": "e89358514e0795726380d2d68e4450cf4884e1b51abcb86578385b23b80286a5",
     "wrapper/heap/lib.rt": "0554bb4c5ba02f5b90140192b471efe4254bc28d0450bf5daf6b4241ddc0e236",
     "wrapper/proofs/Lib.antt": "99fa53c995ce42a1b13dddafff5ef709117b5587b0f991d7d5fbcefed44ea14c",

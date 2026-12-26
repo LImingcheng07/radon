@@ -10,10 +10,18 @@ from Rattle.horizon_rattle_nibble.crate.given use
     pack_nibbles_from_u8_rows-given,
     unpack_nibble_rows_to_u8-given
 from Rattle.horizon_rattle_nibble.specs use
-    merge_layers, merge_rows, pack_rows, strided_diff_prefix, strided_rows, unpack_rows
+    fold_u64_or_bytes, merge_layers, merge_rows, pack_rows, strided_diff_prefix, strided_rows, unpack_rows
 
 abbrev pub pack_nibbles_from_u8_rows {𝓁} : pack_nibbles_from_u8_rows-given {𝓁, _}
 pack_nibbles_from_u8_rows = record {
+  loop-r4 = λ now.
+      (now.r4 ≤ 256)
+      × (now.rows ≡ pack_rows now.light.now 4 now.r4);
+  loop-r4-measure = λ now. 256 - now.r4;
+  loop-r0 = λ now.
+      (now.r0 ≤ 256)
+      × (now.rows ≡ pack_rows now.light.now 0 now.r0);
+  loop-r0-measure = λ now. 256 - now.r0;
   loop-r = λ now.
       (now.r ≤ 256)
       × (now.rows ≡ pack_rows now.light.now now.shift now.r);
@@ -36,16 +44,43 @@ classify_and_pack_strided_section = record {
       × (now.sky_rows ≡ strided_rows now.light.now now.base now.y_stride now.z_stride now.valid_y now.fill_byte 4 now.zr)
       × (now.block_rows ≡ strided_rows now.light.now now.base now.y_stride now.z_stride now.valid_y now.fill_byte 0 now.zr);
   loop-zr-measure = λ now. 256 - now.zr;
-  loop-r = λ now.
-      (now.r ≤ 256)
-      × (now.diff_byte ≡ strided_diff_prefix now.light.now now.base now.y_stride now.z_stride now.valid_y now.fill_byte now.first now.r)
-      × (now.sky_rows ≡ strided_rows now.light.now now.base now.y_stride now.z_stride now.valid_y now.fill_byte 4 now.r)
-      × (now.block_rows ≡ strided_rows now.light.now now.base now.y_stride now.z_stride now.valid_y now.fill_byte 0 now.r);
-  loop-r-measure = λ now. 256 - now.r;
+  loop-rv = λ now.
+      (now.rv ≤ now.valid_rows)
+      × (fold_u64_or_bytes now.diff_u64 ≡ strided_diff_prefix now.light.now now.base now.y_stride now.z_stride now.valid_y now.fill_byte now.first now.rv)
+      × (now.sky_rows ≡ strided_rows now.light.now now.base now.y_stride now.z_stride now.valid_y now.fill_byte 4 now.rv)
+      × (now.block_rows ≡ strided_rows now.light.now now.base now.y_stride now.z_stride now.valid_y now.fill_byte 0 now.rv);
+  loop-rv-measure = λ now. now.valid_rows - now.rv;
+  loop-rf = λ now.
+      (now.valid_rows ≤ now.rf)
+      × (now.rf ≤ 256)
+      × (now.diff_byte ≡ strided_diff_prefix now.light.now now.base now.y_stride now.z_stride now.valid_y now.fill_byte now.first now.rf)
+      × (now.sky_rows ≡ strided_rows now.light.now now.base now.y_stride now.z_stride now.valid_y now.fill_byte 4 now.rf)
+      × (now.block_rows ≡ strided_rows now.light.now now.base now.y_stride now.z_stride now.valid_y now.fill_byte 0 now.rf);
+  loop-rf-measure = λ now. 256 - now.rf;
 }
 
 abbrev pub unpack_nibble_rows_to_u8 {𝓁} : unpack_nibble_rows_to_u8-given {𝓁, _}
 unpack_nibble_rows_to_u8 = record {
+  loop-r4o = λ now.
+      (now.r4o ≤ now.full_rows)
+      × (now.out ≡ unpack_rows now.rows.now now.init.now now.shift now.rest now.or (now.r4o * 16));
+  loop-r4o-measure = λ now. now.full_rows - now.r4o;
+  loop-r4s = λ now.
+      (now.r4s ≤ now.full_rows)
+      × (now.out ≡ unpack_rows now.rows.now now.init.now now.shift now.rest now.or (now.r4s * 16));
+  loop-r4s-measure = λ now. now.full_rows - now.r4s;
+  loop-r0o = λ now.
+      (now.r0o ≤ now.full_rows)
+      × (now.out ≡ unpack_rows now.rows.now now.init.now now.shift now.rest now.or (now.r0o * 16));
+  loop-r0o-measure = λ now. now.full_rows - now.r0o;
+  loop-r0s = λ now.
+      (now.r0s ≤ now.full_rows)
+      × (now.out ≡ unpack_rows now.rows.now now.init.now now.shift now.rest now.or (now.r0s * 16));
+  loop-r0s-measure = λ now. now.full_rows - now.r0s;
+  loop-r = λ now.
+      (now.r ≤ now.full_rows)
+      × (now.out ≡ unpack_rows now.rows.now now.init.now now.shift now.rest now.or (now.r * 16));
+  loop-r-measure = λ now. now.full_rows - now.r;
   loop-i = λ now.
       (now.i ≤ length now.init.now)
       × (now.out ≡ unpack_rows now.rows.now now.init.now now.shift now.rest now.or now.i);
@@ -63,6 +98,10 @@ merge_nibble_layers = record {
 
 abbrev pub merge_nibble_rows {𝓁} : merge_nibble_rows-given {𝓁, _}
 merge_nibble_rows = record {
+  loop-r = λ now.
+      ((now.r * 16) ≤ now.out_len)
+      × (now.out ≡ merge_rows now.sky.now now.block.now (now.r * 16));
+  loop-r-measure = λ now. now.out_len - (now.r * 16);
   loop-i = λ now.
       (now.i ≤ now.out_len)
       × (now.out ≡ merge_rows now.sky.now now.block.now now.i);
