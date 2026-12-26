@@ -1,0 +1,137 @@
+from Prim.Native.Nat use bit_and, bit_or, bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from native.Bool use eqb, ltb
+from std.Path use ◌≡◌
+from native.List use get_or, length, set
+from std.Bool use Bool, cond, false, not, true
+from std.List use List, [], ◌++◌, ◌∷◌
+
+-- All callers prove each index in bounds before observing the corresponding value.
+abbrev pub at : List ℕ → ℕ → ℕ
+at xs i = get_or xs i 0
+
+abbrev pub words4 : ℕ → ℕ
+words4 n = (n + 15) / 16
+
+abbrev pub words8 : ℕ → ℕ
+words8 n = (n + 7) / 8
+
+abbrev pub nibble : List ℕ → ℕ → ℕ
+nibble ws i = (at ws (i / 16) / (2 ^ ((i % 16) * 4))) % 16
+
+abbrev pub byte : List ℕ → ℕ → ℕ
+byte ws i = (at ws (i / 8) / (2 ^ ((i % 8) * 8))) % 256
+
+abbrev pub nibbles : List ℕ → ℕ → List ℕ
+nibbles ws zero = []
+nibbles ws (suc i) = nibbles ws i ++ [ nibble ws i ]
+
+abbrev pub bytes : List ℕ → ℕ → List ℕ
+bytes ws zero = []
+bytes ws (suc i) = bytes ws i ++ [ byte ws i ]
+
+-- Only the requested prefix participates in bounds checking, even for empty palettes.
+abbrev pub fits : List ℕ → ℕ → ℕ → Bool
+fits ws size zero = true
+fits ws size (suc i) = cond (ltb (nibble ws i) size) (fits ws size i) false
+
+abbrev pub mapped : List ℕ → List ℕ → ℕ → List ℕ
+mapped ws palette zero = []
+mapped ws palette (suc i) = mapped ws palette i ++ [ at palette (nibble ws i) ]
+
+-- Plane columns are in z-major order, x varying fastest.
+abbrev pub hit : List ℕ → List ℕ → List ℕ → ℕ → ℕ
+hit ws lut rem i = bit_and (at lut (nibble ws i)) (at rem i)
+
+abbrev pub hits : List ℕ → List ℕ → List ℕ → ℕ → List ℕ
+hits ws lut rem zero = []
+hits ws lut rem (suc i) = hits ws lut rem i ++ [ hit ws lut rem i ]
+
+-- Within a group of 64 columns, bit i marks a nonempty intersection.
+abbrev pub mask : List ℕ → ℕ → ℕ → ℕ
+mask hs start zero = 0
+mask hs start (suc i) =
+    cond (eqb (at hs (start + i)) 0)
+      (mask hs start i)
+      (bit_or (mask hs start i) ((2 ^ i) % (2 ^ 64)))
+
+-- Height rows are flattened in map-major order. "any" belongs to the current
+-- plane. "done" freezes the state after a resolving plane. "failed" records
+-- an attempt to decrement a zero counter.
+pub record State : Type 0 where
+  pub rem : List ℕ
+  pub heights : List ℕ
+  pub left : List ℕ
+  pub any : Bool
+  pub done : Bool
+  pub failed : Bool
+
+abbrev pub state : List ℕ → List ℕ → List ℕ → Bool → Bool → Bool → State
+state rs hs ls a d f = record {
+  rem = rs; heights = hs; left = ls; any = a; done = d; failed = f;
+}
+
+abbrev pub initial : List ℕ → List ℕ → List ℕ → State
+initial rs hs ls = state rs hs ls false false false
+
+-- Mark a map only when its bit is present. Bounds on m and col are proved
+-- separately. An exhausted counter makes this section invalid.
+abbrev pub resolve : State → ℕ → ℕ → ℕ → ℕ → State
+resolve s h col height m =
+    cond (eqb (bit_and h ((2 ^ m) % 256)) 0) s
+      (cond (eqb (at s.left m) 0)
+        (state s.rem s.heights s.left s.any s.done true)
+        (state s.rem (set s.heights (m * 256 + col) height)
+          (set s.left m (at s.left m - 1)) s.any s.done s.failed))
+
+abbrev pub maps : State → ℕ → ℕ → ℕ → ℕ → State
+maps s h col height zero = s
+maps s h col height (suc m) = resolve (maps s h col height m) h col height m
+
+-- Every hit bit, including inactive maps and bit 7, is cleared in rem.
+-- XOR removes exactly the intersection because h is a subset of rem[col].
+abbrev pub apply_hit : State → ℕ → ℕ → ℕ → ℕ → State
+apply_hit s h col height count =
+    cond (eqb h 0) s
+      (maps (state (set s.rem col (bit_xor (at s.rem col) h))
+                   s.heights s.left true s.done s.failed) h col height count)
+
+abbrev pub column : List ℕ → List ℕ → ℕ → ℕ → ℕ → State → ℕ → State
+column ws lut base count y s col =
+    let id = nibble ws (y * 256 + col) in
+    let h = bit_and (at lut id) (at s.rem col) in
+    apply_hit s h col (base + y) count
+
+unfoldable pub columns : List ℕ → List ℕ → ℕ → ℕ → ℕ → State → ℕ → State
+columns ws lut base count y s zero = s
+columns ws lut base count y s (suc col) =
+    column ws lut base count y (columns ws lut base count y s col) col
+
+abbrev pub exhausted : List ℕ → ℕ → Bool
+exhausted ls zero = true
+exhausted ls (suc m) = cond (eqb (at ls m) 0) (exhausted ls m) false
+
+abbrev pub finish_plane : State → ℕ → State
+finish_plane s count = state s.rem s.heights s.left false
+    (cond s.any (exhausted s.left count) false) s.failed
+
+abbrev pub plane : List ℕ → List ℕ → ℕ → ℕ → ℕ → State → State
+plane ws lut base count y s =
+    cond s.done s (finish_plane (columns ws lut base count y s 256) count)
+
+-- Descending Y order, starting at 15. A cleared bit cannot match again on
+-- a lower plane, leaving the highest matching height in each active row.
+unfoldable pub planes : List ℕ → List ℕ → ℕ → ℕ → State → ℕ → State
+planes ws lut base count s zero = s
+planes ws lut base count s (suc p) =
+    plane ws lut base count (15 - p) (planes ws lut base count s p)
+
+abbrev pub section : List ℕ → List ℕ → ℕ → ℕ → List ℕ → List ℕ → List ℕ → State
+section ws lut base count rs hs ls =
+    cond (eqb count 0) (initial rs hs ls)
+      (planes ws lut base count (initial rs hs ls) 16)
+
+abbrev pub valid_section : List ℕ → List ℕ → ℕ → ℕ → List ℕ → List ℕ → List ℕ → Type 0
+valid_section ws lut base count rs hs ls =
+    (length ws ≡ 256) × (length lut ≡ 16) × (count ≤ 7)
+    × (length rs ≡ 256) × (length hs ≡ 1792) × (length ls ≡ 7)
+    × (0 < count → base ≤ 65520)

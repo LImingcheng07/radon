@@ -1,0 +1,461 @@
+//! Horizon's low-lane-first PalettedContainer operations.
+//! The FFI returns owned vectors. No caller-owned output is modified on rejection.
+
+#[total]
+fn words4(n: usize) -> usize
+    ensures { result ≡ specs.words4 n }
+{
+    let q = n / 16;
+    if n % 16 == 0 { q } else { q + 1 }
+}
+
+#[total]
+fn words8(n: usize) -> usize
+    ensures { result ≡ specs.words8 n }
+{
+    let q = n / 8;
+    if n % 8 == 0 { q } else { q + 1 }
+}
+
+#[total]
+fn nibble(words: &[u64], i: usize) -> u8
+    requires { i / 16 < length words.now }
+    ensures { (result ≡ specs.nibble words.now i) × (result < 16) }
+{
+    ((words[i / 16] >> ((i % 16) * 4) as u32) & 15u64) as u8
+}
+
+#[total]
+fn byte(words: &[u64], i: usize) -> u8
+    requires { i / 8 < length words.now }
+    ensures { result ≡ specs.byte words.now i }
+{
+    ((words[i / 8] >> ((i % 8) * 8) as u32) & 255u64) as u8
+}
+
+/// Decode exactly n 4-bit entries.
+//@ export
+#[total]
+pub fn unpack_u4_to_u16(words: &[u64], n: usize) -> Option<Vec<u16>>
+    ensures {
+        elim result [
+          | Some out ↦ (specs.words4 n ≤ length words.now)
+              × (length out ≡ n)
+              × (out ≡ specs.nibbles words.now n)
+          | None ↦ length words.now < specs.words4 n
+        ]
+    }
+{
+    if words.len() < words4(n) {
+        return None;
+    }
+    let mut out: Vec<u16> = Vec::with_capacity(n);
+    let mut i: usize = 0;
+    while i < n {
+        out.push(nibble(words, i) as u16);
+        i += 1;
+    }
+    Some(out)
+}
+
+/// Decode exactly n 4-bit entries.
+//@ export
+#[total]
+pub fn unpack_u4_to_u32(words: &[u64], n: usize) -> Option<Vec<u32>>
+    ensures {
+        elim result [
+          | Some out ↦ (specs.words4 n ≤ length words.now)
+              × (length out ≡ n)
+              × (out ≡ specs.nibbles words.now n)
+          | None ↦ length words.now < specs.words4 n
+        ]
+    }
+{
+    if words.len() < words4(n) {
+        return None;
+    }
+    let mut out: Vec<u32> = Vec::with_capacity(n);
+    let mut i: usize = 0;
+    while i < n {
+        out.push(nibble(words, i) as u32);
+        i += 1;
+    }
+    Some(out)
+}
+
+/// Decode exactly n 8-bit entries.
+//@ export
+#[total]
+pub fn unpack_u8_to_u16(words: &[u64], n: usize) -> Option<Vec<u16>>
+    ensures {
+        elim result [
+          | Some out ↦ (specs.words8 n ≤ length words.now)
+              × (length out ≡ n)
+              × (out ≡ specs.bytes words.now n)
+          | None ↦ length words.now < specs.words8 n
+        ]
+    }
+{
+    if words.len() < words8(n) {
+        return None;
+    }
+    let mut out: Vec<u16> = Vec::with_capacity(n);
+    let mut i: usize = 0;
+    while i < n {
+        out.push(byte(words, i) as u16);
+        i += 1;
+    }
+    Some(out)
+}
+
+/// Decode exactly n 8-bit entries.
+//@ export
+#[total]
+pub fn unpack_u8_to_u32(words: &[u64], n: usize) -> Option<Vec<u32>>
+    ensures {
+        elim result [
+          | Some out ↦ (specs.words8 n ≤ length words.now)
+              × (length out ≡ n)
+              × (out ≡ specs.bytes words.now n)
+          | None ↦ length words.now < specs.words8 n
+        ]
+    }
+{
+    if words.len() < words8(n) {
+        return None;
+    }
+    let mut out: Vec<u32> = Vec::with_capacity(n);
+    let mut i: usize = 0;
+    while i < n {
+        out.push(byte(words, i) as u32);
+        i += 1;
+    }
+    Some(out)
+}
+
+/// Decode exactly n 4-bit entries, rejecting any missing palette entry.
+//@ export
+#[total]
+pub fn unpack_u4_mapped_u16(words: &[u64], palette: &[u16], n: usize) -> Option<Vec<u16>>
+    ensures {
+        elim result [
+          | Some out ↦ (specs.words4 n ≤ length words.now)
+              × (specs.fits words.now (length palette.now) n ≡ true)
+              × (length out ≡ n)
+              × (out ≡ specs.mapped words.now palette.now n)
+          | None ↦ (specs.words4 n ≤ length words.now → specs.fits words.now (length palette.now) n ≡ false)
+        ]
+    }
+{
+    if words.len() < words4(n) {
+        return None;
+    }
+    let mut out: Vec<u16> = Vec::with_capacity(n);
+    let mut i: usize = 0;
+    while i < n {
+        let idx = nibble(words, i) as usize;
+        if idx >= palette.len() {
+            return None;
+        }
+        out.push(palette[idx]);
+        i += 1;
+    }
+    Some(out)
+}
+
+/// Decode exactly n 4-bit entries, rejecting any missing palette entry.
+//@ export
+#[total]
+pub fn unpack_u4_mapped_u32(words: &[u64], palette: &[u32], n: usize) -> Option<Vec<u32>>
+    ensures {
+        elim result [
+          | Some out ↦ (specs.words4 n ≤ length words.now)
+              × (specs.fits words.now (length palette.now) n ≡ true)
+              × (length out ≡ n)
+              × (out ≡ specs.mapped words.now palette.now n)
+          | None ↦ (specs.words4 n ≤ length words.now → specs.fits words.now (length palette.now) n ≡ false)
+        ]
+    }
+{
+    if words.len() < words4(n) {
+        return None;
+    }
+    let mut out: Vec<u32> = Vec::with_capacity(n);
+    let mut i: usize = 0;
+    while i < n {
+        let idx = nibble(words, i) as usize;
+        if idx >= palette.len() {
+            return None;
+        }
+        out.push(palette[idx]);
+        i += 1;
+    }
+    Some(out)
+}
+
+#[derive(Drop)]
+pub struct PlaneHits {
+    pub hits: Vec<u8>,
+    pub bits0: u64,
+    pub bits1: u64,
+    pub bits2: u64,
+    pub bits3: u64,
+}
+
+#[total]
+fn hit_mask(hits: &[u8], start: usize) -> u64
+    requires { start + 64 ≤ length hits.now }
+    ensures { result ≡ specs.mask hits.now start 64 }
+{
+    let mut bits = 0u64;
+    let mut i: usize = 0;
+    while i < 64 {
+        if hits[start + i] != 0 {
+            bits |= 1u64 << (i as u32);
+        }
+        i += 1;
+    }
+    bits
+}
+
+/// Return all 256 hit bytes and the four corresponding nonzero masks.
+//@ export
+#[total]
+pub fn scan_u4_plane_hits(words: &[u64], lut: &[u8], rem: &[u8]) -> Option<PlaneHits>
+    ensures {
+        elim result [
+          | Some out ↦ (length words.now ≡ 16) × (length lut.now ≡ 16) × (length rem.now ≡ 256)
+              × (length out.hits ≡ 256)
+              × (out.hits ≡ specs.hits words.now lut.now rem.now 256)
+              × (out.bits0 ≡ specs.mask out.hits 0 64)
+              × (out.bits1 ≡ specs.mask out.hits 64 64)
+              × (out.bits2 ≡ specs.mask out.hits 128 64)
+              × (out.bits3 ≡ specs.mask out.hits 192 64)
+          | None ↦ (length words.now ≢ 16) ⊎ (length lut.now ≢ 16) ⊎ (length rem.now ≢ 256)
+        ]
+    }
+{
+    if words.len() != 16 {
+        return None;
+    }
+    if lut.len() != 16 {
+        return None;
+    }
+    if rem.len() != 256 {
+        return None;
+    }
+    let mut hits: Vec<u8> = Vec::with_capacity(256);
+    let mut i: usize = 0;
+    while i < 256 {
+        let idx = nibble(words, i) as usize;
+        hits.push(lut[idx] & rem[i]);
+        i += 1;
+    }
+    let bits0 = hit_mask(&hits, 0);
+    let bits1 = hit_mask(&hits, 64);
+    let bits2 = hit_mask(&hits, 128);
+    let bits3 = hit_mask(&hits, 192);
+    Some(PlaneHits { hits, bits0, bits1, bits2, bits3 })
+}
+
+#[derive(Drop)]
+struct Scan {
+    rem: Vec<u8>,
+    heights: Vec<u16>,
+    left: Vec<u16>,
+    any: bool,
+    done: bool,
+    failed: bool,
+}
+
+#[total]
+fn resolve(seed: Scan, h: u8, col: usize, height: u16, m: usize) -> Scan
+    requires {
+        (length seed.rem ≡ 256) × (length seed.heights ≡ 1792) × (length seed.left ≡ 7)
+        × (col < 256) × (m < 7)
+    }
+    ensures {
+        (length result.rem ≡ 256) × (length result.heights ≡ 1792) × (length result.left ≡ 7)
+        × (specs.state result.rem result.heights result.left result.any result.done result.failed
+           ≡ specs.resolve (specs.state seed.rem seed.heights seed.left seed.any seed.done seed.failed) h col height m)
+    }
+{
+    let mut s = seed;
+    if h & (1u8 << (m as u32)) != 0 {
+        let left = s.left[m];
+        if left == 0 {
+            s.failed = true;
+        } else {
+            s.heights[m * 256 + col] = height;
+            s.left[m] = left - 1;
+        }
+    }
+    s
+}
+
+#[total]
+fn apply_hit(seed: Scan, h: u8, col: usize, height: u16, count: usize) -> Scan
+    requires {
+        (length seed.rem ≡ 256) × (length seed.heights ≡ 1792) × (length seed.left ≡ 7)
+        × (col < 256) × (count ≤ 7)
+    }
+    ensures {
+        (length result.rem ≡ 256) × (length result.heights ≡ 1792) × (length result.left ≡ 7)
+        × (specs.state result.rem result.heights result.left result.any result.done result.failed
+           ≡ specs.apply_hit (specs.state seed.rem seed.heights seed.left seed.any seed.done seed.failed) h col height count)
+    }
+{
+    if h == 0 {
+        return seed;
+    }
+    let mut s = seed;
+    s.any = true;
+    s.rem[col] ^= h;
+    let mut m: usize = 0;
+    while m < count {
+        s = resolve(s, h, col, height, m);
+        m += 1;
+    }
+    s
+}
+
+#[total]
+fn exhausted(left: &[u16], count: usize) -> bool
+    requires { count ≤ length left.now }
+    ensures { result ≡ specs.exhausted left.now count }
+{
+    let mut done = true;
+    let mut m: usize = 0;
+    while m < count {
+        if left[m] != 0 {
+            done = false;
+        }
+        m += 1;
+    }
+    done
+}
+
+#[total]
+fn finish_plane(seed: Scan, count: usize) -> Scan
+    requires { (length seed.rem ≡ 256) × (length seed.heights ≡ 1792) × (length seed.left ≡ 7) × (count ≤ 7) }
+    ensures {
+        (length result.rem ≡ 256) × (length result.heights ≡ 1792) × (length result.left ≡ 7)
+        × (specs.state result.rem result.heights result.left result.any result.done result.failed
+           ≡ specs.finish_plane (specs.state seed.rem seed.heights seed.left seed.any seed.done seed.failed) count)
+    }
+{
+    let mut s = seed;
+    s.done = if s.any { exhausted(&s.left, count) } else { false };
+    s.any = false;
+    s
+}
+
+#[total]
+fn scan_plane(
+    words: &[u64], lut: &[u8], base: u16, count: usize, y: usize, seed: Scan,
+) -> Scan
+    requires {
+        (length words.now ≡ 256) × (length lut.now ≡ 16)
+        × (base ≤ 65520) × (count ≤ 7) × (y < 16)
+        × (length seed.rem ≡ 256) × (length seed.heights ≡ 1792) × (length seed.left ≡ 7)
+    }
+    ensures {
+        (length result.rem ≡ 256) × (length result.heights ≡ 1792) × (length result.left ≡ 7)
+        × (specs.state result.rem result.heights result.left result.any result.done result.failed
+           ≡ specs.plane words.now lut.now base count y
+               (specs.state seed.rem seed.heights seed.left seed.any seed.done seed.failed))
+    }
+{
+    if seed.done {
+        return seed;
+    }
+    let height = base + (y as u16);
+    let mut s = seed;
+    let mut col: usize = 0;
+    while col < 256 {
+        let idx = nibble(words, y * 256 + col) as usize;
+        let h = lut[idx] & s.rem[col];
+        s = apply_hit(s, h, col, height, count);
+        col += 1;
+    }
+    finish_plane(s, count)
+}
+
+#[derive(Drop)]
+pub struct SectionHeights {
+    pub rem: Vec<u8>,
+    pub heights: Vec<u16>,
+    pub left: Vec<u16>,
+}
+
+/// Scan Y=15 through Y=0, freezing the result once a hit plane finishes all
+/// active maps. Invalid dimensions, height overflow and counter underflow are
+/// rejected before the Rust adapter writes anything to its caller.
+//@ export
+#[total]
+pub fn scan_u4_section_heights(
+    words: &[u64],
+    lut: &[u8],
+    base: u16,
+    count: usize,
+    rem: &[u8],
+    heights: &[u16],
+    left: &[u16],
+) -> Option<SectionHeights>
+    ensures {
+        let valid = specs.valid_section words.now lut.now base count rem.now heights.now left.now in
+        let expected = specs.section words.now lut.now base count rem.now heights.now left.now in
+        elim result [
+          | Some out ↦ valid × (expected.failed ≡ false)
+              × (length out.rem ≡ 256) × (length out.heights ≡ 1792) × (length out.left ≡ 7)
+              × (out.rem ≡ expected.rem) × (out.heights ≡ expected.heights) × (out.left ≡ expected.left)
+          | None ↦ (valid → expected.failed ≡ true)
+        ]
+    }
+{
+    if words.len() != 256 {
+        return None;
+    }
+    if lut.len() != 16 {
+        return None;
+    }
+    if count > 7 {
+        return None;
+    }
+    if rem.len() != 256 {
+        return None;
+    }
+    if heights.len() != 1792 {
+        return None;
+    }
+    if left.len() != 7 {
+        return None;
+    }
+    if count == 0 {
+        return Some(SectionHeights {
+            rem: rem.to_vec(),
+            heights: heights.to_vec(),
+            left: left.to_vec(),
+        });
+    }
+    if base > 65520 {
+        return None;
+    }
+    let mut s = Scan {
+        rem: rem.to_vec(),
+        heights: heights.to_vec(),
+        left: left.to_vec(),
+        any: false,
+        done: false,
+        failed: false,
+    };
+    let mut p: usize = 0;
+    while p < 16 {
+        s = scan_plane(words, lut, base, count, 15 - p, s);
+        p += 1;
+    }
+    if s.failed {
+        return None;
+    }
+    Some(SectionHeights { rem: s.rem, heights: s.heights, left: s.left })
+}

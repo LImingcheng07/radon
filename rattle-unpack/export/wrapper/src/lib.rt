@@ -1,0 +1,285 @@
+// Written by rattle-litewait export: C functions for the crate `horizon_rattle_unpack`.
+// Rattle proved that they are safe to call with any arguments, as far as their types allow.
+//
+// An error gives a `status`: 1 is None or Err, 2 is text that isn't UTF-8, 3 is too little room for an output, whose
+// length then says how much it needs, and 4 is a number that stands for no variant.
+
+ghost { use Rattle.horizon_rattle_unpack.specs as author_specs };
+ghost { from Rattle.horizon_rattle_unpack.types use PlaneHits };
+ghost { from Rattle.horizon_rattle_unpack.types use SectionHeights };
+
+/// Copies all of `source`, or nothing if there is too little room.
+#[total]
+fn put<T: Copy>(source: &[T], to: &mut [T]) -> usize
+    ensures size { result ≡ length source.now }
+    ensures stored { length source.now ≤ length to.old → take (length source.now) to.new ≡ source.now }
+{
+    let size = source.len();
+    if size <= to.len() {
+        to.split_at_mut(size).0.copy_from_slice(source);
+    }
+    size
+}
+
+/// Whether the crate and these functions were proved when this library was made.
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_unpack_is_proved() -> bool {
+    true
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleUnpackUnpackU4ToU16Result {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_unpack_unpack_u4_to_u16(words: &[u64], n: usize, out_value: &mut [u16]) -> HorizonRattleUnpackUnpackU4ToU16Result
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (author_specs.words4 n ≤ length words.now) × (length out ≡ n) × (out ≡ author_specs.nibbles words.now n) | None ↦ length words.now < author_specs.words4 n ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (author_specs.words4 n ≤ length words.now) × (length out ≡ n) × (out ≡ author_specs.nibbles words.now n) | None ↦ length words.now < author_specs.words4 n ] }
+{
+    let rl_room_value = out_value.len();
+    match horizon_rattle_unpack::unpack_u4_to_u16(words, n) {
+        Some(rl_it) => {
+            let rl_value = rl_it;
+            let rl_size_value = put(rl_value.as_slice(), out_value);
+            HorizonRattleUnpackUnpackU4ToU16Result {
+                status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+                value_len: rl_size_value,
+            }
+        }
+        None => {
+            HorizonRattleUnpackUnpackU4ToU16Result { status: 1, value_len: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleUnpackUnpackU4ToU32Result {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_unpack_unpack_u4_to_u32(words: &[u64], n: usize, out_value: &mut [u32]) -> HorizonRattleUnpackUnpackU4ToU32Result
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (author_specs.words4 n ≤ length words.now) × (length out ≡ n) × (out ≡ author_specs.nibbles words.now n) | None ↦ length words.now < author_specs.words4 n ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (author_specs.words4 n ≤ length words.now) × (length out ≡ n) × (out ≡ author_specs.nibbles words.now n) | None ↦ length words.now < author_specs.words4 n ] }
+{
+    let rl_room_value = out_value.len();
+    match horizon_rattle_unpack::unpack_u4_to_u32(words, n) {
+        Some(rl_it) => {
+            let rl_value = rl_it;
+            let rl_size_value = put(rl_value.as_slice(), out_value);
+            HorizonRattleUnpackUnpackU4ToU32Result {
+                status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+                value_len: rl_size_value,
+            }
+        }
+        None => {
+            HorizonRattleUnpackUnpackU4ToU32Result { status: 1, value_len: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleUnpackUnpackU8ToU16Result {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_unpack_unpack_u8_to_u16(words: &[u64], n: usize, out_value: &mut [u16]) -> HorizonRattleUnpackUnpackU8ToU16Result
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (author_specs.words8 n ≤ length words.now) × (length out ≡ n) × (out ≡ author_specs.bytes words.now n) | None ↦ length words.now < author_specs.words8 n ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (author_specs.words8 n ≤ length words.now) × (length out ≡ n) × (out ≡ author_specs.bytes words.now n) | None ↦ length words.now < author_specs.words8 n ] }
+{
+    let rl_room_value = out_value.len();
+    match horizon_rattle_unpack::unpack_u8_to_u16(words, n) {
+        Some(rl_it) => {
+            let rl_value = rl_it;
+            let rl_size_value = put(rl_value.as_slice(), out_value);
+            HorizonRattleUnpackUnpackU8ToU16Result {
+                status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+                value_len: rl_size_value,
+            }
+        }
+        None => {
+            HorizonRattleUnpackUnpackU8ToU16Result { status: 1, value_len: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleUnpackUnpackU8ToU32Result {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_unpack_unpack_u8_to_u32(words: &[u64], n: usize, out_value: &mut [u32]) -> HorizonRattleUnpackUnpackU8ToU32Result
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (author_specs.words8 n ≤ length words.now) × (length out ≡ n) × (out ≡ author_specs.bytes words.now n) | None ↦ length words.now < author_specs.words8 n ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (author_specs.words8 n ≤ length words.now) × (length out ≡ n) × (out ≡ author_specs.bytes words.now n) | None ↦ length words.now < author_specs.words8 n ] }
+{
+    let rl_room_value = out_value.len();
+    match horizon_rattle_unpack::unpack_u8_to_u32(words, n) {
+        Some(rl_it) => {
+            let rl_value = rl_it;
+            let rl_size_value = put(rl_value.as_slice(), out_value);
+            HorizonRattleUnpackUnpackU8ToU32Result {
+                status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+                value_len: rl_size_value,
+            }
+        }
+        None => {
+            HorizonRattleUnpackUnpackU8ToU32Result { status: 1, value_len: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleUnpackUnpackU4MappedU16Result {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_unpack_unpack_u4_mapped_u16(words: &[u64], palette: &[u16], n: usize, out_value: &mut [u16]) -> HorizonRattleUnpackUnpackU4MappedU16Result
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (author_specs.words4 n ≤ length words.now) × (author_specs.fits words.now (length palette.now) n ≡ true) × (length out ≡ n) × (out ≡ author_specs.mapped words.now palette.now n) | None ↦ (author_specs.words4 n ≤ length words.now → author_specs.fits words.now (length palette.now) n ≡ false) ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (author_specs.words4 n ≤ length words.now) × (author_specs.fits words.now (length palette.now) n ≡ true) × (length out ≡ n) × (out ≡ author_specs.mapped words.now palette.now n) | None ↦ (author_specs.words4 n ≤ length words.now → author_specs.fits words.now (length palette.now) n ≡ false) ] }
+{
+    let rl_room_value = out_value.len();
+    match horizon_rattle_unpack::unpack_u4_mapped_u16(words, palette, n) {
+        Some(rl_it) => {
+            let rl_value = rl_it;
+            let rl_size_value = put(rl_value.as_slice(), out_value);
+            HorizonRattleUnpackUnpackU4MappedU16Result {
+                status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+                value_len: rl_size_value,
+            }
+        }
+        None => {
+            HorizonRattleUnpackUnpackU4MappedU16Result { status: 1, value_len: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleUnpackUnpackU4MappedU32Result {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_unpack_unpack_u4_mapped_u32(words: &[u64], palette: &[u32], n: usize, out_value: &mut [u32]) -> HorizonRattleUnpackUnpackU4MappedU32Result
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (author_specs.words4 n ≤ length words.now) × (author_specs.fits words.now (length palette.now) n ≡ true) × (length out ≡ n) × (out ≡ author_specs.mapped words.now palette.now n) | None ↦ (author_specs.words4 n ≤ length words.now → author_specs.fits words.now (length palette.now) n ≡ false) ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (author_specs.words4 n ≤ length words.now) × (author_specs.fits words.now (length palette.now) n ≡ true) × (length out ≡ n) × (out ≡ author_specs.mapped words.now palette.now n) | None ↦ (author_specs.words4 n ≤ length words.now → author_specs.fits words.now (length palette.now) n ≡ false) ] }
+{
+    let rl_room_value = out_value.len();
+    match horizon_rattle_unpack::unpack_u4_mapped_u32(words, palette, n) {
+        Some(rl_it) => {
+            let rl_value = rl_it;
+            let rl_size_value = put(rl_value.as_slice(), out_value);
+            HorizonRattleUnpackUnpackU4MappedU32Result {
+                status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+                value_len: rl_size_value,
+            }
+        }
+        None => {
+            HorizonRattleUnpackUnpackU4MappedU32Result { status: 1, value_len: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleUnpackScanU4PlaneHitsResult {
+    pub status: u32,
+    pub value_hits_len: usize,
+    pub value_bits0: u64,
+    pub value_bits1: u64,
+    pub value_bits2: u64,
+    pub value_bits3: u64,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_unpack_scan_u4_plane_hits(words: &[u64], lut: &[u8], rem: &[u8], out_value_hits: &mut [u8]) -> HorizonRattleUnpackScanU4PlaneHitsResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option PlaneHits = Some (record { hits = take result.value_hits_len out_value_hits.new; bits0 = result.value_bits0; bits1 = result.value_bits1; bits2 = result.value_bits2; bits3 = result.value_bits3 }) in elim outcome [ | Some out ↦ (length words.now ≡ 16) × (length lut.now ≡ 16) × (length rem.now ≡ 256) × (length out.hits ≡ 256) × (out.hits ≡ author_specs.hits words.now lut.now rem.now 256) × (out.bits0 ≡ author_specs.mask out.hits 0 64) × (out.bits1 ≡ author_specs.mask out.hits 64 64) × (out.bits2 ≡ author_specs.mask out.hits 128 64) × (out.bits3 ≡ author_specs.mask out.hits 192 64) | None ↦ (length words.now ≢ 16) ⊎ (length lut.now ≢ 16) ⊎ (length rem.now ≢ 256) ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option PlaneHits = None in elim outcome [ | Some out ↦ (length words.now ≡ 16) × (length lut.now ≡ 16) × (length rem.now ≡ 256) × (length out.hits ≡ 256) × (out.hits ≡ author_specs.hits words.now lut.now rem.now 256) × (out.bits0 ≡ author_specs.mask out.hits 0 64) × (out.bits1 ≡ author_specs.mask out.hits 64 64) × (out.bits2 ≡ author_specs.mask out.hits 128 64) × (out.bits3 ≡ author_specs.mask out.hits 192 64) | None ↦ (length words.now ≢ 16) ⊎ (length lut.now ≢ 16) ⊎ (length rem.now ≢ 256) ] }
+{
+    let rl_room_value_hits = out_value_hits.len();
+    match horizon_rattle_unpack::scan_u4_plane_hits(words, lut, rem) {
+        Some(rl_it) => {
+            let horizon_rattle_unpack::PlaneHits { hits: rl_value_hits, bits0: rl_value_bits0, bits1: rl_value_bits1, bits2: rl_value_bits2, bits3: rl_value_bits3 } = rl_it;
+            let rl_size_value_hits = put(rl_value_hits.as_slice(), out_value_hits);
+            HorizonRattleUnpackScanU4PlaneHitsResult {
+                status: if rl_size_value_hits <= rl_room_value_hits { 0 } else { 3 },
+                value_hits_len: rl_size_value_hits,
+                value_bits0: rl_value_bits0,
+                value_bits1: rl_value_bits1,
+                value_bits2: rl_value_bits2,
+                value_bits3: rl_value_bits3,
+            }
+        }
+        None => {
+            HorizonRattleUnpackScanU4PlaneHitsResult { status: 1, value_hits_len: 0, value_bits0: 0, value_bits1: 0, value_bits2: 0, value_bits3: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleUnpackScanU4SectionHeightsResult {
+    pub status: u32,
+    pub value_rem_len: usize,
+    pub value_heights_len: usize,
+    pub value_left_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_unpack_scan_u4_section_heights(words: &[u64], lut: &[u8], base: u16, count: usize, rem: &[u8], heights: &[u16], left: &[u16], out_value_rem: &mut [u8], out_value_heights: &mut [u16], out_value_left: &mut [u16]) -> HorizonRattleUnpackScanU4SectionHeightsResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option SectionHeights = Some (record { rem = take result.value_rem_len out_value_rem.new; heights = take result.value_heights_len out_value_heights.new; left = take result.value_left_len out_value_left.new }) in let valid = author_specs.valid_section words.now lut.now base count rem.now heights.now left.now in let expected = author_specs.section words.now lut.now base count rem.now heights.now left.now in elim outcome [ | Some out ↦ valid × (expected.failed ≡ false) × (length out.rem ≡ 256) × (length out.heights ≡ 1792) × (length out.left ≡ 7) × (out.rem ≡ expected.rem) × (out.heights ≡ expected.heights) × (out.left ≡ expected.left) | None ↦ (valid → expected.failed ≡ true) ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option SectionHeights = None in let valid = author_specs.valid_section words.now lut.now base count rem.now heights.now left.now in let expected = author_specs.section words.now lut.now base count rem.now heights.now left.now in elim outcome [ | Some out ↦ valid × (expected.failed ≡ false) × (length out.rem ≡ 256) × (length out.heights ≡ 1792) × (length out.left ≡ 7) × (out.rem ≡ expected.rem) × (out.heights ≡ expected.heights) × (out.left ≡ expected.left) | None ↦ (valid → expected.failed ≡ true) ] }
+{
+    let rl_room_value_rem = out_value_rem.len();
+    let rl_room_value_heights = out_value_heights.len();
+    let rl_room_value_left = out_value_left.len();
+    match horizon_rattle_unpack::scan_u4_section_heights(words, lut, base, count, rem, heights, left) {
+        Some(rl_it) => {
+            let horizon_rattle_unpack::SectionHeights { rem: rl_value_rem, heights: rl_value_heights, left: rl_value_left } = rl_it;
+            let rl_size_value_rem = put(rl_value_rem.as_slice(), out_value_rem);
+            let rl_size_value_heights = put(rl_value_heights.as_slice(), out_value_heights);
+            let rl_size_value_left = put(rl_value_left.as_slice(), out_value_left);
+            HorizonRattleUnpackScanU4SectionHeightsResult {
+                status: if rl_size_value_rem <= rl_room_value_rem && rl_size_value_heights <= rl_room_value_heights && rl_size_value_left <= rl_room_value_left { 0 } else { 3 },
+                value_rem_len: rl_size_value_rem,
+                value_heights_len: rl_size_value_heights,
+                value_left_len: rl_size_value_left,
+            }
+        }
+        None => {
+            HorizonRattleUnpackScanU4SectionHeightsResult { status: 1, value_rem_len: 0, value_heights_len: 0, value_left_len: 0 }
+        }
+    }
+}
