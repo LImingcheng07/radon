@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>PROVED: horizon_rattle_java_props, a proof report</title><style>
+:root{--paper:#fff;--ink:#1a2027;--soft:#55606c;--rule:#cfd5dc;--tint:#f4f6f8;--state:#1c6338;--gap:#8a4b00}
+.bad{--state:#a11d1d}.old{--state:#8a4b00}.part{--state:#8a4b00}
+@media (prefers-color-scheme:dark){
+:root{--paper:#14181d;--ink:#e4e8ec;--soft:#a3adb8;--rule:#38414b;--tint:#1c2229;--state:#7fcf9c;--gap:#e5b36a}
+.bad{--state:#ff9b93}.old{--state:#e5b36a}.part{--state:#e5b36a}}
+*{box-sizing:border-box}
+html{color-scheme:light dark;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:1.0625rem/1.55 Charter,"Bitstream Charter","Sitka Text",Cambria,serif}
+.page{max-width:66rem;margin:0 auto;padding:2.5rem 1.5rem 4rem}
+code,pre{font-family:ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;font-size:.86em}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+code{overflow-wrap:anywhere}
+a{color:inherit}
+a:focus-visible{outline:3px solid var(--state);outline-offset:2px}
+.skip{position:absolute;left:-99rem}.skip:focus{left:1rem;top:1rem;background:var(--paper);padding:.5rem}
+h1{font-size:1.25rem;font-weight:400;margin:0}
+h2{font-size:1.6rem;line-height:1.25;margin:3.5rem 0 .6rem;font-weight:600}
+h3{font-size:1.15rem;margin:2.2rem 0 .4rem;font-weight:600}
+h4{font-size:1rem;margin:1.1rem 0 .2rem;font-weight:600}
+p,ul{margin:.5rem 0;max-width:44rem}ul{padding-left:1.2rem}li{margin:.25rem 0}
+.state{border-left:.6rem solid var(--state);padding:.2rem 0 .3rem 1.4rem;margin:1.2rem 0 1.6rem}
+.word{color:var(--state);font-size:clamp(2.6rem,9vw,5rem);line-height:1.02;font-weight:700;letter-spacing:-.02em;margin:0}
+.state p:last-child{margin-bottom:0;font-size:1.15rem}
+.soft{color:var(--soft)}.small{font-size:.92rem}
+nav ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.2rem 1.6rem;max-width:none}
+.fn{border-top:1px solid var(--rule);padding-top:.2rem}
+.fn>pre,.block{background:var(--tint);padding:.7rem .9rem;margin:.5rem 0}
+table{border-collapse:collapse;width:100%;margin:.8rem 0}
+th,td{text-align:left;vertical-align:top;padding:.6rem 1.2rem .6rem 0;border-top:1px solid var(--rule)}
+th{font-weight:600}thead th{border-top:0;padding-bottom:.3rem}
+.hash{overflow-wrap:anywhere}.hash code{font-size:.8rem}
+.facing{table-layout:fixed}.facing td:first-child,.facing th:first-child{width:46%}
+.facing p{margin:0 0 .3rem}.facing ul{margin:0}
+.gap{color:var(--gap);font-weight:600}
+@media (max-width:42rem){.facing,.facing tbody,.facing tr,.facing td,.facing thead,.facing th{display:block;width:auto!important}
+.facing thead{position:absolute;left:-99rem}.facing td{padding-right:0}.facing td+td{border-top:0;padding-top:0}.page{padding:1.5rem 1rem 3rem}}
+@media print{:root{--paper:#fff;--ink:#000;--soft:#333;--rule:#999;--tint:#fff}.page{max-width:none;padding:0}nav,.skip{display:none}
+body{font-size:10.5pt}h2,h3,h4{break-after:avoid}tr,.state{break-inside:avoid}.fn>pre,.block{border:1px solid var(--rule)}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{margin:18mm}}
+</style></head>
+<body class=""><a class="skip" href="#promises">Go to the contracts</a><div class="page">
+<header><h1>Proof report for the library <strong>horizon_rattle_java_props</strong></h1>
+<div class="state"><p class="word">PROVED</p><p>Rattle checked the proofs of this library. The contracts below hold for every input that they allow, given the assumptions below. Some checks only run on a whole program, so rely on them only through a program that verifies.</p></div>
+<p class="small soft"><code>rattle-litewait verify</code> ran for this page on 2026-12-26 at 14:23 (UTC).
+rattle-litewait 0.2.0. This page is about the files whose hashes are at its end, and says nothing of later ones.</p>
+<nav aria-label="On this page"><ul><li><a href="#promises">The contracts</a></li><li><a href="#limits">What is not claimed</a></li>
+<li><a href="#rests">What this rests on</a></li><li><a href="#words">Definitions</a></li><li><a href="#hashes">Versions and hashes</a></li></ul></nav></header><main>
+<section aria-labelledby="promises"><h2 id="promises">What each public function promises</h2><p>On the left is the contract as the author wrote it. On the right is our reading of it, made by fixed rules. If they seem to differ, the left one counts.</p>
+<section class="fn" aria-labelledby="f0"><h3 id="f0"><code>civil_from_days</code></h3>
+<p class="small soft">src/lib.rt, line 65</p>
+<pre>pub fn civil_from_days(days: i64) -&gt; Option&lt;CivilDate&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
+  | Some out ↦ (days ≤ℤ pos 9223372036854056339)
+      × (1 ≤ out.month) × (out.month ≤ 12)
+      × (1 ≤ out.day) × (out.day ≤ 31)
+      × specs.IsCivilFromDays days out.year out.month out.day
+  | None ↦ pos 9223372036854056339 &lt;ℤ days
+] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.IsCivilFromDays</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<section class="fn" aria-labelledby="f1"><h3 id="f1"><code>days_from_civil</code></h3>
+<p class="small soft">src/lib.rt, line 89</p>
+<pre>pub fn days_from_civil(year: i64, month: u32, day: u32) -&gt; Option&lt;i64&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
+  | Some d ↦ (1 ≤ month) × (month ≤ 12) × (1 ≤ day) × (day ≤ 31)
+      × (pos 0 -ℤ pos 25252734920000 ≤ℤ year) × (year ≤ℤ pos 25252734920000)
+      × specs.IsDaysFromCivil year month day d
+  | None ↦ (month &lt; 1) ⊎ (12 &lt; month) ⊎ (day &lt; 1) ⊎ (31 &lt; day)
+      ⊎ (year &lt;ℤ pos 0 -ℤ pos 25252734920000) ⊎ (pos 25252734920000 &lt;ℤ year)
+] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.IsDaysFromCivil</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul>
+<h4>How much the contract pins down</h4><p>We changed the code in small ways and proved it again. The proof rejected 100% of the changes that count. None slipped through.</p></section>
+<section class="fn" aria-labelledby="f2"><h3 id="f2"><code>date_string</code></h3>
+<p class="small soft">src/lib.rt, line 249</p>
+<pre>pub fn date_string(millis: i64) -&gt; Option&lt;String&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
+  | Some s ↦ specs.IsDateString millis s
+  | None ↦ ⊥
+] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.IsDateString</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<section class="fn" aria-labelledby="f3"><h3 id="f3"><code>decode_file_utf8_or_latin1</code></h3>
+<p class="small soft">src/lib.rt, line 375</p>
+<pre>pub fn decode_file_utf8_or_latin1(bytes: &amp;[u8]) -&gt; Vec&lt;u32&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { (result ≡ specs.decode_file bytes.now)
+× (length result ≤ length bytes.now)
+× specs.AllValidScalars result }</pre></td><td><p class="small soft">When it returns, this holds:</p><ul><li>The result equals <code>specs.decode_file</code> of <code>bytes</code>.</li><li>The length of the result is at most the length of <code>bytes</code>.</li><li><code>specs.AllValidScalars</code> holds for the result.</li></ul><p class="small soft">Uses <a href="#words"><code>specs.decode_file</code></a>, <a href="#words"><code>specs.AllValidScalars</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<section class="fn" aria-labelledby="f4"><h3 id="f4"><code>load_convert</code></h3>
+<p class="small soft">src/lib.rt, line 485</p>
+<pre>pub fn load_convert(chars: &amp;[u32]) -&gt; Result&lt;Vec&lt;u32&gt;, usize&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
+  | Ok out ↦ Some out ≡ specs.load_convert_from 0 chars.now
+  | Err _ ↦ specs.load_convert_from 0 chars.now ≡ None
+] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.load_convert_from</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<section class="fn" aria-labelledby="f5"><h3 id="f5"><code>save_convert</code></h3>
+<p class="small soft">src/lib.rt, line 619</p>
+<pre>pub fn save_convert(chars: &amp;[u32], escape_space: bool, escape_unicode: bool) -&gt; String</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { result ≡ specs.save_convert_prefix chars.now escape_space escape_unicode (length chars.now) }</pre></td><td><p class="small soft">When it returns, this holds:</p><p>The result equals (<code>specs.save_convert_prefix</code> of <code>chars</code>, <code>escape_space</code>, <code>escape_unicode</code> and the length of <code>chars</code>).</p><p class="small soft">Uses <a href="#words"><code>specs.save_convert_prefix</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<section class="fn" aria-labelledby="f6"><h3 id="f6"><code>parse_properties_chars</code></h3>
+<p class="small soft">src/lib.rt, line 813</p>
+<pre>pub fn parse_properties_chars(chars: &amp;[u32]) -&gt; Result&lt;ParsedEntries, usize&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
+  | Ok out ↦ (length out.key_lens ≡ length out.val_lens)
+      × (specs.sum_list out.key_lens ≡ length out.keys)
+      × (specs.sum_list out.val_lens ≡ length out.vals)
+      × (Ok (out.keys, out.key_lens, out.vals, out.val_lens)
+         ≡ specs.parse_entries_fuel chars.now 0 (length chars.now))
+  | Err ln ↦ (1 ≤ ln)
+      × (Err ln ≡ specs.parse_entries_fuel chars.now 0 (length chars.now))
+] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.sum_list</code></a>, <a href="#words"><code>specs.parse_entries_fuel</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<section class="fn" aria-labelledby="f7"><h3 id="f7"><code>parse_properties_entries</code></h3>
+<p class="small soft">src/lib.rt, line 863</p>
+<pre>pub fn parse_properties_entries(bytes: &amp;[u8]) -&gt; Result&lt;ParsedEntries, usize&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
+  | Ok out ↦ (length out.key_lens ≡ length out.val_lens)
+      × (specs.sum_list out.key_lens ≡ length out.keys)
+      × (specs.sum_list out.val_lens ≡ length out.vals)
+      × (Ok (out.keys, out.key_lens, out.vals, out.val_lens)
+         ≡ specs.parse_entries_fuel (specs.decode_file bytes.now) 0 (length (specs.decode_file bytes.now)))
+  | Err ln ↦ (1 ≤ ln)
+      × (Err ln ≡ specs.parse_entries_fuel (specs.decode_file bytes.now) 0 (length (specs.decode_file bytes.now)))
+] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.sum_list</code></a>, <a href="#words"><code>specs.parse_entries_fuel</code></a>, <a href="#words"><code>specs.decode_file</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<h3>Inside the crate</h3><p>These functions aren't public. Their contracts help to prove the ones above.</p>
+<div class="block"><pre>fn euclid_div_rem(z: i64, d: i64) -&gt; (i64, u64)
+    requires { pos 2 ≤ℤ d }
+    ensures { (z ≡ result.0 *ℤ d +ℤ pos result.1) × (pos result.1 &lt;ℤ d) }</pre></div><div class="block"><pre>fn civil_from_era_doe(era: i64, doe: u64) -&gt; CivilDate
+    requires { (doe &lt; 146097)
+× (pos 0 -ℤ pos 23058430092136938 ≤ℤ era)
+× (era ≤ℤ pos 23058430092136938) }
+    ensures { (1 ≤ result.month) × (result.month ≤ 12)
+× (1 ≤ result.day) × (result.day ≤ 31)
+× (result.year ≡ specs.civil_year era doe)
+× (result.month ≡ specs.civil_month doe)
+× (result.day ≡ specs.civil_day doe) }</pre></div><div class="block"><pre>fn digit_str(d: u32) -&gt; &amp;&#x27;static str
+    requires { d &lt; 10 }
+    ensures { result.now ≡ [ 48 + d ] }</pre></div><div class="block"><pre>fn hex_upper_str(d: u32) -&gt; &amp;&#x27;static str
+    requires { d &lt; 16 }
+    ensures { result.now ≡ [ specs.hex_upper_byte d ] }</pre></div><div class="block"><pre>fn dow_str(dow: u32) -&gt; &amp;&#x27;static str
+    requires { dow &lt; 7 }
+    ensures { result.now ≡ specs.dow_bytes dow }</pre></div><div class="block"><pre>fn month_str(month: u32) -&gt; &amp;&#x27;static str
+    requires { (1 ≤ month) × (month ≤ 12) }
+    ensures { result.now ≡ specs.month_bytes month }</pre></div><div class="block"><pre>fn push_two_digits(s: &amp;mut String, n: u32)
+    requires { n &lt; 100 }
+    ensures { s.new ≡ s.old ++ specs.two_digits n }</pre></div><div class="block"><pre>fn push_opt_digit(s: &amp;mut String, emit: bool, d: u32)
+    requires { d &lt; 10 }
+    ensures { s.new ≡ s.old ++ cond emit [ 48 + d ] [] }</pre></div><div class="block"><pre>fn push_dec_u32(s: &amp;mut String, n: u32)
+    requires { n &lt; 1_000_000_000 }
+    ensures { s.new ≡ s.old ++ specs.dec_digits n }</pre></div><div class="block"><pre>fn push_signed_year(s: &amp;mut String, year: i64)
+    requires { (pos 0 -ℤ pos 999999999 ≤ℤ year) × (year ≤ℤ pos 999999999) }
+    ensures { s.new ≡ s.old ++ specs.signed_dec_digits year }</pre></div><div class="block"><pre>fn decode_utf8_opt(bytes: &amp;[u8]) -&gt; Option&lt;Vec&lt;u32&gt;&gt;
+    ensures { elim result [
+  | Some out ↦ (Some out ≡ specs.utf8_decode bytes.now)
+      × (length out ≤ length bytes.now)
+      × specs.AllValidScalars out
+  | None ↦ specs.utf8_decode bytes.now ≡ None
+] }</pre></div><div class="block"><pre>fn hex_digit(c: u32) -&gt; Option&lt;u32&gt;
+    ensures { elim result [
+  | Some v ↦ (v &lt; 16) × (Some v ≡ specs.hex_val c)
+  | None ↦ specs.hex_val c ≡ None
+] }</pre></div><div class="block"><pre>fn unescape_single(c: u32) -&gt; u32
+    ensures { result ≡ specs.unescape_char c }</pre></div><div class="block"><pre>fn push_u16_unit(out: &amp;mut Vec&lt;u32&gt;, pending_hi: u32, u: u32) -&gt; u32
+    requires { (u &lt; 65536)
+× ((pending_hi ≡ 0) ⊎ ((55296 ≤ pending_hi) × (pending_hi ≤ 56319))) }
+    ensures { ((result ≡ 0) ⊎ ((55296 ≤ result) × (result ≤ 56319)))
+× (out.new ≡ out.old ++ specs.u16_step_emit pending_hi u)
+× (result ≡ specs.u16_step_next pending_hi u) }</pre></div><div class="block"><pre>fn flush_pending_hi(out: &amp;mut Vec&lt;u32&gt;, pending_hi: u32)
+    ensures { out.new ≡ out.old ++ specs.flush_hi pending_hi }</pre></div><div class="block"><pre>fn push_hex_u16(s: &amp;mut String, u: u32)
+    requires { u &lt; 65536 }
+    ensures { s.new ≡ s.old ++ specs.hex_u16_bytes u }</pre></div><div class="block"><pre>fn push_scalar(s: &amp;mut String, c: u32)
+    ensures { s.new ≡ s.old ++ specs.encode_scalar c }</pre></div><div class="block"><pre>fn save_convert_one(s: &amp;mut String, raw_code: u32, is_first: bool, escape_space: bool, escape_unicode: bool)
+    ensures { s.new ≡ s.old ++ specs.save_char_bytes raw_code is_first escape_space escape_unicode }</pre></div><div class="block"><pre>fn line_at(chars: &amp;[u32], end: usize) -&gt; usize
+    requires { end ≤ length chars.now }
+    ensures { (1 ≤ result) × (result ≡ specs.line_at_spec chars.now end) }</pre></div><div class="block"><pre>fn read_logical_line(chars: &amp;[u32], start: usize) -&gt; Option&lt;(Vec&lt;u32&gt;, usize)&gt;
+    requires { start ≤ length chars.now }
+    ensures { (result ≡ specs.read_line_from chars.now start)
+× elim result [
+  | Some pair ↦ (start &lt; pair.1) × (pair.1 ≤ length chars.now)
+  | None ↦ ⊤
+] }</pre></div><div class="block"><pre>fn find_key_end(line: &amp;[u32]) -&gt; (usize, usize, bool)
+    ensures { (result.0 ≤ length line.now)
+× (result.1 ≤ length line.now)
+× (result ≡ specs.find_key_from line.now 0 false) }</pre></div><div class="block"><pre>fn skip_val_sep(line: &amp;[u32], start: usize, init_has_sep: bool) -&gt; usize
+    requires { start ≤ length line.now }
+    ensures { (result ≤ length line.now)
+× (result ≡ specs.skip_val_from line.now start init_has_sep) }</pre></div><div class="block"><pre>fn append_vec_u32(dst: &amp;mut Vec&lt;u32&gt;, src: &amp;[u32])
+    ensures { dst.new ≡ dst.old ++ src.now }</pre></div>
+</section>
+<section aria-labelledby="limits"><h2 id="limits">What is not claimed</h2><ul><li>That the contracts say what you want. The proof shows that the code does what they say, and only that.</li><li>That it won&#x27;t run out of stack or memory. That can stop it at any call, whatever a contract says.</li><li>Anything about its speed, how much memory it takes, or what leaks through timing.</li><li>Anything about its 2 tests. <code>verify</code> doesn&#x27;t run or prove them.</li><li>Safety, if code that isn&#x27;t proved calls it. Only proved callers are known to meet each <code>requires</code>.</li><li>All that <code>rattle-litewait doubt</code> might find. Its last run was limited to some of the functions or changes.</li></ul></section>
+<section aria-labelledby="rests"><h2 id="rests">What this rests on</h2><h3>Axioms</h3>
+<p>None. The run listed no axiom.</p>
+<h3>Parts with no proof</h3>
+<p>The project's settings leave out no module, and this report found no foreign code.</p>
+<h3>Other crates of this project</h3><p>The same run proved <code>rattle_litewait_whole</code>. This page doesn't show their contracts. For those, run <code>rattle-litewait report</code> in each one's folder.</p>
+<h3>The standard library</h3><p>Its proofs weren't checked by this run. They came already checked in the bundle, so this trusts whoever made that. The hashes below name the bundle's list of its files. This page didn't compare the files with it; <code>rattle-litewait doctor</code> does.</p>
+<h3>The tools and the machine</h3><ul><li>AnTT, the proof checker, and the logic that says what a program does</li><li>Rattle&#x27;s front end, which turns the source and its contracts into what is proved. Its authors know of bugs there.</li><li>The compiler that ran. Its bytes aren&#x27;t themselves proved.</li><li>A model of the processor (x86-64-v3) and of Linux, and that nothing else changes the program&#x27;s memory</li></ul><p>Upstream's <code>rattle/docs/THREAT_MODEL.md</code> has the whole list, with the known holes.</p></section>
+<section aria-labelledby="words"><h2 id="words">Definitions</h2><p>A contract that says <code>specs.name</code> means what these files define. They are part of what you have to read, as a wrong definition makes a wrong promise. They are written in AnTT, Rattle's proof language.</p>
+<h3><code>specs/Lib.antt</code></h3><div class="block"><pre>from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Text.Utf8 use encode as utf8_encode
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], cond, drop, eqb, false, leb, length, ltb,
+    not, pos, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&amp;&amp;◌, ◌*◌, ◌*ℤ◌, ◌++◌, ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌&lt;◌, ◌&lt;ℤ◌,
+    ◌||◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌≤ℤ◌, ◌⊎◌
+from RattleIntegers.Integer use negative_part, positive_part
+from native.List use get_or
+
+-- ============================================================================
+-- Part 1: JDK Civil Calendar &amp; Date Engine Specifications
+-- ============================================================================
+
+abbrev pub civil_yoe : ℕ → ℕ
+civil_yoe doe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+
+abbrev pub civil_doy : ℕ → ℕ
+civil_doy doe =
+    let yoe = civil_yoe doe in
+    doe - (365 * yoe + yoe / 4 - yoe / 100)
+
+abbrev pub civil_mp : ℕ → ℕ
+civil_mp doe = (5 * civil_doy doe + 2) / 153
+
+abbrev pub civil_day : ℕ → ℕ
+civil_day doe =
+    let doy = civil_doy doe in
+    let mp = civil_mp doe in
+    doy - (153 * mp + 2) / 5 + 1
+
+abbrev pub civil_month : ℕ → ℕ
+civil_month doe =
+    let mp = civil_mp doe in
+    cond (ltb mp 10) (mp + 3) (mp - 9)
+
+abbrev pub civil_year : ℤ → ℕ → ℤ
+civil_year era doe =
+    let yoe = civil_yoe doe in
+    let y = pos yoe +ℤ era *ℤ pos 400 in
+    let m = civil_month doe in
+    cond (leb m 2) (y +ℤ pos 1) y
+
+abbrev pub IsCivilFromDays : ℤ → ℤ → ℕ → ℕ → Type 0
+IsCivilFromDays days year month day =
+    (era : ℤ) × (doe : ℕ)
+    × (days +ℤ pos 719468 ≡ era *ℤ pos 146097 +ℤ pos doe)
+    × (doe &lt; 146097)
+    × (year ≡ civil_year era doe)
+    × (month ≡ civil_month doe)
+    × (day ≡ civil_day doe)
+
+abbrev pub civil_doe : ℕ → ℕ → ℕ → ℕ
+civil_doe yoe m d =
+    let mp = cond (ltb 2 m) (m - 3) (m + 9) in
+    let doy = (153 * mp + 2) / 5 + d - 1 in
+    yoe * 365 + yoe / 4 - yoe / 100 + doy
+
+abbrev pub IsDaysFromCivil : ℤ → ℕ → ℕ → ℤ → Type 0
+IsDaysFromCivil year month day days =
+    let y = cond (leb month 2) (year -ℤ pos 1) year in
+    (era : ℤ) × (yoe : ℕ)
+    × (y ≡ era *ℤ pos 400 +ℤ pos yoe)
+    × (yoe &lt; 400)
+    × (days ≡ era *ℤ pos 146097 +ℤ pos (civil_doe yoe month day) -ℤ pos 719468)
+
+abbrev pub dow_bytes : ℕ → List ℕ
+dow_bytes d =
+    cond (eqb d 0) [ 84, 104, 117 ]
+    (cond (eqb d 1) [ 70, 114, 105 ]
+    (cond (eqb d 2) [ 83, 97, 116 ]
+    (cond (eqb d 3) [ 83, 117, 110 ]
+    (cond (eqb d 4) [ 77, 111, 110 ]
+    (cond (eqb d 5) [ 84, 117, 101 ]
+                    [ 87, 101, 100 ])))))
+
+abbrev pub month_bytes : ℕ → List ℕ
+month_bytes m =
+    cond (eqb m 1) [ 74, 97, 110 ]
+    (cond (eqb m 2) [ 70, 101, 98 ]
+    (cond (eqb m 3) [ 77, 97, 114 ]
+    (cond (eqb m 4) [ 65, 112, 114 ]
+    (cond (eqb m 5) [ 77, 97, 121 ]
+    (cond (eqb m 6) [ 74, 117, 110 ]
+    (cond (eqb m 7) [ 74, 117, 108 ]
+    (cond (eqb m 8) [ 65, 117, 103 ]
+    (cond (eqb m 9) [ 83, 101, 112 ]
+    (cond (eqb m 10) [ 79, 99, 116 ]
+    (cond (eqb m 11) [ 78, 111, 118 ]
+                     [ 68, 101, 99 ]))))))))))
+
+abbrev pub two_digits : ℕ → List ℕ
+two_digits n = [ 48 + n / 10, 48 + n % 10 ]
+
+abbrev pub dec_digits : ℕ → List ℕ
+dec_digits n =
+    ((((((((cond (leb 100000000 n) [ 48 + (n / 100000000) % 10 ] []
+    ++ cond (leb 10000000 n) [ 48 + (n / 10000000) % 10 ] [])
+    ++ cond (leb 1000000 n) [ 48 + (n / 1000000) % 10 ] [])
+    ++ cond (leb 100000 n) [ 48 + (n / 100000) % 10 ] [])
+    ++ cond (leb 10000 n) [ 48 + (n / 10000) % 10 ] [])
+    ++ cond (leb 1000 n) [ 48 + (n / 1000) % 10 ] [])
+    ++ cond (leb 100 n) [ 48 + (n / 100) % 10 ] [])
+    ++ cond (leb 10 n) [ 48 + (n / 10) % 10 ] [])
+    ++ [ 48 + n % 10 ])
+
+abbrev pub signed_dec_digits : ℤ → List ℕ
+signed_dec_digits y =
+    cond (ltb 0 (negative_part y))
+        ([ 45 ] ++ dec_digits (positive_part (pos 0 -ℤ y)))
+        (dec_digits (positive_part y))
+
+abbrev pub format_date_bytes : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℤ → List ℕ
+format_date_bytes dow month day hour minute second year =
+    dow_bytes dow
+    ++ [ 32 ]
+    ++ month_bytes month
+    ++ [ 32 ]
+    ++ two_digits day
+    ++ [ 32 ]
+    ++ two_digits hour
+    ++ [ 58 ]
+    ++ two_digits minute
+    ++ [ 58 ]
+    ++ two_digits second
+    ++ [ 32, 85, 84, 67, 32 ]
+    ++ signed_dec_digits year
+
+abbrev pub IsDateString : ℤ → List ℕ → Type 0
+IsDateString millis out =
+    (secs : ℤ) × (ms : ℕ)
+    × (millis ≡ secs *ℤ pos 1000 +ℤ pos ms) × (ms &lt; 1000)
+    × (days : ℤ) × (rem : ℕ)
+    × (secs ≡ days *ℤ pos 86400 +ℤ pos rem) × (rem &lt; 86400)
+    × (wk : ℤ) × (dow : ℕ)
+    × (days ≡ wk *ℤ pos 7 +ℤ pos dow) × (dow &lt; 7)
+    × (year : ℤ) × (month : ℕ) × (day : ℕ)
+    × IsCivilFromDays days year month day
+    × (out ≡ format_date_bytes dow month day (rem / 3600) ((rem / 60) % 60) (rem % 60) year)
+
+-- ============================================================================
+-- Part 2: `server.properties` UTF-8 / Escape / Parser Specifications
+-- ============================================================================
+
+abbrev pub at : List ℕ → ℕ → ℕ
+at xs i = get_or xs i 0
+
+abbrev pub IsValidScalar : ℕ → Type 0
+IsValidScalar cp = (cp ≤ 1114111) × ((cp &lt; 55296) ⊎ (57343 &lt; cp))
+
+abbrev pub AllValidScalars : List ℕ → Type 0
+AllValidScalars [] = ⊤
+AllValidScalars (x ∷ xs) = IsValidScalar x × AllValidScalars xs
+
+abbrev pub is_valid_scalar_b : ℕ → Bool
+is_valid_scalar_b cp = leb cp 1114111 &amp;&amp; (ltb cp 55296 || ltb 57343 cp)
+
+abbrev pub opt_prepend : List ℕ → Option (List ℕ) → Option (List ℕ)
+opt_prepend _ None = None
+opt_prepend p (Some rest) = Some (p ++ rest)
+
+abbrev pub is_cont : ℕ → Bool
+is_cont b = leb 128 b &amp;&amp; leb b 191
+
+abbrev pub valid_3byte_b1 : ℕ → ℕ → Bool
+valid_3byte_b1 b0 b1 =
+    cond (eqb b0 224) (leb 160 b1 &amp;&amp; leb b1 191)
+    (cond (eqb b0 237) (leb 128 b1 &amp;&amp; leb b1 159)
+                       (leb 128 b1 &amp;&amp; leb b1 191))
+
+abbrev pub valid_4byte_b1 : ℕ → ℕ → Bool
+valid_4byte_b1 b0 b1 =
+    cond (eqb b0 240) (leb 144 b1 &amp;&amp; leb b1 191)
+    (cond (eqb b0 244) (leb 128 b1 &amp;&amp; leb b1 143)
+                       (leb 128 b1 &amp;&amp; leb b1 191))
+
+abbrev pub utf8_decode_fuel : ℕ → List ℕ → Option (List ℕ)
+utf8_decode_fuel zero _ = Some []
+utf8_decode_fuel (suc _) [] = Some []
+utf8_decode_fuel (suc fuel) (b0 ∷ r1) =
+    cond (ltb b0 128)
+      (opt_prepend [ b0 ] (utf8_decode_fuel fuel r1))
+    (cond (leb 194 b0 &amp;&amp; leb b0 223)
+      (elim r1 [
+        | [] ↦ None
+        | b1 ∷ r2 ↦
+            cond (is_cont b1)
+              (opt_prepend [ (b0 - 192) * 64 + (b1 - 128) ] (utf8_decode_fuel fuel r2))
+              None
+      ])
+    (cond (leb 224 b0 &amp;&amp; leb b0 239)
+      (elim r1 [
+        | [] ↦ None
+        | b1 ∷ r2 ↦
+            elim r2 [
+              | [] ↦ None
+              | b2 ∷ r3 ↦
+                  cond (valid_3byte_b1 b0 b1 &amp;&amp; is_cont b2)
+                    (opt_prepend [ (b0 - 224) * 4096 + (b1 - 128) * 64 + (b2 - 128) ] (utf8_decode_fuel fuel r3))
+                    None
+            ]
+      ])
+    (cond (leb 240 b0 &amp;&amp; leb b0 244)
+      (elim r1 [
+        | [] ↦ None
+        | b1 ∷ r2 ↦
+            elim r2 [
+              | [] ↦ None
+              | b2 ∷ r3 ↦
+                  elim r3 [
+                    | [] ↦ None
+                    | b3 ∷ r4 ↦
+                        cond (valid_4byte_b1 b0 b1 &amp;&amp; is_cont b2 &amp;&amp; is_cont b3)
+                          (opt_prepend [ (b0 - 240) * 262144 + (b1 - 128) * 4096 + (b2 - 128) * 64 + (b3 - 128) ] (utf8_decode_fuel fuel r4))
+                          None
+                  ]
+            ]
+      ])
+      None)))
+
+abbrev pub utf8_decode : List ℕ → Option (List ℕ)
+utf8_decode bs = utf8_decode_fuel (length bs) bs
+
+abbrev pub decode_file : List ℕ → List ℕ
+decode_file bs = elim (utf8_decode bs) [ Some cs ↦ cs | None ↦ bs ]
+
+abbrev pub hex_val : ℕ → Option ℕ
+hex_val c =
+    cond (leb 48 c &amp;&amp; leb c 57) (Some (c - 48))
+    (cond (leb 65 c &amp;&amp; leb c 70) (Some (c - 55))
+    (cond (leb 97 c &amp;&amp; leb c 102) (Some (c - 87))
+                                  None))
+
+abbrev pub hex_upper_byte : ℕ → ℕ
+hex_upper_byte d = cond (ltb d 10) (48 + d) (55 + d)
+
+abbrev pub hex_u16_bytes : ℕ → List ℕ
+hex_u16_bytes u =
+    [ 92, 117,
+      hex_upper_byte ((u / 4096) % 16),
+      hex_upper_byte ((u / 256) % 16),
+      hex_upper_byte ((u / 16) % 16),
+      hex_upper_byte (u % 16) ]
+
+abbrev pub unescape_char : ℕ → ℕ
+unescape_char c =
+    cond (eqb c 116) 9
+    (cond (eqb c 114) 13
+    (cond (eqb c 110) 10
+    (cond (eqb c 102) 12 c)))
+
+abbrev pub flush_hi : ℕ → List ℕ
+flush_hi ph = cond (eqb ph 0) [] [ 65533 ]
+
+abbrev pub u16_step_emit : ℕ → ℕ → List ℕ
+u16_step_emit ph u =
+    cond (not (eqb ph 0))
+      (cond (leb 56320 u &amp;&amp; leb u 57343)
+        [ 65536 + (ph - 55296) * 1024 + (u - 56320) ]
+      (cond (leb 55296 u &amp;&amp; leb u 56319)
+        [ 65533 ]
+        [ 65533, u ]))
+      (cond (leb 55296 u &amp;&amp; leb u 56319)
+        []
+      (cond (leb 56320 u &amp;&amp; leb u 57343)
+        [ 65533 ]
+        [ u ]))
+
+abbrev pub u16_step_next : ℕ → ℕ → ℕ
+u16_step_next ph u =
+    cond (not (eqb ph 0))
+      (cond (leb 56320 u &amp;&amp; leb u 57343) 0
+      (cond (leb 55296 u &amp;&amp; leb u 56319) u 0))
+      (cond (leb 55296 u &amp;&amp; leb u 56319) u 0)
+
+abbrev pub load_convert_fuel : ℕ → ℕ → List ℕ → Option (List ℕ)
+load_convert_fuel zero ph _ = Some (flush_hi ph)
+load_convert_fuel (suc _) ph [] = Some (flush_hi ph)
+load_convert_fuel (suc fuel) ph (c ∷ r1) =
+    cond (not (eqb c 92))
+      (opt_prepend (flush_hi ph ++ [ c ]) (load_convert_fuel fuel 0 r1))
+      (elim r1 [
+        | [] ↦ Some (flush_hi ph)
+        | next ∷ r2 ↦
+            cond (eqb next 117)
+              (elim r2 [
+                | [] ↦ None
+                | h0 ∷ r3 ↦
+                    elim r3 [
+                      | [] ↦ None
+                      | h1 ∷ r4 ↦
+                          elim r4 [
+                            | [] ↦ None
+                            | h2 ∷ r5 ↦
+                                elim r5 [
+                                  | [] ↦ None
+                                  | h3 ∷ r6 ↦
+                                      elim (hex_val h0) [
+                                        | None ↦ None
+                                        | Some d0 ↦
+                                            elim (hex_val h1) [
+                                              | None ↦ None
+                                              | Some d1 ↦
+                                                  elim (hex_val h2) [
+                                                    | None ↦ None
+                                                    | Some d2 ↦
+                                                        elim (hex_val h3) [
+                                                          | None ↦ None
+                                                          | Some d3 ↦
+                                                              let u = d0 * 4096 + d1 * 256 + d2 * 16 + d3 in
+                                                              opt_prepend (u16_step_emit ph u)
+                                                                (load_convert_fuel fuel (u16_step_next ph u) r6)
+                                                        ]
+                                                  ]
+                                            ]
+                                      ]
+                                ]
+                          ]
+                    ]
+              ])
+              (opt_prepend (flush_hi ph ++ [ unescape_char next ]) (load_convert_fuel fuel 0 r2))
+      ])
+
+abbrev pub load_convert_from : ℕ → List ℕ → Option (List ℕ)
+load_convert_from ph xs = load_convert_fuel (length xs) ph xs
+
+abbrev pub encode_scalar : ℕ → List ℕ
+encode_scalar c = cond (is_valid_scalar_b c) (utf8_encode c) (utf8_encode 65533)
+
+abbrev pub save_char_bytes : ℕ → Bool → Bool → Bool → List ℕ
+save_char_bytes raw_code is_first escape_space escape_unicode =
+    let code = cond (is_valid_scalar_b raw_code) raw_code 65533 in
+    cond (ltb 61 code &amp;&amp; ltb code 127)
+      (cond (eqb code 92) [ 92, 92 ] (encode_scalar code))
+    (cond (eqb code 32)
+      (cond (is_first || escape_space) [ 92, 32 ] [ 32 ])
+    (cond (eqb code 9) [ 92, 116 ]
+    (cond (eqb code 10) [ 92, 110 ]
+    (cond (eqb code 13) [ 92, 114 ]
+    (cond (eqb code 12) [ 92, 102 ]
+    (cond (eqb code 61) [ 92, 61 ]
+    (cond (eqb code 58) [ 92, 58 ]
+    (cond (eqb code 35) [ 92, 35 ]
+    (cond (eqb code 33) [ 92, 33 ]
+    (cond ((ltb code 32 || ltb 126 code) &amp;&amp; escape_unicode)
+      (cond (leb code 65535)
+        (hex_u16_bytes code)
+        (let adj = code - 65536 in
+         hex_u16_bytes (55296 + adj / 1024) ++ hex_u16_bytes (56320 + adj % 1024)))
+      (encode_scalar code)))))))))))
+
+abbrev pub save_convert_prefix : List ℕ → Bool → Bool → ℕ → List ℕ
+save_convert_prefix _ _ _ zero = []
+save_convert_prefix cs esc_sp esc_u (suc i) =
+    save_convert_prefix cs esc_sp esc_u i
+    ++ save_char_bytes (at cs i) (eqb i 0) esc_sp esc_u
+
+-- 1-based line counter matching Horizon&#x27;s `line_at(&amp;chars[..end])`.
+abbrev pub is_line_end : List ℕ → ℕ → ℕ → Bool
+is_line_end cs end i =
+    let c = at cs i in
+    eqb c 10 || (eqb c 13 &amp;&amp; (leb end (i + 1) || not (eqb (at cs (i + 1)) 10)))
+
+abbrev pub line_ends_prefix : List ℕ → ℕ → ℕ → ℕ
+line_ends_prefix _ _ zero = 0
+line_ends_prefix cs end (suc i) =
+    line_ends_prefix cs end i + cond (is_line_end cs end i) 1 0
+
+abbrev pub line_at_spec : List ℕ → ℕ → ℕ
+line_at_spec cs end =
+    let ends = line_ends_prefix cs end end in
+    let last_is_nl = ltb 0 end &amp;&amp; (eqb (at cs (end - 1)) 10 || eqb (at cs (end - 1)) 13) in
+    cond last_is_nl ends (ends + 1)
+
+-- Drop last element of a list (matches `Vec::pop` directly).
+abbrev pub pop_last : List ℕ → List ℕ
+pop_last xs = take (length xs - 1) xs
+
+-- Logical line reader state-machine spec with structural fuel recursion.
+abbrev pub read_line_fuel :
+    ℕ → List ℕ → ℕ → List ℕ → Bool → Bool → Bool → Bool → Option (List ℕ × ℕ)
+read_line_fuel zero _ p line _ _ backslash _ =
+    cond (eqb (length line) 0)
+      None
+      (Some (cond backslash (pop_last line) line, p))
+read_line_fuel (suc _) [] p line _ _ backslash _ =
+    cond (eqb (length line) 0)
+      None
+      (Some (cond backslash (pop_last line) line, p))
+read_line_fuel (suc fuel) (c ∷ rest) p line skip_white appended backslash in_comment =
+    let p1 = p + 1 in
+    cond in_comment
+      (cond (eqb c 13 || eqb c 10)
+        (read_line_fuel fuel rest p1 line true appended backslash false)
+        (read_line_fuel fuel rest p1 line skip_white appended backslash true))
+      (cond (skip_white &amp;&amp; (eqb c 32 || eqb c 9 || eqb c 12))
+        (read_line_fuel fuel rest p1 line true appended backslash false)
+      (cond (skip_white &amp;&amp; not appended &amp;&amp; (eqb c 13 || eqb c 10))
+        (read_line_fuel fuel rest p1 line true appended backslash false)
+        (cond (eqb (length line) 0 &amp;&amp; (eqb c 35 || eqb c 33))
+          (read_line_fuel fuel rest p1 line false false backslash true)
+        (cond (not (eqb c 10) &amp;&amp; not (eqb c 13))
+          (read_line_fuel fuel rest p1 (line ++ [ c ]) false false (cond (eqb c 92) (not backslash) false) false)
+        (cond (eqb (length line) 0)
+          (read_line_fuel fuel rest p1 line true false backslash false)
+          (elim rest [
+            | [] ↦ Some (cond backslash (pop_last line) line, p1)
+            | next ∷ rest2 ↦
+                cond backslash
+                  (cond (eqb c 13 &amp;&amp; eqb next 10)
+                    (read_line_fuel fuel rest2 (p1 + 1) (pop_last line) true true false false)
+                    (read_line_fuel fuel (next ∷ rest2) p1 (pop_last line) true true false false))
+                  (Some (line, p1))
+          ]))))))
+
+abbrev pub read_line_step :
+    List ℕ → ℕ → List ℕ → Bool → Bool → Bool → Bool → Option (List ℕ × ℕ)
+read_line_step rest p line sw apd bs ic =
+    read_line_fuel (length rest) rest p line sw apd bs ic
+
+abbrev pub read_line_from : List ℕ → ℕ → Option (List ℕ × ℕ)
+read_line_from cs start = read_line_step (drop start cs) start [] true false false false
+
+-- Key / value separator split specs recurring on suffix `drop idx line`.
+abbrev pub find_key_step : List ℕ → ℕ → Bool → (ℕ × ℕ × Bool)
+find_key_step [] i _ = (i, i, false)
+find_key_step (c ∷ rest) i bs =
+    cond ((eqb c 61 || eqb c 58) &amp;&amp; not bs)
+      (i, i + 1, true)
+    (cond ((eqb c 32 || eqb c 9 || eqb c 12) &amp;&amp; not bs)
+      (i, i + 1, false)
+      (find_key_step rest (i + 1) (cond (eqb c 92) (not bs) false)))
+
+abbrev pub find_key_from : List ℕ → ℕ → Bool → (ℕ × ℕ × Bool)
+find_key_from line i bs = find_key_step (drop i line) i bs
+
+abbrev pub skip_val_step : List ℕ → ℕ → Bool → ℕ
+skip_val_step [] i _ = i
+skip_val_step (c ∷ rest) i has_sep =
+    cond (eqb c 32 || eqb c 9 || eqb c 12)
+      (skip_val_step rest (i + 1) has_sep)
+    (cond (not has_sep &amp;&amp; (eqb c 61 || eqb c 58))
+      (skip_val_step rest (i + 1) true)
+      i)
+
+abbrev pub skip_val_from : List ℕ → ℕ → Bool → ℕ
+skip_val_from line i has_sep = skip_val_step (drop i line) i has_sep
+
+abbrev pub sum_list : List ℕ → ℕ
+sum_list [] = 0
+sum_list (x ∷ xs) = x + sum_list xs
+
+abbrev pub prepend_entries :
+    (List ℕ × List ℕ × List ℕ × List ℕ)
+    → Result (List ℕ × List ℕ × List ℕ × List ℕ) ℕ
+    → Result (List ℕ × List ℕ × List ℕ × List ℕ) ℕ
+prepend_entries _ (Err ln) = Err ln
+prepend_entries acc (Ok rest) =
+    Ok (acc.0 ++ rest.0, acc.1 ++ rest.1, acc.2 ++ rest.2, acc.3 ++ rest.3)
+
+abbrev pub parse_entries_fuel :
+    List ℕ → ℕ → ℕ → Result (List ℕ × List ℕ × List ℕ × List ℕ) ℕ
+parse_entries_fuel _ _ zero = Ok ([], [], [], [])
+parse_entries_fuel cs p (suc fuel) =
+    elim (read_line_from cs p) [
+      | None ↦ Ok ([], [], [], [])
+      | Some pair ↦
+          let line = pair.0 in
+          let next_p = pair.1 in
+          let kf = find_key_from line 0 false in
+          let val_start = skip_val_from line kf.1 kf.2 in
+          elim (load_convert_from 0 (take kf.0 line)) [
+            | None ↦ Err (line_at_spec cs next_p)
+            | Some k ↦
+                elim (load_convert_from 0 (drop val_start line)) [
+                  | None ↦ Err (line_at_spec cs next_p)
+                  | Some v ↦
+                      elim (parse_entries_fuel cs next_p fuel) [
+                        | Err ln ↦ Err ln
+                        | Ok rest ↦
+                            Ok (k ++ rest.0, length k ∷ rest.1, v ++ rest.2, length v ∷ rest.3)
+                      ]
+                ]
+          ]
+    ]</pre></div>
+</section>
+<section aria-labelledby="hashes"><h2 id="hashes">Versions and hashes</h2>
+<table><tbody><tr><th scope="row">Compiler (SHA-256)</th><td class="hash"><code>f5f6452a01e1d6d631bf33719774c6e4e755175ffd7ebe7e048e336e353f92f1</code></td></tr><tr><th scope="row">Bundle</th><td class="hash"><code>rattle-litewait-3237c1496bb7-x86_64-linux</code></td></tr><tr><th scope="row">Upstream commit</th><td class="hash"><code>3237c1496bb7566637d2bacf51c67d8c984d4e56</code></td></tr><tr><th scope="row">Bundle&#x27;s manifest (SHA-256)</th><td class="hash"><code>3e98723681cfb6c5e3f2e87910132cceba2b87ff25cce0ed4e3ada6a50a13c87</code></td></tr><tr><th scope="row">List of the logic&#x27;s hashes (SHA-256)</th><td class="hash"><code>594b7a278027d0b69d339ed250c1ccbd0c09dc88aaf6ab6019e3d89fc8e5963f</code></td></tr><tr><th scope="row">All the sources together (SHA-256)</th><td class="hash"><code>c0714d48f86e3cf9257cd302d0b96c3530accc742896fbbcef3c87fdc621c04a</code></td></tr></tbody></table><h3>Source files</h3><p>The hash of all of them is that of this list as <code>sha256sum</code> would print it, sorted by name.</p><table><thead><tr><th scope="col">File</th><th scope="col">SHA-256</th></tr></thead><tbody><tr><td><code>proofs/Invariants.antt</code></td><td class="hash"><code>6f2b5b9ea5642049a0887f3394dbbfb67229faf0200ab10865989923388e6f1c</code></td></tr><tr><td><code>proofs/Lib.antt</code></td><td class="hash"><code>5cc7c0de9c05ec6698084d5f68d8d75abfb3d4a8713bde7db725b3cc7ddc5104</code></td></tr><tr><td><code>rattle-litewait.conf</code></td><td class="hash"><code>f5dd500af42d5eb637886a25ae4d469834d0246038beb13b8ea2af39433e7ecd</code></td></tr><tr><td><code>specs/Lib.antt</code></td><td class="hash"><code>16b8484775a0dc4b619c28000d8a03365e93ac8e8302de9d599401d5485e3331</code></td></tr><tr><td><code>src/lib.rt</code></td><td class="hash"><code>9e568d420f8c2d1a15f46c73d23461e6dfd82f10efdf181ba9ae482f8b7be4bd</code></td></tr></tbody></table></section>
+</main><footer class="small soft"><p>Written on 2026-12-26 at 14:25 (UTC) by <code>rattle-litewait report</code>. Rattle Litewait is unofficial, and isn't made by Anthropic. This page is a summary by a program, not an audit.</p></footer></div></body></html>

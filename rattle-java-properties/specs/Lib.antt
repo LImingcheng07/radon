@@ -1,0 +1,484 @@
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Text.Utf8 use encode as utf8_encode
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], cond, drop, eqb, false, leb, length, ltb,
+    not, pos, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌, ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌,
+    ◌||◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌≤ℤ◌, ◌⊎◌
+from RattleIntegers.Integer use negative_part, positive_part
+from native.List use get_or
+
+-- ============================================================================
+-- Part 1: JDK Civil Calendar & Date Engine Specifications
+-- ============================================================================
+
+abbrev pub civil_yoe : ℕ → ℕ
+civil_yoe doe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+
+abbrev pub civil_doy : ℕ → ℕ
+civil_doy doe =
+    let yoe = civil_yoe doe in
+    doe - (365 * yoe + yoe / 4 - yoe / 100)
+
+abbrev pub civil_mp : ℕ → ℕ
+civil_mp doe = (5 * civil_doy doe + 2) / 153
+
+abbrev pub civil_day : ℕ → ℕ
+civil_day doe =
+    let doy = civil_doy doe in
+    let mp = civil_mp doe in
+    doy - (153 * mp + 2) / 5 + 1
+
+abbrev pub civil_month : ℕ → ℕ
+civil_month doe =
+    let mp = civil_mp doe in
+    cond (ltb mp 10) (mp + 3) (mp - 9)
+
+abbrev pub civil_year : ℤ → ℕ → ℤ
+civil_year era doe =
+    let yoe = civil_yoe doe in
+    let y = pos yoe +ℤ era *ℤ pos 400 in
+    let m = civil_month doe in
+    cond (leb m 2) (y +ℤ pos 1) y
+
+abbrev pub IsCivilFromDays : ℤ → ℤ → ℕ → ℕ → Type 0
+IsCivilFromDays days year month day =
+    (era : ℤ) × (doe : ℕ)
+    × (days +ℤ pos 719468 ≡ era *ℤ pos 146097 +ℤ pos doe)
+    × (doe < 146097)
+    × (year ≡ civil_year era doe)
+    × (month ≡ civil_month doe)
+    × (day ≡ civil_day doe)
+
+abbrev pub civil_doe : ℕ → ℕ → ℕ → ℕ
+civil_doe yoe m d =
+    let mp = cond (ltb 2 m) (m - 3) (m + 9) in
+    let doy = (153 * mp + 2) / 5 + d - 1 in
+    yoe * 365 + yoe / 4 - yoe / 100 + doy
+
+abbrev pub IsDaysFromCivil : ℤ → ℕ → ℕ → ℤ → Type 0
+IsDaysFromCivil year month day days =
+    let y = cond (leb month 2) (year -ℤ pos 1) year in
+    (era : ℤ) × (yoe : ℕ)
+    × (y ≡ era *ℤ pos 400 +ℤ pos yoe)
+    × (yoe < 400)
+    × (days ≡ era *ℤ pos 146097 +ℤ pos (civil_doe yoe month day) -ℤ pos 719468)
+
+abbrev pub dow_bytes : ℕ → List ℕ
+dow_bytes d =
+    cond (eqb d 0) [ 84, 104, 117 ]
+    (cond (eqb d 1) [ 70, 114, 105 ]
+    (cond (eqb d 2) [ 83, 97, 116 ]
+    (cond (eqb d 3) [ 83, 117, 110 ]
+    (cond (eqb d 4) [ 77, 111, 110 ]
+    (cond (eqb d 5) [ 84, 117, 101 ]
+                    [ 87, 101, 100 ])))))
+
+abbrev pub month_bytes : ℕ → List ℕ
+month_bytes m =
+    cond (eqb m 1) [ 74, 97, 110 ]
+    (cond (eqb m 2) [ 70, 101, 98 ]
+    (cond (eqb m 3) [ 77, 97, 114 ]
+    (cond (eqb m 4) [ 65, 112, 114 ]
+    (cond (eqb m 5) [ 77, 97, 121 ]
+    (cond (eqb m 6) [ 74, 117, 110 ]
+    (cond (eqb m 7) [ 74, 117, 108 ]
+    (cond (eqb m 8) [ 65, 117, 103 ]
+    (cond (eqb m 9) [ 83, 101, 112 ]
+    (cond (eqb m 10) [ 79, 99, 116 ]
+    (cond (eqb m 11) [ 78, 111, 118 ]
+                     [ 68, 101, 99 ]))))))))))
+
+abbrev pub two_digits : ℕ → List ℕ
+two_digits n = [ 48 + n / 10, 48 + n % 10 ]
+
+abbrev pub dec_digits : ℕ → List ℕ
+dec_digits n =
+    ((((((((cond (leb 100000000 n) [ 48 + (n / 100000000) % 10 ] []
+    ++ cond (leb 10000000 n) [ 48 + (n / 10000000) % 10 ] [])
+    ++ cond (leb 1000000 n) [ 48 + (n / 1000000) % 10 ] [])
+    ++ cond (leb 100000 n) [ 48 + (n / 100000) % 10 ] [])
+    ++ cond (leb 10000 n) [ 48 + (n / 10000) % 10 ] [])
+    ++ cond (leb 1000 n) [ 48 + (n / 1000) % 10 ] [])
+    ++ cond (leb 100 n) [ 48 + (n / 100) % 10 ] [])
+    ++ cond (leb 10 n) [ 48 + (n / 10) % 10 ] [])
+    ++ [ 48 + n % 10 ])
+
+abbrev pub signed_dec_digits : ℤ → List ℕ
+signed_dec_digits y =
+    cond (ltb 0 (negative_part y))
+        ([ 45 ] ++ dec_digits (positive_part (pos 0 -ℤ y)))
+        (dec_digits (positive_part y))
+
+abbrev pub format_date_bytes : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℤ → List ℕ
+format_date_bytes dow month day hour minute second year =
+    dow_bytes dow
+    ++ [ 32 ]
+    ++ month_bytes month
+    ++ [ 32 ]
+    ++ two_digits day
+    ++ [ 32 ]
+    ++ two_digits hour
+    ++ [ 58 ]
+    ++ two_digits minute
+    ++ [ 58 ]
+    ++ two_digits second
+    ++ [ 32, 85, 84, 67, 32 ]
+    ++ signed_dec_digits year
+
+abbrev pub IsDateString : ℤ → List ℕ → Type 0
+IsDateString millis out =
+    (secs : ℤ) × (ms : ℕ)
+    × (millis ≡ secs *ℤ pos 1000 +ℤ pos ms) × (ms < 1000)
+    × (days : ℤ) × (rem : ℕ)
+    × (secs ≡ days *ℤ pos 86400 +ℤ pos rem) × (rem < 86400)
+    × (wk : ℤ) × (dow : ℕ)
+    × (days ≡ wk *ℤ pos 7 +ℤ pos dow) × (dow < 7)
+    × (year : ℤ) × (month : ℕ) × (day : ℕ)
+    × IsCivilFromDays days year month day
+    × (out ≡ format_date_bytes dow month day (rem / 3600) ((rem / 60) % 60) (rem % 60) year)
+
+-- ============================================================================
+-- Part 2: `server.properties` UTF-8 / Escape / Parser Specifications
+-- ============================================================================
+
+abbrev pub at : List ℕ → ℕ → ℕ
+at xs i = get_or xs i 0
+
+abbrev pub IsValidScalar : ℕ → Type 0
+IsValidScalar cp = (cp ≤ 1114111) × ((cp < 55296) ⊎ (57343 < cp))
+
+abbrev pub AllValidScalars : List ℕ → Type 0
+AllValidScalars [] = ⊤
+AllValidScalars (x ∷ xs) = IsValidScalar x × AllValidScalars xs
+
+abbrev pub is_valid_scalar_b : ℕ → Bool
+is_valid_scalar_b cp = leb cp 1114111 && (ltb cp 55296 || ltb 57343 cp)
+
+abbrev pub opt_prepend : List ℕ → Option (List ℕ) → Option (List ℕ)
+opt_prepend _ None = None
+opt_prepend p (Some rest) = Some (p ++ rest)
+
+abbrev pub is_cont : ℕ → Bool
+is_cont b = leb 128 b && leb b 191
+
+abbrev pub valid_3byte_b1 : ℕ → ℕ → Bool
+valid_3byte_b1 b0 b1 =
+    cond (eqb b0 224) (leb 160 b1 && leb b1 191)
+    (cond (eqb b0 237) (leb 128 b1 && leb b1 159)
+                       (leb 128 b1 && leb b1 191))
+
+abbrev pub valid_4byte_b1 : ℕ → ℕ → Bool
+valid_4byte_b1 b0 b1 =
+    cond (eqb b0 240) (leb 144 b1 && leb b1 191)
+    (cond (eqb b0 244) (leb 128 b1 && leb b1 143)
+                       (leb 128 b1 && leb b1 191))
+
+abbrev pub utf8_decode_fuel : ℕ → List ℕ → Option (List ℕ)
+utf8_decode_fuel zero _ = Some []
+utf8_decode_fuel (suc _) [] = Some []
+utf8_decode_fuel (suc fuel) (b0 ∷ r1) =
+    cond (ltb b0 128)
+      (opt_prepend [ b0 ] (utf8_decode_fuel fuel r1))
+    (cond (leb 194 b0 && leb b0 223)
+      (elim r1 [
+        | [] ↦ None
+        | b1 ∷ r2 ↦
+            cond (is_cont b1)
+              (opt_prepend [ (b0 - 192) * 64 + (b1 - 128) ] (utf8_decode_fuel fuel r2))
+              None
+      ])
+    (cond (leb 224 b0 && leb b0 239)
+      (elim r1 [
+        | [] ↦ None
+        | b1 ∷ r2 ↦
+            elim r2 [
+              | [] ↦ None
+              | b2 ∷ r3 ↦
+                  cond (valid_3byte_b1 b0 b1 && is_cont b2)
+                    (opt_prepend [ (b0 - 224) * 4096 + (b1 - 128) * 64 + (b2 - 128) ] (utf8_decode_fuel fuel r3))
+                    None
+            ]
+      ])
+    (cond (leb 240 b0 && leb b0 244)
+      (elim r1 [
+        | [] ↦ None
+        | b1 ∷ r2 ↦
+            elim r2 [
+              | [] ↦ None
+              | b2 ∷ r3 ↦
+                  elim r3 [
+                    | [] ↦ None
+                    | b3 ∷ r4 ↦
+                        cond (valid_4byte_b1 b0 b1 && is_cont b2 && is_cont b3)
+                          (opt_prepend [ (b0 - 240) * 262144 + (b1 - 128) * 4096 + (b2 - 128) * 64 + (b3 - 128) ] (utf8_decode_fuel fuel r4))
+                          None
+                  ]
+            ]
+      ])
+      None)))
+
+abbrev pub utf8_decode : List ℕ → Option (List ℕ)
+utf8_decode bs = utf8_decode_fuel (length bs) bs
+
+abbrev pub decode_file : List ℕ → List ℕ
+decode_file bs = elim (utf8_decode bs) [ Some cs ↦ cs | None ↦ bs ]
+
+abbrev pub hex_val : ℕ → Option ℕ
+hex_val c =
+    cond (leb 48 c && leb c 57) (Some (c - 48))
+    (cond (leb 65 c && leb c 70) (Some (c - 55))
+    (cond (leb 97 c && leb c 102) (Some (c - 87))
+                                  None))
+
+abbrev pub hex_upper_byte : ℕ → ℕ
+hex_upper_byte d = cond (ltb d 10) (48 + d) (55 + d)
+
+abbrev pub hex_u16_bytes : ℕ → List ℕ
+hex_u16_bytes u =
+    [ 92, 117,
+      hex_upper_byte ((u / 4096) % 16),
+      hex_upper_byte ((u / 256) % 16),
+      hex_upper_byte ((u / 16) % 16),
+      hex_upper_byte (u % 16) ]
+
+abbrev pub unescape_char : ℕ → ℕ
+unescape_char c =
+    cond (eqb c 116) 9
+    (cond (eqb c 114) 13
+    (cond (eqb c 110) 10
+    (cond (eqb c 102) 12 c)))
+
+abbrev pub flush_hi : ℕ → List ℕ
+flush_hi ph = cond (eqb ph 0) [] [ 65533 ]
+
+abbrev pub u16_step_emit : ℕ → ℕ → List ℕ
+u16_step_emit ph u =
+    cond (not (eqb ph 0))
+      (cond (leb 56320 u && leb u 57343)
+        [ 65536 + (ph - 55296) * 1024 + (u - 56320) ]
+      (cond (leb 55296 u && leb u 56319)
+        [ 65533 ]
+        [ 65533, u ]))
+      (cond (leb 55296 u && leb u 56319)
+        []
+      (cond (leb 56320 u && leb u 57343)
+        [ 65533 ]
+        [ u ]))
+
+abbrev pub u16_step_next : ℕ → ℕ → ℕ
+u16_step_next ph u =
+    cond (not (eqb ph 0))
+      (cond (leb 56320 u && leb u 57343) 0
+      (cond (leb 55296 u && leb u 56319) u 0))
+      (cond (leb 55296 u && leb u 56319) u 0)
+
+abbrev pub load_convert_fuel : ℕ → ℕ → List ℕ → Option (List ℕ)
+load_convert_fuel zero ph _ = Some (flush_hi ph)
+load_convert_fuel (suc _) ph [] = Some (flush_hi ph)
+load_convert_fuel (suc fuel) ph (c ∷ r1) =
+    cond (not (eqb c 92))
+      (opt_prepend (flush_hi ph ++ [ c ]) (load_convert_fuel fuel 0 r1))
+      (elim r1 [
+        | [] ↦ Some (flush_hi ph)
+        | next ∷ r2 ↦
+            cond (eqb next 117)
+              (elim r2 [
+                | [] ↦ None
+                | h0 ∷ r3 ↦
+                    elim r3 [
+                      | [] ↦ None
+                      | h1 ∷ r4 ↦
+                          elim r4 [
+                            | [] ↦ None
+                            | h2 ∷ r5 ↦
+                                elim r5 [
+                                  | [] ↦ None
+                                  | h3 ∷ r6 ↦
+                                      elim (hex_val h0) [
+                                        | None ↦ None
+                                        | Some d0 ↦
+                                            elim (hex_val h1) [
+                                              | None ↦ None
+                                              | Some d1 ↦
+                                                  elim (hex_val h2) [
+                                                    | None ↦ None
+                                                    | Some d2 ↦
+                                                        elim (hex_val h3) [
+                                                          | None ↦ None
+                                                          | Some d3 ↦
+                                                              let u = d0 * 4096 + d1 * 256 + d2 * 16 + d3 in
+                                                              opt_prepend (u16_step_emit ph u)
+                                                                (load_convert_fuel fuel (u16_step_next ph u) r6)
+                                                        ]
+                                                  ]
+                                            ]
+                                      ]
+                                ]
+                          ]
+                    ]
+              ])
+              (opt_prepend (flush_hi ph ++ [ unescape_char next ]) (load_convert_fuel fuel 0 r2))
+      ])
+
+abbrev pub load_convert_from : ℕ → List ℕ → Option (List ℕ)
+load_convert_from ph xs = load_convert_fuel (length xs) ph xs
+
+abbrev pub encode_scalar : ℕ → List ℕ
+encode_scalar c = cond (is_valid_scalar_b c) (utf8_encode c) (utf8_encode 65533)
+
+abbrev pub save_char_bytes : ℕ → Bool → Bool → Bool → List ℕ
+save_char_bytes raw_code is_first escape_space escape_unicode =
+    let code = cond (is_valid_scalar_b raw_code) raw_code 65533 in
+    cond (ltb 61 code && ltb code 127)
+      (cond (eqb code 92) [ 92, 92 ] (encode_scalar code))
+    (cond (eqb code 32)
+      (cond (is_first || escape_space) [ 92, 32 ] [ 32 ])
+    (cond (eqb code 9) [ 92, 116 ]
+    (cond (eqb code 10) [ 92, 110 ]
+    (cond (eqb code 13) [ 92, 114 ]
+    (cond (eqb code 12) [ 92, 102 ]
+    (cond (eqb code 61) [ 92, 61 ]
+    (cond (eqb code 58) [ 92, 58 ]
+    (cond (eqb code 35) [ 92, 35 ]
+    (cond (eqb code 33) [ 92, 33 ]
+    (cond ((ltb code 32 || ltb 126 code) && escape_unicode)
+      (cond (leb code 65535)
+        (hex_u16_bytes code)
+        (let adj = code - 65536 in
+         hex_u16_bytes (55296 + adj / 1024) ++ hex_u16_bytes (56320 + adj % 1024)))
+      (encode_scalar code)))))))))))
+
+abbrev pub save_convert_prefix : List ℕ → Bool → Bool → ℕ → List ℕ
+save_convert_prefix _ _ _ zero = []
+save_convert_prefix cs esc_sp esc_u (suc i) =
+    save_convert_prefix cs esc_sp esc_u i
+    ++ save_char_bytes (at cs i) (eqb i 0) esc_sp esc_u
+
+-- 1-based line counter matching Horizon's `line_at(&chars[..end])`.
+abbrev pub is_line_end : List ℕ → ℕ → ℕ → Bool
+is_line_end cs end i =
+    let c = at cs i in
+    eqb c 10 || (eqb c 13 && (leb end (i + 1) || not (eqb (at cs (i + 1)) 10)))
+
+abbrev pub line_ends_prefix : List ℕ → ℕ → ℕ → ℕ
+line_ends_prefix _ _ zero = 0
+line_ends_prefix cs end (suc i) =
+    line_ends_prefix cs end i + cond (is_line_end cs end i) 1 0
+
+abbrev pub line_at_spec : List ℕ → ℕ → ℕ
+line_at_spec cs end =
+    let ends = line_ends_prefix cs end end in
+    let last_is_nl = ltb 0 end && (eqb (at cs (end - 1)) 10 || eqb (at cs (end - 1)) 13) in
+    cond last_is_nl ends (ends + 1)
+
+-- Drop last element of a list (matches `Vec::pop` directly).
+abbrev pub pop_last : List ℕ → List ℕ
+pop_last xs = take (length xs - 1) xs
+
+-- Logical line reader state-machine spec with structural fuel recursion.
+abbrev pub read_line_fuel :
+    ℕ → List ℕ → ℕ → List ℕ → Bool → Bool → Bool → Bool → Option (List ℕ × ℕ)
+read_line_fuel zero _ p line _ _ backslash _ =
+    cond (eqb (length line) 0)
+      None
+      (Some (cond backslash (pop_last line) line, p))
+read_line_fuel (suc _) [] p line _ _ backslash _ =
+    cond (eqb (length line) 0)
+      None
+      (Some (cond backslash (pop_last line) line, p))
+read_line_fuel (suc fuel) (c ∷ rest) p line skip_white appended backslash in_comment =
+    let p1 = p + 1 in
+    cond in_comment
+      (cond (eqb c 13 || eqb c 10)
+        (read_line_fuel fuel rest p1 line true appended backslash false)
+        (read_line_fuel fuel rest p1 line skip_white appended backslash true))
+      (cond (skip_white && (eqb c 32 || eqb c 9 || eqb c 12))
+        (read_line_fuel fuel rest p1 line true appended backslash false)
+      (cond (skip_white && not appended && (eqb c 13 || eqb c 10))
+        (read_line_fuel fuel rest p1 line true appended backslash false)
+        (cond (eqb (length line) 0 && (eqb c 35 || eqb c 33))
+          (read_line_fuel fuel rest p1 line false false backslash true)
+        (cond (not (eqb c 10) && not (eqb c 13))
+          (read_line_fuel fuel rest p1 (line ++ [ c ]) false false (cond (eqb c 92) (not backslash) false) false)
+        (cond (eqb (length line) 0)
+          (read_line_fuel fuel rest p1 line true false backslash false)
+          (elim rest [
+            | [] ↦ Some (cond backslash (pop_last line) line, p1)
+            | next ∷ rest2 ↦
+                cond backslash
+                  (cond (eqb c 13 && eqb next 10)
+                    (read_line_fuel fuel rest2 (p1 + 1) (pop_last line) true true false false)
+                    (read_line_fuel fuel (next ∷ rest2) p1 (pop_last line) true true false false))
+                  (Some (line, p1))
+          ]))))))
+
+abbrev pub read_line_step :
+    List ℕ → ℕ → List ℕ → Bool → Bool → Bool → Bool → Option (List ℕ × ℕ)
+read_line_step rest p line sw apd bs ic =
+    read_line_fuel (length rest) rest p line sw apd bs ic
+
+abbrev pub read_line_from : List ℕ → ℕ → Option (List ℕ × ℕ)
+read_line_from cs start = read_line_step (drop start cs) start [] true false false false
+
+-- Key / value separator split specs recurring on suffix `drop idx line`.
+abbrev pub find_key_step : List ℕ → ℕ → Bool → (ℕ × ℕ × Bool)
+find_key_step [] i _ = (i, i, false)
+find_key_step (c ∷ rest) i bs =
+    cond ((eqb c 61 || eqb c 58) && not bs)
+      (i, i + 1, true)
+    (cond ((eqb c 32 || eqb c 9 || eqb c 12) && not bs)
+      (i, i + 1, false)
+      (find_key_step rest (i + 1) (cond (eqb c 92) (not bs) false)))
+
+abbrev pub find_key_from : List ℕ → ℕ → Bool → (ℕ × ℕ × Bool)
+find_key_from line i bs = find_key_step (drop i line) i bs
+
+abbrev pub skip_val_step : List ℕ → ℕ → Bool → ℕ
+skip_val_step [] i _ = i
+skip_val_step (c ∷ rest) i has_sep =
+    cond (eqb c 32 || eqb c 9 || eqb c 12)
+      (skip_val_step rest (i + 1) has_sep)
+    (cond (not has_sep && (eqb c 61 || eqb c 58))
+      (skip_val_step rest (i + 1) true)
+      i)
+
+abbrev pub skip_val_from : List ℕ → ℕ → Bool → ℕ
+skip_val_from line i has_sep = skip_val_step (drop i line) i has_sep
+
+abbrev pub sum_list : List ℕ → ℕ
+sum_list [] = 0
+sum_list (x ∷ xs) = x + sum_list xs
+
+abbrev pub prepend_entries :
+    (List ℕ × List ℕ × List ℕ × List ℕ)
+    → Result (List ℕ × List ℕ × List ℕ × List ℕ) ℕ
+    → Result (List ℕ × List ℕ × List ℕ × List ℕ) ℕ
+prepend_entries _ (Err ln) = Err ln
+prepend_entries acc (Ok rest) =
+    Ok (acc.0 ++ rest.0, acc.1 ++ rest.1, acc.2 ++ rest.2, acc.3 ++ rest.3)
+
+abbrev pub parse_entries_fuel :
+    List ℕ → ℕ → ℕ → Result (List ℕ × List ℕ × List ℕ × List ℕ) ℕ
+parse_entries_fuel _ _ zero = Ok ([], [], [], [])
+parse_entries_fuel cs p (suc fuel) =
+    elim (read_line_from cs p) [
+      | None ↦ Ok ([], [], [], [])
+      | Some pair ↦
+          let line = pair.0 in
+          let next_p = pair.1 in
+          let kf = find_key_from line 0 false in
+          let val_start = skip_val_from line kf.1 kf.2 in
+          elim (load_convert_from 0 (take kf.0 line)) [
+            | None ↦ Err (line_at_spec cs next_p)
+            | Some k ↦
+                elim (load_convert_from 0 (drop val_start line)) [
+                  | None ↦ Err (line_at_spec cs next_p)
+                  | Some v ↦
+                      elim (parse_entries_fuel cs next_p fuel) [
+                        | Err ln ↦ Err ln
+                        | Ok rest ↦
+                            Ok (k ++ rest.0, length k ∷ rest.1, v ++ rest.2, length v ∷ rest.3)
+                      ]
+                ]
+          ]
+    ]

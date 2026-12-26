@@ -1,0 +1,118 @@
+from RattleGenerated.Prelude use
+    Bool, List, [], cond, drop, eqb, false, length, ltb, take, true, ℕ, ◌+◌, ◌++◌, ◌-◌, ◌<◌, ◌≡◌,
+    ◌≤◌, ◌⊎◌
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.horizon_rattle_java_props.crate.given use
+    append_vec_u32-given,
+    decode_file_utf8_or_latin1-given,
+    decode_utf8_opt-given,
+    find_key_end-given,
+    line_at-given,
+    load_convert-given,
+    parse_properties_chars-given,
+    read_logical_line-given,
+    save_convert-given,
+    skip_val_sep-given
+from Rattle.horizon_rattle_java_props.specs use
+    AllValidScalars, find_key_step, line_ends_prefix, load_convert_from, opt_prepend,
+    parse_entries_fuel, prepend_entries, read_line_from, read_line_step, save_convert_prefix,
+    skip_val_step, sum_list, utf8_decode
+
+abbrev pub decode_utf8_opt {𝓁} : decode_utf8_opt-given {𝓁, _}
+decode_utf8_opt = record {
+  utf8 = λ now.
+      (now.i ≤ length now.bytes.now)
+      × (length now.out ≤ now.i)
+      × AllValidScalars now.out
+      × (opt_prepend now.out (utf8_decode (drop now.i now.bytes.now)) ≡ utf8_decode now.bytes.now);
+  utf8-measure = λ now. length now.bytes - now.i;
+}
+
+abbrev pub decode_file_utf8_or_latin1 {𝓁} : decode_file_utf8_or_latin1-given {𝓁, _}
+decode_file_utf8_or_latin1 = record {
+  latin1 = λ now.
+      (now.i ≤ length now.bytes.now)
+      × (now.out ≡ take now.i now.bytes.now)
+      × AllValidScalars now.out;
+  latin1-measure = λ now. length now.bytes - now.i;
+}
+
+abbrev pub load_convert {𝓁} : load_convert-given {𝓁, _}
+load_convert = record {
+  lc = λ now.
+      (now.i ≤ length now.chars.now)
+      × ((now.pending_hi ≡ 0) ⊎ ((55296 ≤ now.pending_hi) × (now.pending_hi ≤ 56319)))
+      × (opt_prepend now.out (load_convert_from now.pending_hi (drop now.i now.chars.now))
+         ≡ load_convert_from 0 now.chars.now);
+  lc-measure = λ now. length now.chars - now.i;
+}
+
+abbrev pub save_convert {𝓁} : save_convert-given {𝓁, _}
+save_convert = record {
+  sc = λ now.
+      (now.i ≤ length now.chars.now)
+      × (now.out ≡ save_convert_prefix now.chars.now now.escape_space now.escape_unicode now.i);
+  sc-measure = λ now. length now.chars - now.i;
+}
+
+abbrev pub line_at {𝓁} : line_at-given {𝓁, _}
+line_at = record {
+  lines = λ now.
+      (now.i ≤ now.end)
+      × (now.ends ≤ now.i)
+      × (now.ends ≡ line_ends_prefix now.chars.now now.end now.i);
+  lines-measure = λ now. now.end - now.i;
+}
+
+abbrev pub read_logical_line {𝓁} : read_logical_line-given {𝓁, _}
+read_logical_line = record {
+  read = λ now.
+      (now.start ≤ now.pos)
+      × (now.pos ≤ length now.chars.now)
+      × ((now.start < now.pos) ⊎ (length now.line ≡ 0))
+      × (now.appended ≡ true → now.skip_white ≡ true)
+      × (read_line_step (drop now.pos now.chars.now) now.pos now.line now.skip_white now.appended now.backslash now.in_comment
+         ≡ read_line_from now.chars.now now.start);
+  read-measure = λ now. length now.chars - now.pos;
+}
+
+abbrev pub find_key_end {𝓁} : find_key_end-given {𝓁, _}
+find_key_end = record {
+  key = λ now.
+      (now.key_len ≤ length now.line.now)
+      × (find_key_step (drop now.key_len now.line.now) now.key_len now.preceding_backslash
+         ≡ find_key_step now.line.now 0 false);
+  key-measure = λ now. length now.line - now.key_len;
+}
+
+abbrev pub skip_val_sep {𝓁} : skip_val_sep-given {𝓁, _}
+skip_val_sep = record {
+  val = λ now.
+      (now.value_start ≤ length now.line.now)
+      × (skip_val_step (drop now.value_start now.line.now) now.value_start now.has_sep
+         ≡ skip_val_step (drop now.start now.line.now) now.start now.init_has_sep);
+  val-measure = λ now. length now.line - now.value_start;
+}
+
+abbrev pub append_vec_u32 {𝓁} : append_vec_u32-given {𝓁, _}
+append_vec_u32 = record {
+  app = λ now.
+      (now.j ≤ length now.src.now)
+      × (now.dst.old ≡ now.args.dst.old ++ take now.j now.src.now);
+  app-measure = λ now. length now.src - now.j;
+}
+
+abbrev pub parse_properties_chars {𝓁} : parse_properties_chars-given {𝓁, _}
+parse_properties_chars = record {
+  entries = λ now.
+      (now.pos ≤ length now.chars.now)
+      × (length now.key_lens ≡ length now.val_lens)
+      × (sum_list now.key_lens ≡ length now.keys)
+      × (sum_list now.val_lens ≡ length now.vals)
+      × (prepend_entries (now.keys, now.key_lens, now.vals, now.val_lens)
+          (parse_entries_fuel now.chars.now now.pos (length now.chars.now - now.pos))
+         ≡ parse_entries_fuel now.chars.now 0 (length now.chars.now));
+  entries-measure = λ now. length now.chars - now.pos;
+}

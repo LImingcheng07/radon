@@ -1,0 +1,422 @@
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Lemmas.Auto use auto, with_elements, with_lists
+from Rattle.core.specs.Lemmas.Numbers.Integers.Signed use signed
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next, take_next
+from Rattle.core.specs.Text.Utf8 use IsScalar
+from Rattle.horizon_rattle_java_props.specs use
+    AllValidScalars, IsValidScalar, at, line_ends_prefix, load_convert_from, load_convert_fuel,
+    opt_prepend, parse_entries_fuel, pop_last, prepend_entries, read_line_from, read_line_fuel,
+    read_line_step, save_convert_prefix, sum_list, u16_step_emit, u16_step_next, utf8_decode,
+    utf8_decode_fuel
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, ThisTarget, [], cond, drop, eqb, false, leb,
+    length, ltb, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌, ◌+◌, ◌+ℤ◌, ◌-◌,
+    ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌≤ℤ◌, ◌⊎◌
+from RattleIntegers.Integer use negative_part, positive_part
+from native.List use elements, get_elem?, get_elem?-eq-get_or, length-append, lengths
+from std.List use append-nil, append_assoc
+from std.Logic use inl, inr
+from std.Path use ap, sym, ◌∙◌
+
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.horizon_rattle_java_props.crate.needs use
+    line_at-lines-preserved-goal,
+    load_convert-lc-preserved-3-goal,
+    parse_properties_chars-entries-preserved-goal,
+    push_dec_u32-returns-goal,
+    push_scalar-returns-goal,
+    push_signed_year-returns-goal,
+    save_convert-sc-preserved-goal
+
+pub elem-eq-at : (xs : List ℕ) (i v : ℕ) → i < length xs → get_elem? xs i ≡ Some v → v ≡ at xs i
+elem-eq-at xs i v hi he = grind_qf (get_elem?-eq-get_or xs 0 hi)
+
+pub line-ends-pos : (cs : List ℕ) (end : ℕ) → 0 < end → (at cs (end - 1) ≡ 10 ⊎ at cs (end - 1) ≡ 13) → 1 ≤ line_ends_prefix cs end end
+line-ends-pos cs zero h _ = absurd omega
+line-ends-pos cs (suc k) _ hc = grind_qf hc
+
+pub parse-entries-none : (cs : List ℕ) (p f : ℕ) → read_line_from cs p ≡ None → parse_entries_fuel cs p f ≡ Ok ([], [], [], [])
+parse-entries-none _ _ zero _ = refl
+parse-entries-none cs p (suc f) h = grind_qf h
+
+pub prepend-entries-ok-empty : (ks kl vs vl : List ℕ) → prepend_entries (ks, kl, vs, vl) (Ok ([], [], [], [])) ≡ Ok (ks, kl, vs, vl)
+prepend-entries-ok-empty ks kl vs vl = grind_qf (append-nil ks, append-nil kl, append-nil vs, append-nil vl)
+
+pub neg-part-lt0 : (y : ℤ) → y <ℤ pos 0 → 0 < negative_part y
+neg-part-lt0 y h = grind (signed, h)
+
+pub neg-part-ge0 : (y : ℤ) → pos 0 ≤ℤ y → negative_part y ≡ 0
+neg-part-ge0 y h = grind (signed, h)
+
+pub all-valid-append : (xs ys : List ℕ) → AllValidScalars xs → AllValidScalars ys → AllValidScalars (xs ++ ys)
+all-valid-append [] _ _ hy = hy
+all-valid-append (x ∷ xs) ys hx hy = (hx.0, all-valid-append xs ys hx.1 hy)
+
+pub opt-prepend-assoc : (a b : List ℕ) (m : Option (List ℕ)) → opt_prepend (a ++ b) m ≡ opt_prepend a (opt_prepend b m)
+opt-prepend-assoc _ _ None = refl
+opt-prepend-assoc a b (Some xs) = ap Some (append_assoc a b xs)
+
+pub opt-prepend-nil : (m : Option (List ℕ)) → opt_prepend [] m ≡ m
+opt-prepend-nil None = refl
+opt-prepend-nil (Some _) = refl
+
+pub sum-list-append : (xs ys : List ℕ) → sum_list (xs ++ ys) ≡ sum_list xs + sum_list ys
+sum-list-append [] ys = omega
+sum-list-append (x ∷ xs) ys = omega (sum-list-append xs ys)
+
+pub drop-all : (xs : List ℕ) (n : ℕ) → length xs ≤ n → drop n xs ≡ []
+drop-all [] zero _ = refl
+drop-all [] (suc _) _ = refl
+drop-all (_ ∷ _) zero h = absurd omega
+drop-all (_ ∷ xs) (suc n) h = drop-all xs n omega
+
+pub take-all : (xs : List ℕ) (n : ℕ) → length xs ≤ n → take n xs ≡ xs
+take-all [] zero _ = refl
+take-all [] (suc _) _ = refl
+take-all (_ ∷ _) zero h = absurd omega
+take-all (x ∷ xs) (suc n) h = ap (λ t. x ∷ t) (take-all xs n omega)
+
+pub utf8-fuel-ext :
+    (f1 f2 : ℕ) (bs : List ℕ)
+    → length bs ≤ f1
+    → length bs ≤ f2
+    → utf8_decode_fuel f1 bs ≡ utf8_decode_fuel f2 bs
+utf8-fuel-ext zero zero [] _ _ = refl
+utf8-fuel-ext zero (suc _) [] _ _ = refl
+utf8-fuel-ext (suc _) zero [] _ _ = refl
+utf8-fuel-ext (suc _) (suc _) [] _ _ = refl
+utf8-fuel-ext zero _ (_ ∷ _) h1 _ = absurd omega
+utf8-fuel-ext _ zero (_ ∷ _) _ h2 = absurd omega
+utf8-fuel-ext (suc f1) (suc f2) (b0 ∷ []) h1 h2 =
+    grind_qf (utf8-fuel-ext f1 f2 [] omega omega)
+utf8-fuel-ext (suc f1) (suc f2) (b0 ∷ b1 ∷ []) h1 h2 =
+    grind_qf (utf8-fuel-ext f1 f2 (b1 ∷ []) omega omega,
+              utf8-fuel-ext f1 f2 [] omega omega)
+utf8-fuel-ext (suc f1) (suc f2) (b0 ∷ b1 ∷ b2 ∷ []) h1 h2 =
+    grind_qf (utf8-fuel-ext f1 f2 (b1 ∷ b2 ∷ []) omega omega,
+              utf8-fuel-ext f1 f2 (b2 ∷ []) omega omega,
+              utf8-fuel-ext f1 f2 [] omega omega)
+utf8-fuel-ext (suc f1) (suc f2) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ r4) h1 h2 =
+    grind_qf (utf8-fuel-ext f1 f2 (b1 ∷ b2 ∷ b3 ∷ r4) omega omega,
+              utf8-fuel-ext f1 f2 (b2 ∷ b3 ∷ r4) omega omega,
+              utf8-fuel-ext f1 f2 (b3 ∷ r4) omega omega,
+              utf8-fuel-ext f1 f2 r4 omega omega)
+
+pub load-convert-fuel-ext :
+    (f1 f2 ph : ℕ) (xs : List ℕ)
+    → length xs ≤ f1
+    → length xs ≤ f2
+    → load_convert_fuel f1 ph xs ≡ load_convert_fuel f2 ph xs
+load-convert-fuel-ext zero zero _ [] _ _ = refl
+load-convert-fuel-ext zero (suc _) _ [] _ _ = refl
+load-convert-fuel-ext (suc _) zero _ [] _ _ = refl
+load-convert-fuel-ext (suc _) (suc _) _ [] _ _ = refl
+load-convert-fuel-ext zero _ _ (_ ∷ _) h1 _ = absurd omega
+load-convert-fuel-ext _ zero _ (_ ∷ _) _ h2 = absurd omega
+load-convert-fuel-ext (suc f1) (suc f2) ph (c ∷ []) h1 h2 =
+    grind_qf (load-convert-fuel-ext f1 f2 0 [] omega omega)
+load-convert-fuel-ext (suc f1) (suc f2) ph (c ∷ n1 ∷ []) h1 h2 =
+    grind_qf (load-convert-fuel-ext f1 f2 0 (n1 ∷ []) omega omega,
+              load-convert-fuel-ext f1 f2 0 [] omega omega)
+load-convert-fuel-ext (suc f1) (suc f2) ph (c ∷ n1 ∷ h0 ∷ []) h1 h2 =
+    grind_qf (load-convert-fuel-ext f1 f2 0 (n1 ∷ h0 ∷ []) omega omega,
+              load-convert-fuel-ext f1 f2 0 (h0 ∷ []) omega omega)
+load-convert-fuel-ext (suc f1) (suc f2) ph (c ∷ n1 ∷ h0 ∷ h1 ∷ []) hf1 hf2 =
+    grind_qf (load-convert-fuel-ext f1 f2 0 (n1 ∷ h0 ∷ h1 ∷ []) omega omega,
+              load-convert-fuel-ext f1 f2 0 (h0 ∷ h1 ∷ []) omega omega)
+load-convert-fuel-ext (suc f1) (suc f2) ph (c ∷ n1 ∷ h0 ∷ h1 ∷ h2 ∷ []) hf1 hf2 =
+    grind_qf (load-convert-fuel-ext f1 f2 0 (n1 ∷ h0 ∷ h1 ∷ h2 ∷ []) omega omega,
+              load-convert-fuel-ext f1 f2 0 (h0 ∷ h1 ∷ h2 ∷ []) omega omega)
+load-convert-fuel-ext (suc f1) (suc f2) ph (c ∷ n1 ∷ h0 ∷ h1 ∷ h2 ∷ h3 ∷ r6) hf1 hf2 =
+    let ih_q : (q : ℕ) → load_convert_fuel f1 q r6 ≡ load_convert_fuel f2 q r6 =
+        λ q. load-convert-fuel-ext f1 f2 q r6 omega omega in
+    grind (load-convert-fuel-ext f1 f2 0 (n1 ∷ h0 ∷ h1 ∷ h2 ∷ h3 ∷ r6) omega omega,
+           load-convert-fuel-ext f1 f2 0 (h0 ∷ h1 ∷ h2 ∷ h3 ∷ r6) omega omega,
+           ih_q)
+
+pub read-line-fuel-ext :
+    (f1 f2 : ℕ) (rest : List ℕ) (p : ℕ) (line : List ℕ) (sw apd bs ic : Bool)
+    → length rest ≤ f1
+    → length rest ≤ f2
+    → read_line_fuel f1 rest p line sw apd bs ic ≡ read_line_fuel f2 rest p line sw apd bs ic
+read-line-fuel-ext zero zero [] _ _ _ _ _ _ _ _ = refl
+read-line-fuel-ext zero (suc _) [] _ _ _ _ _ _ _ _ = refl
+read-line-fuel-ext (suc _) zero [] _ _ _ _ _ _ _ _ = refl
+read-line-fuel-ext (suc _) (suc _) [] _ _ _ _ _ _ _ _ = refl
+read-line-fuel-ext zero _ (_ ∷ _) _ _ _ _ _ _ h1 _ = absurd omega
+read-line-fuel-ext _ zero (_ ∷ _) _ _ _ _ _ _ _ h2 = absurd omega
+read-line-fuel-ext (suc f1) (suc f2) (c ∷ []) p line sw apd bs ic h1 h2 =
+    let ih : (l : List ℕ) (s a b k : Bool) →
+        read_line_fuel f1 [] (p + 1) l s a b k ≡ read_line_fuel f2 [] (p + 1) l s a b k =
+        λ l s a b k. read-line-fuel-ext f1 f2 [] (p + 1) l s a b k omega omega in
+    grind ih
+read-line-fuel-ext (suc f1) (suc f2) (c ∷ next ∷ rest2) p line sw apd bs ic h1 h2 =
+    let ih1 : (l : List ℕ) (s a b k : Bool) →
+        read_line_fuel f1 (next ∷ rest2) (p + 1) l s a b k
+        ≡ read_line_fuel f2 (next ∷ rest2) (p + 1) l s a b k =
+        λ l s a b k. read-line-fuel-ext f1 f2 (next ∷ rest2) (p + 1) l s a b k omega omega in
+    let ih2 = read-line-fuel-ext f1 f2 rest2 (p + 2) (pop_last line) true true false false omega omega in
+    grind (ih1, ih2)
+
+pub read-line-fuel-bounds :
+    (fuel : ℕ) (rest : List ℕ) (p : ℕ) (line : List ℕ) (sw apd bs ic : Bool) (out : List ℕ × ℕ)
+    → length rest ≤ fuel
+    → read_line_fuel fuel rest p line sw apd bs ic ≡ Some out
+    → (p ≤ out.1) × (out.1 ≤ p + length rest) × ((length line ≡ 0) → p < out.1)
+read-line-fuel-bounds zero [] p line sw apd bs ic out _ h = grind_qf h
+read-line-fuel-bounds (suc _) [] p line sw apd bs ic out _ h = grind_qf h
+read-line-fuel-bounds zero (_ ∷ _) _ _ _ _ _ _ _ hf _ = absurd omega
+read-line-fuel-bounds (suc fuel) (c ∷ []) p line sw apd bs ic out hf h =
+    let ih : (l : List ℕ) (s a b k : Bool)
+        → read_line_fuel fuel [] (p + 1) l s a b k ≡ Some out
+        → (p + 1 ≤ out.1) × (out.1 ≤ (p + 1) + 0) × ((length l ≡ 0) → p + 1 < out.1) =
+        λ l s a b k eq. read-line-fuel-bounds fuel [] (p + 1) l s a b k out omega eq in
+    grind (ih, h)
+read-line-fuel-bounds (suc fuel) (c ∷ next ∷ rest2) p line sw apd bs ic out hf h =
+    let ih1 : (l : List ℕ) (s a b k : Bool)
+        → read_line_fuel fuel (next ∷ rest2) (p + 1) l s a b k ≡ Some out
+        → (p + 1 ≤ out.1) × (out.1 ≤ (p + 1) + length (next ∷ rest2)) × ((length l ≡ 0) → p + 1 < out.1) =
+        λ l s a b k eq. read-line-fuel-bounds fuel (next ∷ rest2) (p + 1) l s a b k out omega eq in
+    let ih2 : read_line_fuel fuel rest2 (p + 2) (pop_last line) true true false false ≡ Some out
+        → (p + 2 ≤ out.1) × (out.1 ≤ (p + 2) + length rest2) × ((length (pop_last line) ≡ 0) → p + 2 < out.1) =
+        λ eq. read-line-fuel-bounds fuel rest2 (p + 2) (pop_last line) true true false false out omega eq in
+    grind (ih1, ih2, h)
+
+pub read-line-from-bounds :
+    (cs : List ℕ) (start : ℕ) (out : List ℕ × ℕ)
+    → start ≤ length cs
+    → read_line_from cs start ≡ Some out
+    → (start < out.1) × (out.1 ≤ length cs)
+read-line-from-bounds cs start out hs h =
+    let b = read-line-fuel-bounds (length (drop start cs)) (drop start cs) start [] true false false false out omega h in
+    grind (b, lengths, hs)
+
+parse-entries-fuel-step :
+    (cs : List ℕ) (p f1 f2 : ℕ) (r : Option (List ℕ × ℕ))
+    → p ≤ length cs
+    → length cs - p ≤ suc f1
+    → length cs - p ≤ suc f2
+    → read_line_from cs p ≡ r
+    → ((p' : ℕ) → p' ≤ length cs → length cs - p' ≤ f1 → length cs - p' ≤ f2
+        → parse_entries_fuel cs p' f1 ≡ parse_entries_fuel cs p' f2)
+    → parse_entries_fuel cs p (suc f1) ≡ parse_entries_fuel cs p (suc f2)
+parse-entries-fuel-step cs p f1 f2 None _ _ _ hr _ = grind_qf hr
+parse-entries-fuel-step cs p f1 f2 (Some pair) hp h1 h2 hr ih =
+    let hb = read-line-from-bounds cs p pair hp hr in
+    grind_qf (hr, ih pair.1 hb.1 omega omega)
+
+pub parse-entries-fuel-ext :
+    (cs : List ℕ) (p f1 f2 : ℕ)
+    → p ≤ length cs
+    → length cs - p ≤ f1
+    → length cs - p ≤ f2
+    → parse_entries_fuel cs p f1 ≡ parse_entries_fuel cs p f2
+parse-entries-fuel-ext cs p zero zero hp h1 h2 = refl
+parse-entries-fuel-ext cs p zero (suc f2) hp h1 h2 =
+    let hd : drop p cs ≡ [] = drop-all cs p omega in
+    grind_qf (hd, h1)
+parse-entries-fuel-ext cs p (suc f1) zero hp h1 h2 =
+    let hd : drop p cs ≡ [] = drop-all cs p omega in
+    grind_qf (hd, h2)
+parse-entries-fuel-ext cs p (suc f1) (suc f2) hp h1 h2 =
+    parse-entries-fuel-step cs p f1 f2 (read_line_from cs p) hp h1 h2 refl
+      (λ p' hp' h1' h2'. parse-entries-fuel-ext cs p' f1 f2 hp' h1' h2')
+
+pub prepend-entries-nil :
+    (r : Result (List ℕ × List ℕ × List ℕ × List ℕ) ℕ)
+    → prepend_entries ([], [], [], []) r ≡ r
+prepend-entries-nil (Err _) = refl
+prepend-entries-nil (Ok _) = refl
+
+pub prepend-entries-step :
+    (ks kl vs vl k v : List ℕ)
+    (r : Result (List ℕ × List ℕ × List ℕ × List ℕ) ℕ)
+    → prepend_entries (ks ++ k, kl ++ [ length k ], vs ++ v, vl ++ [ length v ]) r
+      ≡ prepend_entries (ks, kl, vs, vl)
+          (elim r [
+            | Err ln ↦ Err ln
+            | Ok rest ↦ Ok (k ++ rest.0, length k ∷ rest.1, v ++ rest.2, length v ∷ rest.3)
+          ])
+prepend-entries-step ks kl vs vl k v (Err _) = refl
+prepend-entries-step ks kl vs vl k v (Ok rest) =
+    grind_qf (append_assoc ks k rest.0, append_assoc kl [ length k ] rest.1,
+              append_assoc vs v rest.2, append_assoc vl [ length v ] rest.3)
+
+pub ruleset default_tactic = (
+    auto, signed, with_elements, with_lists, elements, lengths, get_elem?-eq-get_or,
+    append-nil, append_assoc, drop_next, take_next,
+    elem-eq-at, line-ends-pos, parse-entries-none, prepend-entries-ok-empty,
+    neg-part-lt0, neg-part-ge0,
+    all-valid-append, opt-prepend-assoc, opt-prepend-nil, sum-list-append,
+    drop-all, take-all,
+    utf8-fuel-ext, load-convert-fuel-ext, read-line-fuel-ext, read-line-from-bounds,
+    parse-entries-fuel-ext, prepend-entries-nil, prepend-entries-step)
+
+pub push_dec_u32-returns {𝓁} : push_dec_u32-returns-goal {𝓁}
+push_dec_u32-returns known =
+    grind (known.push_opt_digit.ensures.value,
+           known.push_opt_digit-2.ensures.value,
+           known.push_opt_digit-3.ensures.value,
+           known.push_opt_digit-4.ensures.value,
+           known.push_opt_digit-5.ensures.value,
+           known.push_opt_digit-6.ensures.value,
+           known.push_opt_digit-7.ensures.value,
+           known.push_opt_digit-8.ensures.value,
+           known.digit_str.ensures.value,
+           known.push_str.ensures.value,
+           append_assoc)
+
+pub push_signed_year-returns {𝓁} : push_signed_year-returns-goal {𝓁}
+push_signed_year-returns known =
+    elim known.if-year-lt0.branch [
+      | inl way ↦
+          let hlt = neg-part-lt0 known.args.year way.if-year-lt0.is in
+          grind (way.push_str.ensures.value, way.push_dec_u32.ensures.value, hlt, append_assoc)
+      | inr way ↦
+          let hge = neg-part-ge0 known.args.year way.if-year-lt0.is in
+          grind (way.push_dec_u32-else-year-lt0.ensures.value, hge)
+    ]
+
+pub push_scalar-returns {𝓁} : push_scalar-returns-goal {𝓁}
+push_scalar-returns known =
+    elim known.match-from_u32.branch [
+      | inl way ↦
+          let hs = (known.from_u32.ensures.value way.in-Some.field-0).0 way.in-Some.is in
+          grind_qf (hs, way.push.ensures.value)
+      | inr way ↦
+          let hns : ¬ (IsScalar known.args.c) =
+              λ sc. let hsome = (known.from_u32.ensures.value known.args.c).1 (refl, sc) in
+                    grind_qf (hsome, way.in-None.is) in
+          grind_qf (hns, way.push-in-None.ensures.value)
+    ]
+
+pub load_convert-lc-preserved-3 {𝓁} : load_convert-lc-preserved-3-goal {𝓁}
+load_convert-lc-preserved-3 known =
+    let xs = known.args.chars.now in
+    let i = known.lc.i in
+    let hd0 : drop i xs ≡ known.element-chars.value ∷ drop (i + 1) xs =
+        drop_next xs i known.element-chars.is in
+    let hd1 : drop (i + 1) xs ≡ known.element-chars-2.value ∷ drop (i + 2) xs =
+        drop_next xs (i + 1) known.element-chars-2.is
+        ∙ ap (λ k. known.element-chars-2.value ∷ drop k xs) omega in
+    let hd2 : drop (i + 2) xs ≡ known.element-chars-3.value ∷ drop (i + 3) xs =
+        drop_next xs (i + 2) known.element-chars-3.is
+        ∙ ap (λ k. known.element-chars-3.value ∷ drop k xs) omega in
+    let hd3 : drop (i + 3) xs ≡ known.element-chars-4.value ∷ drop (i + 4) xs =
+        drop_next xs (i + 3) known.element-chars-4.is
+        ∙ ap (λ k. known.element-chars-4.value ∷ drop k xs) omega in
+    let hd4 : drop (i + 4) xs ≡ known.element-chars-5.value ∷ drop (i + 5) xs =
+        drop_next xs (i + 4) known.element-chars-5.is
+        ∙ ap (λ k. known.element-chars-5.value ∷ drop k xs) omega in
+    let hd5 : drop (i + 5) xs ≡ known.element-chars-6.value ∷ drop (i + 6) xs =
+        drop_next xs (i + 5) known.element-chars-6.is
+        ∙ ap (λ k. known.element-chars-6.value ∷ drop k xs) omega in
+    let hlen0 : length (drop i xs) ≡ suc (length (drop (i + 1) xs)) = ap length hd0 in
+    let hstep : load_convert_from known.lc.pending_hi (drop i xs)
+        ≡ opt_prepend (u16_step_emit known.lc.pending_hi known.u.result)
+            (load_convert_fuel (length (drop (i + 1) xs)) (u16_step_next known.lc.pending_hi known.u.result) (drop (i + 6) xs)) =
+        grind_qf (hd0, hd1, hd2, hd3, hd4, hd5, hlen0,
+                  known.if-c-ne92.is, known.if-next-eq117.is,
+                  known.hex_digit-d0.ensures.value, known.in-Some.is,
+                  known.hex_digit-d1.ensures.value, known.in-Some-hex_digit.is,
+                  known.hex_digit-d2.ensures.value, known.in-Some-hex_digit-2.is,
+                  known.hex_digit-d3.ensures.value, known.in-Some-hex_digit-3.is,
+                  known.u.is) in
+    let hlen6 : length (drop (i + 6) xs) ≤ length (drop (i + 1) xs) = grind lengths in
+    let hext : load_convert_fuel (length (drop (i + 1) xs)) (u16_step_next known.lc.pending_hi known.u.result) (drop (i + 6) xs)
+        ≡ load_convert_from (u16_step_next known.lc.pending_hi known.u.result) (drop (i + 6) xs) =
+        load-convert-fuel-ext (length (drop (i + 1) xs)) (length (drop (i + 6) xs))
+          (u16_step_next known.lc.pending_hi known.u.result) (drop (i + 6) xs) hlen6 omega in
+    let hprep = opt-prepend-assoc known.lc.out (u16_step_emit known.lc.pending_hi known.u.result)
+        (load_convert_from (u16_step_next known.lc.pending_hi known.u.result) (drop (i + 6) xs)) in
+    grind_qf (known.lc.invariant, known.len-len.ensures.value, known.if-len-lt6.is,
+              known.push_u16_unit-pending_hi.ensures.value, known.i.is, hstep, hext, hprep)
+
+pub save_convert-sc-preserved {𝓁} : save_convert-sc-preserved-goal {𝓁}
+save_convert-sc-preserved known =
+    let hnext : known.i.result ≡ suc known.sc.i = omega known.i.is in
+    let hat : known.element-chars.value ≡ at known.args.chars.now known.sc.i =
+        elem-eq-at known.args.chars.now known.sc.i known.element-chars.value
+          (omega (known.sc-test.is, known.len-len.ensures.value)) known.element-chars.is in
+    let hpre : save_convert_prefix known.args.chars.now known.args.escape_space known.args.escape_unicode known.i.result
+        ≡ save_convert_prefix known.args.chars.now known.args.escape_space known.args.escape_unicode (suc known.sc.i) =
+        ap (save_convert_prefix known.args.chars.now known.args.escape_space known.args.escape_unicode) hnext in
+    grind_qf (known.sc.invariant, known.save_convert_one.ensures.value, known.sc-test.is,
+              known.len-len.ensures.value, known.i.is, hat, hpre)
+
+pub line_at-lines-preserved {𝓁} : line_at-lines-preserved-goal {𝓁}
+line_at-lines-preserved known =
+    let hnext : known.i.result ≡ suc known.lines.i = omega known.i.is in
+    let hpre : line_ends_prefix known.args.chars.now known.args.end known.i.result
+        ≡ line_ends_prefix known.args.chars.now known.args.end (suc known.lines.i) =
+        ap (line_ends_prefix known.args.chars.now known.args.end) hnext in
+    let hat1 : known.element-chars.value ≡ at known.args.chars.now known.lines.i =
+        elem-eq-at known.args.chars.now known.lines.i known.element-chars.value
+          (omega (known.lines-test.is, known.requires)) known.element-chars.is in
+    elim known.after-if-c-eq10.branch [
+      | inl way ↦
+          elim way.after-if-c-eq10-2.branch [
+            | inl w1 ↦ grind_qf (known.lines.invariant, known.lines-test.is, known.i.is, way.ends.is, way.ends-is, hpre, hat1, w1.if-c-eq10.is)
+            | inr w1 ↦
+                elim w1.after-if-i-end.branch [
+                  | inl w2 ↦ grind_qf (known.lines.invariant, known.lines-test.is, known.i.is, way.ends.is, way.ends-is, hpre, hat1, w1.if-c-eq10.is, w1.if-c-eq13.is, w2.if-i-end.is)
+                  | inr w2 ↦
+                      let hat2 = elem-eq-at known.args.chars.now (known.lines.i + 1) w2.element-chars-2.value
+                          (omega (w2.if-i-end.is, known.requires)) w2.element-chars-2.is in
+                      grind_qf (known.lines.invariant, known.lines-test.is, known.i.is, way.ends.is, way.ends-is, hpre, hat1, hat2, w1.if-c-eq10.is, w1.if-c-eq13.is, w2.if-i-end.is, w2.if-chars-ne10.is)
+                ]
+          ]
+      | inr way ↦
+          elim way.not-then-c-eq13.branch [
+            | inl w1 ↦ grind_qf (known.lines.invariant, known.lines-test.is, known.i.is, way.ends-is, hpre, hat1, way.if-c-eq10.is, w1.if-c-eq13.is)
+            | inr w1 ↦
+                let hat2 = elem-eq-at known.args.chars.now (known.lines.i + 1) w1.element-chars-2.value
+                    (omega (w1.if-i-end.is, known.requires)) w1.element-chars-2.is in
+                grind_qf (known.lines.invariant, known.lines-test.is, known.i.is, way.ends-is, hpre, hat1, hat2, way.if-c-eq10.is, w1.if-c-eq13.is, w1.if-i-end.is, w1.if-chars-ne10.is)
+          ]
+    ]
+
+pub parse_properties_chars-entries-preserved {𝓁} : parse_properties_chars-entries-preserved-goal {𝓁}
+parse_properties_chars-entries-preserved known =
+    let cs = known.args.chars.now in
+    let p = known.entries.pos in
+    let np = known.in-Some.field-0.1 in
+    let rem = length cs - p in
+    let rem1 = rem - 1 in
+    let hrem : rem ≡ suc rem1 = omega (known.entries-test.is, known.len-len.ensures.value) in
+    let hrb : (p < np) × (np ≤ length cs) =
+        grind_qf (known.read_logical_line-line.ensures.value, known.in-Some.is) in
+    let hext : parse_entries_fuel cs np rem1 ≡ parse_entries_fuel cs np (length cs - np) =
+        parse-entries-fuel-ext cs np rem1 (length cs - np) hrb.1 (omega (hrb.0, hrb.1)) omega in
+    let hstep : parse_entries_fuel cs p rem ≡
+        elim (parse_entries_fuel cs np (length cs - np)) [
+          | Err ln ↦ Err ln
+          | Ok rest ↦ Ok (known.in-Ok.field-0 ++ rest.0, length known.in-Ok.field-0 ∷ rest.1,
+                          known.in-Ok-load_convert.field-0 ++ rest.2, length known.in-Ok-load_convert.field-0 ∷ rest.3)
+        ] =
+        let h0 = ap (parse_entries_fuel cs p) hrem in
+        grind (auto, h0, hext,
+                  known.read_logical_line-line.ensures.value, known.in-Some.is,
+                  known.deref.ensures.value, known.find_key_end-key_len.ensures.value,
+                  known.deref-2.ensures.value, known.skip_val_sep-val_start.ensures.value,
+                  known.deref-3.ensures.value, known.split_at-key_slice.ensures.front,
+                  known.deref-4.ensures.value, known.split_at-val_slice.ensures.rest,
+                  known.load_convert.ensures.value, known.in-Ok.is,
+                  known.load_convert-2.ensures.value, known.in-Ok-load_convert.is) in
+    let hprep = prepend-entries-step
+        known.entries.keys known.entries.key_lens known.entries.vals known.entries.val_lens
+        known.in-Ok.field-0 known.in-Ok-load_convert.field-0
+        (parse_entries_fuel cs np (length cs - np)) in
+    let hsum_k = sum-list-append known.entries.key_lens [ known.len.result ] in
+    let hsum_v = sum-list-append known.entries.val_lens [ known.len-2.result ] in
+    let hlen_kl = length-append known.entries.key_lens [ known.len.result ] in
+    let hlen_vl = length-append known.entries.val_lens [ known.len-2.result ] in
+    let hlen_ks = length-append known.entries.keys known.in-Ok.field-0 in
+    let hlen_vs = length-append known.entries.vals known.in-Ok-load_convert.field-0 in
+    grind (auto, known.entries.invariant, hrb, hstep, hprep,
+              known.len.ensures.value, known.push.ensures.value,
+              known.deref-5.ensures.value, known.append_vec_u32.ensures.value,
+              known.len-2.ensures.value, known.push-2.ensures.value,
+              known.deref-6.ensures.value, known.append_vec_u32-2.ensures.value,
+              hsum_k, hsum_v, hlen_kl, hlen_vl, hlen_ks, hlen_vs)

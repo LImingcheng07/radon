@@ -1,0 +1,933 @@
+//! Formally verified rewrite of Horizon's `horizon-java-properties` crate
+//! (JDK Civil Calendar & Date Engine + `java.util.Properties` codec and parser).
+//!
+//! Written in plain Rattle (no `#![dialect(Rust)]`): every arithmetic operation, shift, cast,
+//! and slice access is mathematically proved free of overflow, UB, and panics, and every exported
+//! function is `#[total]` with no `requires` clauses.
+
+// ============================================================================
+// Part 1: JDK Civil Calendar & Date Engine
+// ============================================================================
+
+#[derive(Drop, Clone, Copy)]
+pub struct CivilDate {
+    pub year: i64,
+    pub month: u32,
+    pub day: u32,
+}
+
+/// Exact Euclidean division `(q, r)` of `z` by positive divisor `d >= 2`,
+/// satisfying `z == q * d + r` and `0 <= r < d` for all `z: i64`.
+#[total]
+fn euclid_div_rem(z: i64, d: i64) -> (i64, u64)
+    requires { pos 2 ≤ℤ d }
+    ensures { (z ≡ result.0 *ℤ d +ℤ pos result.1) × (pos result.1 <ℤ d) }
+{
+    let q = z / d;
+    let r = z % d;
+    if r < 0 {
+        (q - 1, (r + d) as u64)
+    } else {
+        (q, r as u64)
+    }
+}
+
+/// Computes Howard Hinnant's civil calendar fields from an era index and day-of-era (`0 <= doe < 146097`).
+#[total]
+fn civil_from_era_doe(era: i64, doe: u64) -> CivilDate
+    requires {
+        (doe < 146097)
+        × (pos 0 -ℤ pos 23058430092136938 ≤ℤ era)
+        × (era ≤ℤ pos 23058430092136938)
+    }
+    ensures {
+        (1 ≤ result.month) × (result.month ≤ 12)
+        × (1 ≤ result.day) × (result.day ≤ 31)
+        × (result.year ≡ specs.civil_year era doe)
+        × (result.month ≡ specs.civil_month doe)
+        × (result.day ≡ specs.civil_day doe)
+    }
+{
+    let yoe: u64 = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y: i64 = (yoe as i64) + era * 400;
+    let doy: u64 = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp: u64 = (5 * doy + 2) / 153;
+    let d: u32 = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m: u32 = (if mp < 10 { mp + 3 } else { mp - 9 }) as u32;
+    let year: i64 = if m <= 2 { y + 1 } else { y };
+    CivilDate { year, month: m, day: d }
+}
+
+/// Civil date from days since 1970-01-01 (proleptic Gregorian, Howard Hinnant's formula).
+/// Returns `None` iff `days > i64::MAX - 719_468` (where `days + 719_468` would overflow `i64`).
+//@ export
+#[total]
+pub fn civil_from_days(days: i64) -> Option<CivilDate>
+    ensures {
+        elim result [
+          | Some out ↦ (days ≤ℤ pos 9223372036854056339)
+              × (1 ≤ out.month) × (out.month ≤ 12)
+              × (1 ≤ out.day) × (out.day ≤ 31)
+              × specs.IsCivilFromDays days out.year out.month out.day
+          | None ↦ pos 9223372036854056339 <ℤ days
+        ]
+    }
+{
+    if days > 9_223_372_036_854_056_339 {
+        return None;
+    }
+    let z: i64 = days + 719_468;
+    let (era, doe) = euclid_div_rem(z, 146_097);
+    Some(civil_from_era_doe(era, doe))
+}
+
+/// Days since 1970-01-01 of a civil date (proleptic Gregorian, Howard Hinnant's formula).
+/// Returns `None` iff `month` is outside `1..=12`, `day` is outside `1..=31`, or `year` is outside
+/// `[-25_252_734_920_000, 25_252_734_920_000]` (overflow-free `i64` range).
+//@ export
+#[total]
+pub fn days_from_civil(year: i64, month: u32, day: u32) -> Option<i64>
+    ensures {
+        elim result [
+          | Some d ↦ (1 ≤ month) × (month ≤ 12) × (1 ≤ day) × (day ≤ 31)
+              × (pos 0 -ℤ pos 25252734920000 ≤ℤ year) × (year ≤ℤ pos 25252734920000)
+              × specs.IsDaysFromCivil year month day d
+          | None ↦ (month < 1) ⊎ (12 < month) ⊎ (day < 1) ⊎ (31 < day)
+              ⊎ (year <ℤ pos 0 -ℤ pos 25252734920000) ⊎ (pos 25252734920000 <ℤ year)
+        ]
+    }
+{
+    if month < 1 || month > 12 || day < 1 || day > 31 {
+        return None;
+    }
+    if year < -25_252_734_920_000 || year > 25_252_734_920_000 {
+        return None;
+    }
+    let y: i64 = if month <= 2 { year - 1 } else { year };
+    let (era, yoe) = euclid_div_rem(y, 400);
+    let m64: u64 = month as u64;
+    let d64: u64 = day as u64;
+    let mp: u64 = if m64 > 2 { m64 - 3 } else { m64 + 9 };
+    let doy: u64 = (153 * mp + 2) / 5 + d64 - 1;
+    let doe: u64 = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some(era * 146_097 + (doe as i64) - 719_468)
+}
+
+#[total]
+fn digit_str(d: u32) -> &'static str
+    requires { d < 10 }
+    ensures { result.now ≡ [ 48 + d ] }
+{
+    match d {
+        0 => "0",
+        1 => "1",
+        2 => "2",
+        3 => "3",
+        4 => "4",
+        5 => "5",
+        6 => "6",
+        7 => "7",
+        8 => "8",
+        _ => "9",
+    }
+}
+
+#[total]
+fn hex_upper_str(d: u32) -> &'static str
+    requires { d < 16 }
+    ensures { result.now ≡ [ specs.hex_upper_byte d ] }
+{
+    match d {
+        0 => "0",
+        1 => "1",
+        2 => "2",
+        3 => "3",
+        4 => "4",
+        5 => "5",
+        6 => "6",
+        7 => "7",
+        8 => "8",
+        9 => "9",
+        10 => "A",
+        11 => "B",
+        12 => "C",
+        13 => "D",
+        14 => "E",
+        _ => "F",
+    }
+}
+
+#[total]
+fn dow_str(dow: u32) -> &'static str
+    requires { dow < 7 }
+    ensures { result.now ≡ specs.dow_bytes dow }
+{
+    match dow {
+        0 => "Thu",
+        1 => "Fri",
+        2 => "Sat",
+        3 => "Sun",
+        4 => "Mon",
+        5 => "Tue",
+        _ => "Wed",
+    }
+}
+
+#[total]
+fn month_str(month: u32) -> &'static str
+    requires { (1 ≤ month) × (month ≤ 12) }
+    ensures { result.now ≡ specs.month_bytes month }
+{
+    match month {
+        1 => "Jan",
+        2 => "Feb",
+        3 => "Mar",
+        4 => "Apr",
+        5 => "May",
+        6 => "Jun",
+        7 => "Jul",
+        8 => "Aug",
+        9 => "Sep",
+        10 => "Oct",
+        11 => "Nov",
+        _ => "Dec",
+    }
+}
+
+#[total]
+fn push_two_digits(s: &mut String, n: u32)
+    requires { n < 100 }
+    ensures { s.new ≡ s.old ++ specs.two_digits n }
+{
+    s.push_str(digit_str(n / 10));
+    s.push_str(digit_str(n % 10));
+}
+
+#[total]
+fn push_opt_digit(s: &mut String, emit: bool, d: u32)
+    requires { d < 10 }
+    ensures { s.new ≡ s.old ++ cond emit [ 48 + d ] [] }
+{
+    if emit {
+        s.push_str(digit_str(d));
+    }
+}
+
+#[total]
+fn push_dec_u32(s: &mut String, n: u32)
+    requires { n < 1_000_000_000 }
+    ensures { s.new ≡ s.old ++ specs.dec_digits n }
+{
+    push_opt_digit(s, n >= 100_000_000, (n / 100_000_000) % 10);
+    push_opt_digit(s, n >= 10_000_000, (n / 10_000_000) % 10);
+    push_opt_digit(s, n >= 1_000_000, (n / 1_000_000) % 10);
+    push_opt_digit(s, n >= 100_000, (n / 100_000) % 10);
+    push_opt_digit(s, n >= 10_000, (n / 10_000) % 10);
+    push_opt_digit(s, n >= 1_000, (n / 1_000) % 10);
+    push_opt_digit(s, n >= 100, (n / 100) % 10);
+    push_opt_digit(s, n >= 10, (n / 10) % 10);
+    s.push_str(digit_str(n % 10));
+}
+
+#[total]
+fn push_signed_year(s: &mut String, year: i64)
+    requires { (pos 0 -ℤ pos 999999999 ≤ℤ year) × (year ≤ℤ pos 999999999) }
+    ensures { s.new ≡ s.old ++ specs.signed_dec_digits year }
+{
+    if year < 0 {
+        s.push_str("-");
+        push_dec_u32(s, (0 - year) as u32);
+    } else {
+        push_dec_u32(s, year as u32);
+    }
+}
+
+/// The JDK `Date.toString` format in UTC: `"EEE MMM dd HH:mm:ss UTC yyyy"`.
+/// Total and overflow-free for every `millis: i64` (always returns `Some`).
+//@ export
+#[total]
+pub fn date_string(millis: i64) -> Option<String>
+    ensures {
+        elim result [
+          | Some s ↦ specs.IsDateString millis s
+          | None ↦ ⊥
+        ]
+    }
+{
+    let (secs, _ms) = euclid_div_rem(millis, 1000);
+    let (days, rem) = euclid_div_rem(secs, 86_400);
+    let (_wk, dow64) = euclid_div_rem(days, 7);
+    let dow: u32 = dow64 as u32;
+    let z: i64 = days + 719_468;
+    let (era, doe) = euclid_div_rem(z, 146_097);
+    let date = civil_from_era_doe(era, doe);
+    let hour: u32 = (rem / 3600) as u32;
+    let minute: u32 = ((rem / 60) % 60) as u32;
+    let second: u32 = (rem % 60) as u32;
+
+    let mut out = String::new();
+    out.push_str(dow_str(dow));
+    out.push_str(" ");
+    out.push_str(month_str(date.month));
+    out.push_str(" ");
+    push_two_digits(&mut out, date.day);
+    out.push_str(" ");
+    push_two_digits(&mut out, hour);
+    out.push_str(":");
+    push_two_digits(&mut out, minute);
+    out.push_str(":");
+    push_two_digits(&mut out, second);
+    out.push_str(" UTC ");
+    push_signed_year(&mut out, date.year);
+    Some(out)
+}
+
+// ============================================================================
+// Part 2: Untrusted `server.properties` Byte / Escape / Parser Kernels
+// ============================================================================
+
+/// RFC 3629 strict UTF-8 decoder returning `Some(codepoints)` on valid UTF-8 and `None` otherwise.
+#[total]
+fn decode_utf8_opt(bytes: &[u8]) -> Option<Vec<u32>>
+    ensures {
+        elim result [
+          | Some out ↦ (Some out ≡ specs.utf8_decode bytes.now)
+              × (length out ≤ length bytes.now)
+              × specs.AllValidScalars out
+          | None ↦ specs.utf8_decode bytes.now ≡ None
+        ]
+    }
+{
+    let len = bytes.len();
+    let mut out: Vec<u32> = Vec::with_capacity(len);
+    let mut i: usize = 0;
+    'utf8: while i < len {
+        let b0 = bytes[i];
+        if b0 < 0x80 {
+            out.push(b0 as u32);
+            i += 1;
+        } else if b0 >= 0xC2 && b0 <= 0xDF {
+            if len - i < 2 {
+                return None;
+            }
+            let b1 = bytes[i + 1];
+            if b1 < 0x80 || b1 > 0xBF {
+                return None;
+            }
+            let cp: u32 = ((b0 - 0xC0) as u32) * 64 + ((b1 - 0x80) as u32);
+            out.push(cp);
+            i += 2;
+        } else if b0 >= 0xE0 && b0 <= 0xEF {
+            if len - i < 3 {
+                return None;
+            }
+            let b1 = bytes[i + 1];
+            let b2 = bytes[i + 2];
+            let b1_ok = if b0 == 0xE0 {
+                b1 >= 0xA0 && b1 <= 0xBF
+            } else if b0 == 0xED {
+                b1 >= 0x80 && b1 <= 0x9F
+            } else {
+                b1 >= 0x80 && b1 <= 0xBF
+            };
+            if !b1_ok || b2 < 0x80 || b2 > 0xBF {
+                return None;
+            }
+            let cp: u32 = ((b0 - 0xE0) as u32) * 4096
+                + ((b1 - 0x80) as u32) * 64
+                + ((b2 - 0x80) as u32);
+            out.push(cp);
+            i += 3;
+        } else if b0 >= 0xF0 && b0 <= 0xF4 {
+            if len - i < 4 {
+                return None;
+            }
+            let b1 = bytes[i + 1];
+            let b2 = bytes[i + 2];
+            let b3 = bytes[i + 3];
+            let b1_ok = if b0 == 0xF0 {
+                b1 >= 0x90 && b1 <= 0xBF
+            } else if b0 == 0xF4 {
+                b1 >= 0x80 && b1 <= 0x8F
+            } else {
+                b1 >= 0x80 && b1 <= 0xBF
+            };
+            if !b1_ok || b2 < 0x80 || b2 > 0xBF || b3 < 0x80 || b3 > 0xBF {
+                return None;
+            }
+            let cp: u32 = ((b0 - 0xF0) as u32) * 262_144
+                + ((b1 - 0x80) as u32) * 4096
+                + ((b2 - 0x80) as u32) * 64
+                + ((b3 - 0x80) as u32);
+            out.push(cp);
+            i += 4;
+        } else {
+            return None;
+        }
+    }
+    Some(out)
+}
+
+/// Decodes a `server.properties` byte buffer as strict UTF-8, falling back to whole-file ISO-8859-1.
+/// Proved total, panic-free, OOB-free, length-bounded, and valid-scalar-producing for all byte sequences.
+//@ export
+#[total]
+pub fn decode_file_utf8_or_latin1(bytes: &[u8]) -> Vec<u32>
+    ensures {
+        (result ≡ specs.decode_file bytes.now)
+        × (length result ≤ length bytes.now)
+        × specs.AllValidScalars result
+    }
+{
+    if let Some(decoded) = decode_utf8_opt(bytes) {
+        return decoded;
+    }
+    let len = bytes.len();
+    let mut out: Vec<u32> = Vec::with_capacity(len);
+    let mut i: usize = 0;
+    'latin1: while i < len {
+        out.push(bytes[i] as u32);
+        i += 1;
+    }
+    out
+}
+
+#[total]
+fn hex_digit(c: u32) -> Option<u32>
+    ensures {
+        elim result [
+          | Some v ↦ (v < 16) × (Some v ≡ specs.hex_val c)
+          | None ↦ specs.hex_val c ≡ None
+        ]
+    }
+{
+    if c >= 48 && c <= 57 {
+        Some(c - 48)
+    } else if c >= 65 && c <= 70 {
+        Some(c - 55)
+    } else if c >= 97 && c <= 102 {
+        Some(c - 87)
+    } else {
+        None
+    }
+}
+
+#[total]
+fn unescape_single(c: u32) -> u32
+    ensures { result ≡ specs.unescape_char c }
+{
+    if c == 116 {
+        9
+    } else if c == 114 {
+        13
+    } else if c == 110 {
+        10
+    } else if c == 102 {
+        12
+    } else {
+        c
+    }
+}
+
+/// Advances the UTF-16 surrogate pair decoder state by one 16-bit `\uXXXX` unit.
+#[total]
+fn push_u16_unit(out: &mut Vec<u32>, pending_hi: u32, u: u32) -> u32
+    requires {
+        (u < 65536)
+        × ((pending_hi ≡ 0) ⊎ ((55296 ≤ pending_hi) × (pending_hi ≤ 56319)))
+    }
+    ensures {
+        ((result ≡ 0) ⊎ ((55296 ≤ result) × (result ≤ 56319)))
+        × (out.new ≡ out.old ++ specs.u16_step_emit pending_hi u)
+        × (result ≡ specs.u16_step_next pending_hi u)
+    }
+{
+    if pending_hi != 0 {
+        if u >= 0xDC00 && u <= 0xDFFF {
+            let combined: u32 = 0x10000 + (pending_hi - 0xD800) * 1024 + (u - 0xDC00);
+            out.push(combined);
+            0
+        } else if u >= 0xD800 && u <= 0xDBFF {
+            out.push(0xFFFD);
+            u
+        } else {
+            out.push(0xFFFD);
+            out.push(u);
+            0
+        }
+    } else if u >= 0xD800 && u <= 0xDBFF {
+        u
+    } else if u >= 0xDC00 && u <= 0xDFFF {
+        out.push(0xFFFD);
+        0
+    } else {
+        out.push(u);
+        0
+    }
+}
+
+/// Flushes an unpaired pending high surrogate as `U+FFFD` if one is pending.
+#[total]
+fn flush_pending_hi(out: &mut Vec<u32>, pending_hi: u32)
+    ensures { out.new ≡ out.old ++ specs.flush_hi pending_hi }
+{
+    if pending_hi != 0 {
+        out.push(0xFFFD);
+    }
+}
+
+/// JDK `Properties.loadConvert` over Unicode scalar code points.
+/// Handles `\uxxxx` (including UTF-16 surrogate pairing and U+FFFD replacement on unpaired surrogates),
+/// `\t`, `\r`, `\n`, `\f`, escaped literals, and trailing lone backslash.
+/// Returns `Err(offset)` on malformed `\uxxxx`.
+//@ export
+#[total]
+pub fn load_convert(chars: &[u32]) -> Result<Vec<u32>, usize>
+    ensures {
+        elim result [
+          | Ok out ↦ Some out ≡ specs.load_convert_from 0 chars.now
+          | Err _ ↦ specs.load_convert_from 0 chars.now ≡ None
+        ]
+    }
+{
+    let len = chars.len();
+    let mut out: Vec<u32> = Vec::with_capacity(len);
+    let mut pending_hi: u32 = 0;
+    let mut i: usize = 0;
+    'lc: while i < len {
+        let c = chars[i];
+        if c != 92 {
+            flush_pending_hi(&mut out, pending_hi);
+            pending_hi = 0;
+            out.push(c);
+            i += 1;
+            continue;
+        }
+        if len - i < 2 {
+            i += 1;
+            continue;
+        }
+        let next = chars[i + 1];
+        if next == 117 {
+            if len - i < 6 {
+                return Err(i);
+            }
+            let Some(d0) = hex_digit(chars[i + 2]) else {
+                return Err(i);
+            };
+            let Some(d1) = hex_digit(chars[i + 3]) else {
+                return Err(i);
+            };
+            let Some(d2) = hex_digit(chars[i + 4]) else {
+                return Err(i);
+            };
+            let Some(d3) = hex_digit(chars[i + 5]) else {
+                return Err(i);
+            };
+            let u: u32 = d0 * 4096 + d1 * 256 + d2 * 16 + d3;
+            pending_hi = push_u16_unit(&mut out, pending_hi, u);
+            i += 6;
+            continue;
+        }
+        flush_pending_hi(&mut out, pending_hi);
+        pending_hi = 0;
+        out.push(unescape_single(next));
+        i += 2;
+    }
+    flush_pending_hi(&mut out, pending_hi);
+    Ok(out)
+}
+
+#[total]
+fn push_hex_u16(s: &mut String, u: u32)
+    requires { u < 65536 }
+    ensures { s.new ≡ s.old ++ specs.hex_u16_bytes u }
+{
+    s.push_str("\\u");
+    s.push_str(hex_upper_str((u / 4096) % 16));
+    s.push_str(hex_upper_str((u / 256) % 16));
+    s.push_str(hex_upper_str((u / 16) % 16));
+    s.push_str(hex_upper_str(u % 16));
+}
+
+#[total]
+fn push_scalar(s: &mut String, c: u32)
+    ensures { s.new ≡ s.old ++ specs.encode_scalar c }
+{
+    match char::from_u32(c) {
+        Some(ch) => s.push(ch),
+        None => s.push('\u{FFFD}'),
+    }
+}
+
+#[total]
+fn save_convert_one(s: &mut String, raw_code: u32, is_first: bool, escape_space: bool, escape_unicode: bool)
+    ensures { s.new ≡ s.old ++ specs.save_char_bytes raw_code is_first escape_space escape_unicode }
+{
+    let code: u32 = if raw_code <= 0x10_FFFF && (raw_code < 0xD800 || raw_code > 0xDFFF) {
+        raw_code
+    } else {
+        0xFFFD
+    };
+    if code > 61 && code < 127 {
+        if code == 92 {
+            s.push_str("\\\\");
+        } else {
+            push_scalar(s, code);
+        }
+    } else if code == 32 {
+        if is_first || escape_space {
+            s.push_str("\\ ");
+        } else {
+            s.push_str(" ");
+        }
+    } else if code == 9 {
+        s.push_str("\\t");
+    } else if code == 10 {
+        s.push_str("\\n");
+    } else if code == 13 {
+        s.push_str("\\r");
+    } else if code == 12 {
+        s.push_str("\\f");
+    } else if code == 61 {
+        s.push_str("\\=");
+    } else if code == 58 {
+        s.push_str("\\:");
+    } else if code == 35 {
+        s.push_str("\\#");
+    } else if code == 33 {
+        s.push_str("\\!");
+    } else if (code < 0x20 || code > 0x7E) && escape_unicode {
+        if code <= 0xFFFF {
+            push_hex_u16(s, code);
+        } else {
+            let adj: u32 = code - 0x10000;
+            let hi: u32 = 0xD800 + adj / 1024;
+            let lo: u32 = 0xDC00 + adj % 1024;
+            push_hex_u16(s, hi);
+            push_hex_u16(s, lo);
+        }
+    } else {
+        push_scalar(s, code);
+    }
+}
+
+/// JDK `Properties.saveConvert` over Unicode scalar code points.
+/// Proved total, panic-free, valid UTF-8 output matching JDK escaping bit-for-bit.
+//@ export
+#[total]
+pub fn save_convert(chars: &[u32], escape_space: bool, escape_unicode: bool) -> String
+    ensures { result ≡ specs.save_convert_prefix chars.now escape_space escape_unicode (length chars.now) }
+{
+    let len = chars.len();
+    let mut out = String::new();
+    let mut i: usize = 0;
+    'sc: while i < len {
+        save_convert_one(&mut out, chars[i], i == 0, escape_space, escape_unicode);
+        i += 1;
+    }
+    out
+}
+
+/// 1-based line number at prefix `chars[..end]`, matching Horizon's `line_at`.
+#[total]
+fn line_at(chars: &[u32], end: usize) -> usize
+    requires { end ≤ length chars.now }
+    ensures { (1 ≤ result) × (result ≡ specs.line_at_spec chars.now end) }
+{
+    let mut ends: usize = 0;
+    let mut i: usize = 0;
+    'lines: while i < end {
+        let c = chars[i];
+        if c == 10 || (c == 13 && (i + 1 >= end || chars[i + 1] != 10)) {
+            ends += 1;
+        }
+        i += 1;
+    }
+    if end > 0 && (chars[end - 1] == 10 || chars[end - 1] == 13) {
+        ends
+    } else {
+        ends + 1
+    }
+}
+
+/// JDK `LineReader.readLine`: reads one logical line from `chars[start..]`.
+/// Returns `Some((line, next_pos))` with `start < next_pos <= chars.len()`, or `None` at EOF.
+#[total]
+fn read_logical_line(chars: &[u32], start: usize) -> Option<(Vec<u32>, usize)>
+    requires { start ≤ length chars.now }
+    ensures {
+        (result ≡ specs.read_line_from chars.now start)
+        × elim result [
+          | Some pair ↦ (start < pair.1) × (pair.1 ≤ length chars.now)
+          | None ↦ ⊤
+        ]
+    }
+{
+    let len = chars.len();
+    let mut line: Vec<u32> = Vec::new();
+    let mut pos: usize = start;
+    let mut skip_white: bool = true;
+    let mut appended: bool = false;
+    let mut backslash: bool = false;
+    let mut in_comment: bool = false;
+
+    'read: while pos < len {
+        let c = chars[pos];
+        pos += 1;
+        if in_comment {
+            if c == 13 || c == 10 {
+                in_comment = false;
+                skip_white = true;
+            }
+            continue;
+        }
+        if skip_white {
+            if c == 32 || c == 9 || c == 12 {
+                continue;
+            }
+            if !appended && (c == 13 || c == 10) {
+                continue;
+            }
+            skip_white = false;
+            appended = false;
+        }
+        if line.is_empty() && (c == 35 || c == 33) {
+            in_comment = true;
+            continue;
+        }
+        if c != 10 && c != 13 {
+            line.push(c);
+            backslash = if c == 92 { !backslash } else { false };
+            continue;
+        }
+        if line.is_empty() {
+            skip_white = true;
+            continue;
+        }
+        if pos >= len {
+            if backslash {
+                let _ = line.pop();
+            }
+            return Some((line, pos));
+        }
+        if backslash {
+            let _ = line.pop();
+            skip_white = true;
+            appended = true;
+            backslash = false;
+            if c == 13 && chars[pos] == 10 {
+                pos += 1;
+            }
+            continue;
+        }
+        return Some((line, pos));
+    }
+
+    if line.is_empty() {
+        return None;
+    }
+    if backslash {
+        let _ = line.pop();
+    }
+    Some((line, pos))
+}
+
+#[total]
+fn find_key_end(line: &[u32]) -> (usize, usize, bool)
+    ensures {
+        (result.0 ≤ length line.now)
+        × (result.1 ≤ length line.now)
+        × (result ≡ specs.find_key_from line.now 0 false)
+    }
+{
+    let len = line.len();
+    let mut key_len: usize = 0;
+    let mut preceding_backslash: bool = false;
+    'key: while key_len < len {
+        let c = line[key_len];
+        if (c == 61 || c == 58) && !preceding_backslash {
+            return (key_len, key_len + 1, true);
+        }
+        if (c == 32 || c == 9 || c == 12) && !preceding_backslash {
+            return (key_len, key_len + 1, false);
+        }
+        if c == 92 {
+            preceding_backslash = !preceding_backslash;
+        } else {
+            preceding_backslash = false;
+        }
+        key_len += 1;
+    }
+    (key_len, len, false)
+}
+
+#[total]
+fn skip_val_sep(line: &[u32], start: usize, init_has_sep: bool) -> usize
+    requires { start ≤ length line.now }
+    ensures {
+        (result ≤ length line.now)
+        × (result ≡ specs.skip_val_from line.now start init_has_sep)
+    }
+{
+    let len = line.len();
+    let mut value_start: usize = start;
+    let mut has_sep: bool = init_has_sep;
+    'val: while value_start < len {
+        let c = line[value_start];
+        if c != 32 && c != 9 && c != 12 {
+            if !has_sep && (c == 61 || c == 58) {
+                has_sep = true;
+            } else {
+                return value_start;
+            }
+        }
+        value_start += 1;
+    }
+    value_start
+}
+
+#[total]
+fn append_vec_u32(dst: &mut Vec<u32>, src: &[u32])
+    ensures { dst.new ≡ dst.old ++ src.now }
+{
+    let mut j: usize = 0;
+    'app: while j < src.len() {
+        dst.push(src[j]);
+        j += 1;
+    }
+}
+
+#[derive(Drop)]
+pub struct ParsedEntries {
+    pub keys: Vec<u32>,
+    pub key_lens: Vec<usize>,
+    pub vals: Vec<u32>,
+    pub val_lens: Vec<usize>,
+}
+
+/// Parses already-decoded Unicode scalar code points into `(key, value)` entry arrays,
+/// or returns `Err(line)` with the 1-based failing line number on malformed `\uxxxx`.
+//@ export
+#[total]
+pub fn parse_properties_chars(chars: &[u32]) -> Result<ParsedEntries, usize>
+    ensures {
+        elim result [
+          | Ok out ↦ (length out.key_lens ≡ length out.val_lens)
+              × (specs.sum_list out.key_lens ≡ length out.keys)
+              × (specs.sum_list out.val_lens ≡ length out.vals)
+              × (Ok (out.keys, out.key_lens, out.vals, out.val_lens)
+                 ≡ specs.parse_entries_fuel chars.now 0 (length chars.now))
+          | Err ln ↦ (1 ≤ ln)
+              × (Err ln ≡ specs.parse_entries_fuel chars.now 0 (length chars.now))
+        ]
+    }
+{
+    let len = chars.len();
+    let mut keys: Vec<u32> = Vec::new();
+    let mut key_lens: Vec<usize> = Vec::new();
+    let mut vals: Vec<u32> = Vec::new();
+    let mut val_lens: Vec<usize> = Vec::new();
+    let mut pos: usize = 0;
+
+    'entries: while pos < len {
+        let Some((line, next_pos)) = read_logical_line(chars, pos) else {
+            return Ok(ParsedEntries { keys, key_lens, vals, val_lens });
+        };
+        pos = next_pos;
+        let (key_len, raw_val_start, has_sep) = find_key_end(&line);
+        let val_start = skip_val_sep(&line, raw_val_start, has_sep);
+        let (key_slice, _) = line.split_at(key_len);
+        let (_, val_slice) = line.split_at(val_start);
+        let key = match load_convert(key_slice) {
+            Ok(k) => k,
+            Err(_) => return Err(line_at(chars, pos)),
+        };
+        let val = match load_convert(val_slice) {
+            Ok(v) => v,
+            Err(_) => return Err(line_at(chars, pos)),
+        };
+        key_lens.push(key.len());
+        append_vec_u32(&mut keys, &key);
+        val_lens.push(val.len());
+        append_vec_u32(&mut vals, &val);
+    }
+
+    Ok(ParsedEntries { keys, key_lens, vals, val_lens })
+}
+
+/// Decodes raw untrusted `server.properties` bytes (UTF-8 with ISO-8859-1 fallback) and parses
+/// all `(key, value)` entries, or returns `Err(line)` with the 1-based failing line number.
+//@ export
+#[total]
+pub fn parse_properties_entries(bytes: &[u8]) -> Result<ParsedEntries, usize>
+    ensures {
+        elim result [
+          | Ok out ↦ (length out.key_lens ≡ length out.val_lens)
+              × (specs.sum_list out.key_lens ≡ length out.keys)
+              × (specs.sum_list out.val_lens ≡ length out.vals)
+              × (Ok (out.keys, out.key_lens, out.vals, out.val_lens)
+                 ≡ specs.parse_entries_fuel (specs.decode_file bytes.now) 0 (length (specs.decode_file bytes.now)))
+          | Err ln ↦ (1 ≤ ln)
+              × (Err ln ≡ specs.parse_entries_fuel (specs.decode_file bytes.now) 0 (length (specs.decode_file bytes.now)))
+        ]
+    }
+{
+    let chars = decode_file_utf8_or_latin1(bytes);
+    parse_properties_chars(&chars)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        civil_from_days, date_string, days_from_civil, decode_file_utf8_or_latin1, load_convert,
+        parse_properties_entries, save_convert,
+    };
+
+    #[test]
+    fn calendar_and_date_checks() {
+        let Some(d0) = civil_from_days(0) else { panic!("epoch failed") };
+        assert_eq!(d0.year, 1970);
+        assert_eq!(d0.month, 1);
+        assert_eq!(d0.day, 1);
+        assert_eq!(days_from_civil(2026, 10, 12), Some(20_738));
+        let Some(d2) = civil_from_days(20_738) else { panic!("2026 failed") };
+        assert_eq!(d2.year, 2026);
+        assert_eq!(d2.month, 10);
+        assert_eq!(d2.day, 12);
+        assert_eq!(date_string(0), Some(String::from("Thu Jan 01 00:00:00 UTC 1970")));
+        assert_eq!(date_string(-1), Some(String::from("Wed Dec 31 23:59:59 UTC 1969")));
+        assert!(civil_from_days(9_223_372_036_854_056_340).is_none());
+        assert_eq!(days_from_civil(2026, 0, 1), None);
+    }
+
+    #[test]
+    fn codec_and_parser_checks() {
+        // UTF-8 valid vs Latin-1 fallback
+        let utf8 = decode_file_utf8_or_latin1(&[0xC3, 0xA9]);
+        assert_eq!(utf8, vec![0xE9u32]);
+        let latin1 = decode_file_utf8_or_latin1(&[0xFF, 0xE9]);
+        assert_eq!(latin1, vec![0xFFu32, 0xE9u32]);
+
+        // load_convert with surrogate pair and malformed escape
+        let inp: Vec<u32> = vec![92, 117, 68, 56, 51, 68, 92, 117, 68, 69, 48, 48];
+        assert_eq!(load_convert(&inp), Ok(vec![0x1F600u32]));
+        let bad: Vec<u32> = vec![92, 117, 90, 90, 90, 90];
+        assert_eq!(load_convert(&bad), Err(0));
+
+        // save_convert
+        let s = save_convert(&[32, 65, 61, 0x1F600], false, true);
+        assert_eq!(s, String::from("\\ A\\=\\uD83D\\uDE00"));
+
+        // parse_properties_entries
+        let raw = b"# comment\nkey=val\\\n  ue\nbad=\\uZZZZ\n";
+        let Err(bad_line) = parse_properties_entries(raw) else { panic!("expected Err") };
+        assert_eq!(bad_line, 4);
+        let ok_raw = b"# comment\na=1\nb:2\nc d\n";
+        let Ok(parsed) = parse_properties_entries(ok_raw) else { panic!("parse failed") };
+        assert_eq!(parsed.key_lens, vec![1, 1, 1]);
+        assert_eq!(parsed.val_lens, vec![1, 1, 1]);
+        assert_eq!(parsed.keys, vec![97, 98, 99]);
+        assert_eq!(parsed.vals, vec![49, 50, 100]);
+    }
+}

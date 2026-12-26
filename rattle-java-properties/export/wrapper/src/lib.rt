@@ -1,0 +1,306 @@
+// Written by rattle-litewait export: C functions for the crate `horizon_rattle_java_props`.
+// Rattle proved that they are safe to call with any arguments, as far as their types allow.
+//
+// An error gives a `status`: 1 is None or Err, 2 is text that isn't UTF-8, 3 is too little room for an output, whose
+// length then says how much it needs, and 4 is a number that stands for no variant.
+
+ghost { from Rattle.horizon_rattle_java_props.types use CivilDate };
+ghost { use Rattle.horizon_rattle_java_props.specs as author_specs };
+ghost { from Rattle.horizon_rattle_java_props.types use ParsedEntries };
+
+/// Copies all of `source`, or nothing if there is too little room.
+#[total]
+fn put<T: Copy>(source: &[T], to: &mut [T]) -> usize
+    ensures size { result ≡ length source.now }
+    ensures stored { length source.now ≤ length to.old → take (length source.now) to.new ≡ source.now }
+{
+    let size = source.len();
+    if size <= to.len() {
+        to.split_at_mut(size).0.copy_from_slice(source);
+    }
+    size
+}
+
+/// Whether the crate and these functions were proved when this library was made.
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_java_props_is_proved() -> bool {
+    true
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleJavaPropsCivilFromDaysResult {
+    pub status: u32,
+    pub value_year: i64,
+    pub value_month: u32,
+    pub value_day: u32,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_java_props_civil_from_days(days: i64) -> HorizonRattleJavaPropsCivilFromDaysResult
+    ensures status { result.status ≤ 1 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option CivilDate = Some (record { year = result.value_year; month = result.value_month; day = result.value_day }) in elim outcome [ | Some out ↦ (days ≤ℤ pos 9223372036854056339) × (1 ≤ out.month) × (out.month ≤ 12) × (1 ≤ out.day) × (out.day ≤ 31) × author_specs.IsCivilFromDays days out.year out.month out.day | None ↦ pos 9223372036854056339 <ℤ days ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option CivilDate = None in elim outcome [ | Some out ↦ (days ≤ℤ pos 9223372036854056339) × (1 ≤ out.month) × (out.month ≤ 12) × (1 ≤ out.day) × (out.day ≤ 31) × author_specs.IsCivilFromDays days out.year out.month out.day | None ↦ pos 9223372036854056339 <ℤ days ] }
+{
+    match horizon_rattle_java_props::civil_from_days(days) {
+        Some(rl_it) => {
+            let horizon_rattle_java_props::CivilDate { year: rl_value_year, month: rl_value_month, day: rl_value_day } = rl_it;
+            HorizonRattleJavaPropsCivilFromDaysResult {
+                status: 0,
+                value_year: rl_value_year,
+                value_month: rl_value_month,
+                value_day: rl_value_day,
+            }
+        }
+        None => {
+            HorizonRattleJavaPropsCivilFromDaysResult { status: 1, value_year: 0, value_month: 0, value_day: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleJavaPropsDaysFromCivilResult {
+    pub status: u32,
+    pub value: i64,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_java_props_days_from_civil(year: i64, month: u32, day: u32) -> HorizonRattleJavaPropsDaysFromCivilResult
+    ensures status { result.status ≤ 1 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option ℤ = Some ((result.value)) in elim outcome [ | Some d ↦ (1 ≤ month) × (month ≤ 12) × (1 ≤ day) × (day ≤ 31) × (pos 0 -ℤ pos 25252734920000 ≤ℤ year) × (year ≤ℤ pos 25252734920000) × author_specs.IsDaysFromCivil year month day d | None ↦ (month < 1) ⊎ (12 < month) ⊎ (day < 1) ⊎ (31 < day) ⊎ (year <ℤ pos 0 -ℤ pos 25252734920000) ⊎ (pos 25252734920000 <ℤ year) ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option ℤ = None in elim outcome [ | Some d ↦ (1 ≤ month) × (month ≤ 12) × (1 ≤ day) × (day ≤ 31) × (pos 0 -ℤ pos 25252734920000 ≤ℤ year) × (year ≤ℤ pos 25252734920000) × author_specs.IsDaysFromCivil year month day d | None ↦ (month < 1) ⊎ (12 < month) ⊎ (day < 1) ⊎ (31 < day) ⊎ (year <ℤ pos 0 -ℤ pos 25252734920000) ⊎ (pos 25252734920000 <ℤ year) ] }
+{
+    match horizon_rattle_java_props::days_from_civil(year, month, day) {
+        Some(rl_it) => {
+            let rl_value = rl_it;
+            HorizonRattleJavaPropsDaysFromCivilResult {
+                status: 0,
+                value: rl_value,
+            }
+        }
+        None => {
+            HorizonRattleJavaPropsDaysFromCivilResult { status: 1, value: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleJavaPropsDateStringResult {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_java_props_date_string(millis: i64, out_value: &mut [u8]) -> HorizonRattleJavaPropsDateStringResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some s ↦ author_specs.IsDateString millis s | None ↦ ⊥ ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some s ↦ author_specs.IsDateString millis s | None ↦ ⊥ ] }
+{
+    let rl_room_value = out_value.len();
+    match horizon_rattle_java_props::date_string(millis) {
+        Some(rl_it) => {
+            let rl_value = rl_it;
+            let rl_size_value = put(rl_value.as_bytes(), out_value);
+            HorizonRattleJavaPropsDateStringResult {
+                status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+                value_len: rl_size_value,
+            }
+        }
+        None => {
+            HorizonRattleJavaPropsDateStringResult { status: 1, value_len: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleJavaPropsDecodeFileUtf8OrLatin1Result {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_java_props_decode_file_utf8_or_latin1(bytes: &[u8], out_value: &mut [u32]) -> HorizonRattleJavaPropsDecodeFileUtf8OrLatin1Result
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : (List ℕ) = (take result.value_len out_value.new) in (outcome ≡ author_specs.decode_file bytes.now) × (length outcome ≤ length bytes.now) × author_specs.AllValidScalars outcome }
+{
+    let rl_room_value = out_value.len();
+    let rl_it = horizon_rattle_java_props::decode_file_utf8_or_latin1(bytes);
+    let rl_value = rl_it;
+    let rl_size_value = put(rl_value.as_slice(), out_value);
+    HorizonRattleJavaPropsDecodeFileUtf8OrLatin1Result {
+        status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+        value_len: rl_size_value,
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleJavaPropsLoadConvertResult {
+    pub status: u32,
+    pub value_len: usize,
+    pub error: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_java_props_load_convert(chars: &[u32], out_value: &mut [u32]) -> HorizonRattleJavaPropsLoadConvertResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Result (List ℕ) ℕ = Ok ((take result.value_len out_value.new)) in elim outcome [ | Ok out ↦ Some out ≡ author_specs.load_convert_from 0 chars.now | Err _ ↦ author_specs.load_convert_from 0 chars.now ≡ None ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Result (List ℕ) ℕ = Err ((result.error)) in elim outcome [ | Ok out ↦ Some out ≡ author_specs.load_convert_from 0 chars.now | Err _ ↦ author_specs.load_convert_from 0 chars.now ≡ None ] }
+{
+    let rl_room_value = out_value.len();
+    match horizon_rattle_java_props::load_convert(chars) {
+        Ok(rl_it) => {
+            let rl_value = rl_it;
+            let rl_size_value = put(rl_value.as_slice(), out_value);
+            HorizonRattleJavaPropsLoadConvertResult {
+                status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+                value_len: rl_size_value,
+                error: 0,
+            }
+        }
+        Err(rl_it) => {
+            let rl_error = rl_it;
+            HorizonRattleJavaPropsLoadConvertResult {
+                status: 1,
+                value_len: 0,
+                error: rl_error,
+            }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleJavaPropsSaveConvertResult {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_java_props_save_convert(chars: &[u32], escape_space: bool, escape_unicode: bool, out_value: &mut [u8]) -> HorizonRattleJavaPropsSaveConvertResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : (List ℕ) = (take result.value_len out_value.new) in outcome ≡ author_specs.save_convert_prefix chars.now escape_space escape_unicode (length chars.now) }
+{
+    let rl_room_value = out_value.len();
+    let rl_it = horizon_rattle_java_props::save_convert(chars, escape_space, escape_unicode);
+    let rl_value = rl_it;
+    let rl_size_value = put(rl_value.as_bytes(), out_value);
+    HorizonRattleJavaPropsSaveConvertResult {
+        status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+        value_len: rl_size_value,
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleJavaPropsParsePropertiesCharsResult {
+    pub status: u32,
+    pub value_keys_len: usize,
+    pub value_key_lens_len: usize,
+    pub value_vals_len: usize,
+    pub value_val_lens_len: usize,
+    pub error: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_java_props_parse_properties_chars(chars: &[u32], out_value_keys: &mut [u32], out_value_key_lens: &mut [usize], out_value_vals: &mut [u32], out_value_val_lens: &mut [usize]) -> HorizonRattleJavaPropsParsePropertiesCharsResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Result ParsedEntries ℕ = Ok (record { keys = take result.value_keys_len out_value_keys.new; key_lens = take result.value_key_lens_len out_value_key_lens.new; vals = take result.value_vals_len out_value_vals.new; val_lens = take result.value_val_lens_len out_value_val_lens.new }) in elim outcome [ | Ok out ↦ (length out.key_lens ≡ length out.val_lens) × (author_specs.sum_list out.key_lens ≡ length out.keys) × (author_specs.sum_list out.val_lens ≡ length out.vals) × (Ok (out.keys, out.key_lens, out.vals, out.val_lens) ≡ author_specs.parse_entries_fuel chars.now 0 (length chars.now)) | Err ln ↦ (1 ≤ ln) × (Err ln ≡ author_specs.parse_entries_fuel chars.now 0 (length chars.now)) ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Result ParsedEntries ℕ = Err ((result.error)) in elim outcome [ | Ok out ↦ (length out.key_lens ≡ length out.val_lens) × (author_specs.sum_list out.key_lens ≡ length out.keys) × (author_specs.sum_list out.val_lens ≡ length out.vals) × (Ok (out.keys, out.key_lens, out.vals, out.val_lens) ≡ author_specs.parse_entries_fuel chars.now 0 (length chars.now)) | Err ln ↦ (1 ≤ ln) × (Err ln ≡ author_specs.parse_entries_fuel chars.now 0 (length chars.now)) ] }
+{
+    let rl_room_value_keys = out_value_keys.len();
+    let rl_room_value_key_lens = out_value_key_lens.len();
+    let rl_room_value_vals = out_value_vals.len();
+    let rl_room_value_val_lens = out_value_val_lens.len();
+    match horizon_rattle_java_props::parse_properties_chars(chars) {
+        Ok(rl_it) => {
+            let horizon_rattle_java_props::ParsedEntries { keys: rl_value_keys, key_lens: rl_value_key_lens, vals: rl_value_vals, val_lens: rl_value_val_lens } = rl_it;
+            let rl_size_value_keys = put(rl_value_keys.as_slice(), out_value_keys);
+            let rl_size_value_key_lens = put(rl_value_key_lens.as_slice(), out_value_key_lens);
+            let rl_size_value_vals = put(rl_value_vals.as_slice(), out_value_vals);
+            let rl_size_value_val_lens = put(rl_value_val_lens.as_slice(), out_value_val_lens);
+            HorizonRattleJavaPropsParsePropertiesCharsResult {
+                status: if rl_size_value_keys <= rl_room_value_keys && rl_size_value_key_lens <= rl_room_value_key_lens && rl_size_value_vals <= rl_room_value_vals && rl_size_value_val_lens <= rl_room_value_val_lens { 0 } else { 3 },
+                value_keys_len: rl_size_value_keys,
+                value_key_lens_len: rl_size_value_key_lens,
+                value_vals_len: rl_size_value_vals,
+                value_val_lens_len: rl_size_value_val_lens,
+                error: 0,
+            }
+        }
+        Err(rl_it) => {
+            let rl_error = rl_it;
+            HorizonRattleJavaPropsParsePropertiesCharsResult {
+                status: 1,
+                value_keys_len: 0,
+                value_key_lens_len: 0,
+                value_vals_len: 0,
+                value_val_lens_len: 0,
+                error: rl_error,
+            }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleJavaPropsParsePropertiesEntriesResult {
+    pub status: u32,
+    pub value_keys_len: usize,
+    pub value_key_lens_len: usize,
+    pub value_vals_len: usize,
+    pub value_val_lens_len: usize,
+    pub error: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_java_props_parse_properties_entries(bytes: &[u8], out_value_keys: &mut [u32], out_value_key_lens: &mut [usize], out_value_vals: &mut [u32], out_value_val_lens: &mut [usize]) -> HorizonRattleJavaPropsParsePropertiesEntriesResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Result ParsedEntries ℕ = Ok (record { keys = take result.value_keys_len out_value_keys.new; key_lens = take result.value_key_lens_len out_value_key_lens.new; vals = take result.value_vals_len out_value_vals.new; val_lens = take result.value_val_lens_len out_value_val_lens.new }) in elim outcome [ | Ok out ↦ (length out.key_lens ≡ length out.val_lens) × (author_specs.sum_list out.key_lens ≡ length out.keys) × (author_specs.sum_list out.val_lens ≡ length out.vals) × (Ok (out.keys, out.key_lens, out.vals, out.val_lens) ≡ author_specs.parse_entries_fuel (author_specs.decode_file bytes.now) 0 (length (author_specs.decode_file bytes.now))) | Err ln ↦ (1 ≤ ln) × (Err ln ≡ author_specs.parse_entries_fuel (author_specs.decode_file bytes.now) 0 (length (author_specs.decode_file bytes.now))) ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Result ParsedEntries ℕ = Err ((result.error)) in elim outcome [ | Ok out ↦ (length out.key_lens ≡ length out.val_lens) × (author_specs.sum_list out.key_lens ≡ length out.keys) × (author_specs.sum_list out.val_lens ≡ length out.vals) × (Ok (out.keys, out.key_lens, out.vals, out.val_lens) ≡ author_specs.parse_entries_fuel (author_specs.decode_file bytes.now) 0 (length (author_specs.decode_file bytes.now))) | Err ln ↦ (1 ≤ ln) × (Err ln ≡ author_specs.parse_entries_fuel (author_specs.decode_file bytes.now) 0 (length (author_specs.decode_file bytes.now))) ] }
+{
+    let rl_room_value_keys = out_value_keys.len();
+    let rl_room_value_key_lens = out_value_key_lens.len();
+    let rl_room_value_vals = out_value_vals.len();
+    let rl_room_value_val_lens = out_value_val_lens.len();
+    match horizon_rattle_java_props::parse_properties_entries(bytes) {
+        Ok(rl_it) => {
+            let horizon_rattle_java_props::ParsedEntries { keys: rl_value_keys, key_lens: rl_value_key_lens, vals: rl_value_vals, val_lens: rl_value_val_lens } = rl_it;
+            let rl_size_value_keys = put(rl_value_keys.as_slice(), out_value_keys);
+            let rl_size_value_key_lens = put(rl_value_key_lens.as_slice(), out_value_key_lens);
+            let rl_size_value_vals = put(rl_value_vals.as_slice(), out_value_vals);
+            let rl_size_value_val_lens = put(rl_value_val_lens.as_slice(), out_value_val_lens);
+            HorizonRattleJavaPropsParsePropertiesEntriesResult {
+                status: if rl_size_value_keys <= rl_room_value_keys && rl_size_value_key_lens <= rl_room_value_key_lens && rl_size_value_vals <= rl_room_value_vals && rl_size_value_val_lens <= rl_room_value_val_lens { 0 } else { 3 },
+                value_keys_len: rl_size_value_keys,
+                value_key_lens_len: rl_size_value_key_lens,
+                value_vals_len: rl_size_value_vals,
+                value_val_lens_len: rl_size_value_val_lens,
+                error: 0,
+            }
+        }
+        Err(rl_it) => {
+            let rl_error = rl_it;
+            HorizonRattleJavaPropsParsePropertiesEntriesResult {
+                status: 1,
+                value_keys_len: 0,
+                value_key_lens_len: 0,
+                value_vals_len: 0,
+                value_val_lens_len: 0,
+                error: rl_error,
+            }
+        }
+    }
+}
