@@ -15,12 +15,12 @@ import java.util.Map;
 public final class RattleConfig {
     private static final String DEFAULT_CONFIG = """
             # RattleCore Configuration (Minecraft 1.21.1)
-            # Formally verified native SIMD acceleration (100% vanilla-exact).
-            # Compatible with vanilla servers, Fabric/NeoForge mods, Sodium, Iris shaders, and resource packs.
+            # The light layer hook automatically yields to compatible replacement engines.
             enabled=true
             enable_bit_storage_unpack=true
             enable_paletted_count=true
             enable_paletted_copy_from=true
+            enable_data_layer_copy=true
             enable_debug_hud=true
             """;
 
@@ -28,6 +28,7 @@ public final class RattleConfig {
     public final boolean enableBitStorageUnpack;
     public final boolean enablePalettedCount;
     public final boolean enablePalettedCopyFrom;
+    public final boolean enableDataLayerCopy;
     public final boolean enableDebugHud;
 
     private static volatile RattleConfig instance;
@@ -37,6 +38,7 @@ public final class RattleConfig {
         this.enableBitStorageUnpack = this.enabled && parseBool(props, "enable_bit_storage_unpack", true);
         this.enablePalettedCount = this.enabled && parseBool(props, "enable_paletted_count", true);
         this.enablePalettedCopyFrom = this.enabled && parseBool(props, "enable_paletted_copy_from", true);
+        this.enableDataLayerCopy = this.enabled && parseBool(props, "enable_data_layer_copy", true);
         this.enableDebugHud = parseBool(props, "enable_debug_hud", true);
     }
 

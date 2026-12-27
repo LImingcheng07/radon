@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Accelerates {@link SimpleBitStorage#unpack(int[])} for 4-bit and 8-bit chunk storages
+ * Accelerates {@link SimpleBitStorage#unpack(int[])} for 1..8-bit chunk storages
  * (4,096 block states per chunk section) using RattleCore's bit-exact native AVX2/Rattle kernels.
  *
  * Uses a non-invasive HEAD injection so Sodium, Iris, Lithium, and all other mods compose cleanly.
@@ -36,7 +36,7 @@ public abstract class SimpleBitStorageMixin {
     @Inject(method = "unpack", at = @At("HEAD"), cancellable = true)
     private void rattlecore$unpackFast(int[] array, CallbackInfo ci) {
         if (array != null && array.length >= this.size && this.size >= 64
-                && (this.bits == 4 || this.bits == 8)) {
+                && this.bits >= 1 && this.bits <= 8) {
             if (RattleNative.unpackBitStorage(this.data, this.bits, this.valuesPerLong, array, this.size)) {
                 ci.cancel();
             }

@@ -12,8 +12,10 @@ extern "C" {
 #define RATTLECORE_BACKEND_WIN64_AVX2   1
 #define RATTLECORE_BACKEND_WIN64_SCALAR 2
 #define RATTLECORE_BACKEND_LINUX_RATTLE 3
+#define RATTLECORE_BACKEND_LINUX_AVX2   4
+#define RATTLECORE_BACKEND_LINUX_SCALAR 5
 
-/* Returns 1 if CPU + OS support AVX2 (verified via CPUID + XGETBV), else 0. */
+/* Returns 1 if AVX/AVX2/BMI1/BMI2 and XMM/YMM OS state are available. */
 int32_t rc_cpu_has_avx2(void);
 
 /* Returns the active backend constant. */
@@ -70,6 +72,9 @@ int32_t rc_unpack_nibble_rows_to_u8(const uint64_t *rows, size_t rows_len,
 
 /* Returns 1 if all bytes in data[0..len) are zero, else 0. */
 int32_t rc_bytes_all_zero(const uint8_t *data, size_t len);
+
+/* Empty slices match any target. */
+int32_t rc_bytes_all_eq(const uint8_t *data, size_t len, uint8_t target);
 
 /* ORs every byte in xs[0..len) with mask into out[0..len). Matches rattle-light-closest::or_byte_slice. */
 int32_t rc_or_byte_slice(const uint8_t *xs, size_t len, uint8_t mask, uint8_t *out);

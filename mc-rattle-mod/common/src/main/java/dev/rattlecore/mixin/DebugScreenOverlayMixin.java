@@ -21,11 +21,12 @@ public abstract class DebugScreenOverlayMixin {
         List<String> list = cir.getReturnValue();
         if (list != null) {
             list.add("");
-            list.add(String.format(Locale.ROOT, "RattleCore: %s (unpack:%d count:%d copy:%d)",
+            list.add(String.format(Locale.ROOT, "RattleCore: %s (unpack:%d count:%d copy:%d dlCompact:%d)",
                     RattleNative.getStatusSummary(),
                     RattleNative.STAT_UNPACK_CALLS.get(),
                     RattleNative.STAT_HISTOGRAM_CALLS.get(),
-                    RattleNative.STAT_COPYFROM_CALLS.get()));
+                    RattleNative.STAT_COPYFROM_CALLS.get(),
+                    RattleNative.STAT_DATALAYER_COMPACT_CALLS.get()));
         }
     }
 }

@@ -7,7 +7,8 @@
   "mixins": [
     "SimpleBitStorageMixin",
     "PalettedContainerMixin",
-    "PalettedContainerDataMixin"
+    "PalettedContainerDataMixin",
+    "DataLayerMixin"
   ],
   "client": [
     "DebugScreenOverlayMixin"

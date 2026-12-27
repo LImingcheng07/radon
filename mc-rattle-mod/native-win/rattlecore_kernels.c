@@ -7,9 +7,10 @@
  */
 
 #include "rattlecore_kernels.h"
+#include "rattlecore_simd.h"
 
 #include <cpuid.h>
-#include <immintrin.h>
+#include <stdatomic.h>
 #include <string.h>
 
 /* ---- Runtime AVX2 detection (safe on all x86-64 CPUs) ---- */
@@ -38,17 +39,17 @@ static int32_t rc_detect_avx2_uncached(void) {
         return 0;
     }
     __cpuid_count(7, 0, eax, ebx, ecx, edx);
-    /* Check AVX2 (EBX bit 5) */
-    return (ebx & (1u << 5)) ? 1 : 0;
+    const unsigned int need_ebx7 = (1u << 3) | (1u << 5) | (1u << 8); /* BMI1 | AVX2 | BMI2 */
+    return (ebx & need_ebx7) == need_ebx7;
 }
 
-static int32_t g_avx2_cached = -1;
+static _Atomic int32_t g_avx2_cached = -1;
 
 int32_t rc_cpu_has_avx2(void) {
-    int32_t v = g_avx2_cached;
+    int32_t v = atomic_load_explicit(&g_avx2_cached, memory_order_relaxed);
     if (v < 0) {
         v = rc_detect_avx2_uncached();
-        g_avx2_cached = v;
+        atomic_store_explicit(&g_avx2_cached, v, memory_order_relaxed);
     }
     return v;
 }
@@ -184,8 +185,13 @@ int32_t rc_unpack_generic_to_i32(const uint64_t *words, size_t word_len, int32_t
     if (word_len < needed) return -1;
 
     uint64_t mask = (bits == 32) ? 0xFFFFFFFFULL : ((1ULL << bits) - 1ULL);
-    size_t idx = 0;
-    for (size_t w_idx = 0; w_idx < needed; w_idx++) {
+    size_t first = 0;
+    if (bits <= 8 && values_per_long == 64 / bits && rc_cpu_has_avx2()) {
+        first = out_len / vpl;
+        unpack_narrow_avx2(words, first, bits, vpl, out);
+    }
+    size_t idx = first * vpl;
+    for (size_t w_idx = first; w_idx < needed; w_idx++) {
         uint64_t w = words[w_idx];
         size_t count = out_len - idx;
         if (count > vpl) count = vpl;
@@ -620,6 +626,13 @@ int32_t rc_bytes_all_zero(const uint8_t *data, size_t len) {
         if (data[i] != 0) return 0;
     }
     return 1;
+}
+
+int32_t rc_bytes_all_eq(const uint8_t *data, size_t len, uint8_t target) {
+    if (len == 0) return 1;
+    if (!data) return 0;
+    if (rc_cpu_has_avx2()) return bytes_all_eq_avx2(data, len, target);
+    return bytes_all_eq_scalar(data, len, target);
 }
 
 __attribute__((target("avx2")))
