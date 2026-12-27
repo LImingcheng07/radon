@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.rattlecore.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "dev.rattlecore.RattleMixinPlugin",
+  "mixins": [
+    "SimpleBitStorageMixin",
+    "PalettedContainerMixin",
+    "PalettedContainerDataMixin"
+  ],
+  "client": [
+    "DebugScreenOverlayMixin"
+  ],
+  "server": [],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

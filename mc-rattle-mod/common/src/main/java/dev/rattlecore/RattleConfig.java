@@ -1,0 +1,114 @@
+package dev.rattlecore;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Lightweight, zero-dependency config loader for {@code config/rattlecore.properties}.
+ * Allows toggling individual formally verified kernel hooks without touching other mods.
+ */
+public final class RattleConfig {
+    private static final String DEFAULT_CONFIG = """
+            # RattleCore Configuration (Minecraft 1.21.1)
+            # Formally verified native SIMD acceleration (100% vanilla-exact).
+            # Compatible with vanilla servers, Fabric/NeoForge mods, Sodium, Iris shaders, and resource packs.
+            enabled=true
+            enable_bit_storage_unpack=true
+            enable_paletted_count=true
+            enable_paletted_copy_from=true
+            enable_debug_hud=true
+            """;
+
+    public final boolean enabled;
+    public final boolean enableBitStorageUnpack;
+    public final boolean enablePalettedCount;
+    public final boolean enablePalettedCopyFrom;
+    public final boolean enableDebugHud;
+
+    private static volatile RattleConfig instance;
+
+    private RattleConfig(Map<String, String> props) {
+        this.enabled = parseBool(props, "enabled", true);
+        this.enableBitStorageUnpack = this.enabled && parseBool(props, "enable_bit_storage_unpack", true);
+        this.enablePalettedCount = this.enabled && parseBool(props, "enable_paletted_count", true);
+        this.enablePalettedCopyFrom = this.enabled && parseBool(props, "enable_paletted_copy_from", true);
+        this.enableDebugHud = parseBool(props, "enable_debug_hud", true);
+    }
+
+    public static RattleConfig get() {
+        RattleConfig current = instance;
+        if (current != null) {
+            return current;
+        }
+        synchronized (RattleConfig.class) {
+            if (instance == null) {
+                instance = load(Paths.get("config", "rattlecore.properties"));
+            }
+            return instance;
+        }
+    }
+
+    public static RattleConfig load(Path path) {
+        Map<String, String> props = new LinkedHashMap<>();
+        try {
+            if (!Files.exists(path)) {
+                Path parent = path.getParent();
+                if (parent != null) {
+                    Files.createDirectories(parent);
+                }
+                Files.writeString(path, DEFAULT_CONFIG, StandardCharsets.UTF_8);
+            }
+            String content = Files.readString(path, StandardCharsets.UTF_8);
+            parseProperties(content, props);
+        } catch (IOException ignored) {
+            // Fall back to safe defaults if config dir is read-only or unavailable in tests
+            parseProperties(DEFAULT_CONFIG, props);
+        }
+        return new RattleConfig(props);
+    }
+
+    /**
+     * Parses a Java .properties text block (comments, key=value / key:value) into {@code out}.
+     */
+    public static void parseProperties(String text, Map<String, String> out) {
+        String[] lines = text.split("\\r?\\n");
+        for (String rawLine : lines) {
+            String line = rawLine.trim();
+            if (line.isEmpty() || line.startsWith("#") || line.startsWith("!")) {
+                continue;
+            }
+            int sep = -1;
+            for (int i = 0; i < line.length(); i++) {
+                char c = line.charAt(i);
+                if (c == '=' || c == ':') {
+                    sep = i;
+                    break;
+                }
+            }
+            if (sep > 0) {
+                String key = line.substring(0, sep).trim();
+                String val = line.substring(sep + 1).trim();
+                out.put(key, val);
+            }
+        }
+    }
+
+    private static boolean parseBool(Map<String, String> props, String key, boolean fallback) {
+        String val = props.get(key);
+        if (val == null) {
+            return fallback;
+        }
+        if ("true".equalsIgnoreCase(val)) {
+            return true;
+        }
+        if ("false".equalsIgnoreCase(val)) {
+            return false;
+        }
+        return fallback;
+    }
+}
