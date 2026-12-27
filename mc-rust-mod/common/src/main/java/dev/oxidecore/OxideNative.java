@@ -37,9 +37,14 @@ public final class OxideNative {
     public static final AtomicLong STAT_REGION_INFLATE_CALLS = new AtomicLong();
     public static final AtomicLong STAT_REGION_DEFLATE_CALLS = new AtomicLong();
     public static final AtomicLong STAT_MIPMAP_LEVELS = new AtomicLong();
+    public static final AtomicLong STAT_EXPLOSIONS_ACCEL = new AtomicLong();
+    public static final AtomicLong STAT_EXPLOSION_EXPOSURES_ACCEL = new AtomicLong();
+    public static final AtomicLong STAT_NOISE_BATCH_POINTS = new AtomicLong();
+    public static final AtomicLong STAT_NBT_GZIP_OPS = new AtomicLong();
 
     private static volatile boolean loadAttempted = false;
     private static volatile boolean available = false;
+    private static volatile boolean v02NativeReady = false;
     private static volatile int cpuFeatures = 0;
     private static volatile String statusMessage = "Not initialized";
 
@@ -51,6 +56,13 @@ public final class OxideNative {
             ensureLoaded();
         }
         return available;
+    }
+
+    public static boolean isV02Available() {
+        if (!loadAttempted) {
+            ensureLoaded();
+        }
+        return available && v02NativeReady;
     }
 
     public static int getCpuFeatures() {
@@ -114,10 +126,19 @@ public final class OxideNative {
 
             cpuFeatures = nativeCpuFeatures();
             available = true;
+            try {
+                v02NativeReady = nativeGzipCompressBound(0) > 0;
+            } catch (UnsatisfiedLinkError e) {
+                v02NativeReady = false;
+                OxideCore.LOGGER.info(
+                        "OxideCore v0.2 native symbols not found in loaded binary; "
+                                + "v0.2 subsystems (explosions/noise/gzip NBT) using vanilla Java fallback.");
+            }
             statusMessage = formatStatus(cpuFeatures);
-            OxideCore.LOGGER.info("OxideCore native engine active: {}", statusMessage);
+            OxideCore.LOGGER.info("OxideCore native engine active: {} (v0.2={})", statusMessage, v02NativeReady);
         } catch (Throwable t) {
             available = false;
+            v02NativeReady = false;
             cpuFeatures = 0;
             statusMessage = "Java Fallback";
             OxideCore.LOGGER.info("OxideCore native library unavailable ({}: {}); using vanilla Java fallback.",
@@ -246,6 +267,132 @@ public final class OxideNative {
         return nativeMipmapDownsample(srcPtr, srcW, srcH, dstPtr, dstW, dstH, hasAlpha, pow22);
     }
 
+    /* ---- Safe public Java wrappers (v0.2 subsystems) ---- */
+
+    public static int explosionRaycast(
+            float[] resistGrid,
+            int originX, int originY, int originZ,
+            int sideX, int sideY, int sideZ,
+            int minBuildY, int maxBuildY,
+            double expX, double expY, double expZ,
+            float[] rayStrengths1352,
+            int[] outPackedOffsets) {
+        if (!isV02Available() || resistGrid == null || rayStrengths1352 == null || outPackedOffsets == null
+                || sideX <= 0 || sideY <= 0 || sideZ <= 0 || rayStrengths1352.length < 1352) {
+            return ERR_INVALID_ARGS;
+        }
+        return nativeExplosionRaycast(
+                resistGrid, originX, originY, originZ,
+                sideX, sideY, sideZ, minBuildY, maxBuildY,
+                expX, expY, expZ, rayStrengths1352, outPackedOffsets);
+    }
+
+    public static int explosionEntityExposureBatch(
+            byte[] cellKindGrid,
+            int originX, int originY, int originZ,
+            int sideX, int sideY, int sideZ,
+            double expX, double expY, double expZ,
+            double[] entityAabbs6, int entityCount,
+            float[] outExposures) {
+        if (!isV02Available() || cellKindGrid == null || entityAabbs6 == null || outExposures == null
+                || sideX <= 0 || sideY <= 0 || sideZ <= 0
+                || entityCount <= 0 || entityAabbs6.length < entityCount * 6 || outExposures.length < entityCount) {
+            return ERR_INVALID_ARGS;
+        }
+        return nativeExplosionEntityExposureBatch(
+                cellKindGrid, originX, originY, originZ,
+                sideX, sideY, sideZ, expX, expY, expZ,
+                entityAabbs6, entityCount, outExposures);
+    }
+
+    public static long noiseCreatePerlin(
+            byte[] permsFlat,
+            double[] xos, double[] yos, double[] zos,
+            double[] amps, double[] freqs, double[] valueFactors,
+            int octaveCount) {
+        if (!isV02Available() || permsFlat == null || xos == null || yos == null || zos == null
+                || amps == null || freqs == null || valueFactors == null
+                || octaveCount <= 0
+                || permsFlat.length < octaveCount * 256
+                || xos.length < octaveCount || yos.length < octaveCount || zos.length < octaveCount
+                || amps.length < octaveCount || freqs.length < octaveCount || valueFactors.length < octaveCount) {
+            return 0L;
+        }
+        return nativeNoiseCreatePerlin(permsFlat, xos, yos, zos, amps, freqs, valueFactors, octaveCount);
+    }
+
+    public static void noiseFree(long handle) {
+        if (handle != 0L && available && v02NativeReady) {
+            nativeNoiseFree(handle);
+        }
+    }
+
+    public static int noiseEvalPerlinBatch(
+            long handle,
+            double[] xs, double[] ys, double[] zs,
+            int count, double[] out) {
+        if (!isV02Available() || handle == 0L || xs == null || ys == null || zs == null || out == null
+                || count <= 0 || xs.length < count || ys.length < count || zs.length < count || out.length < count) {
+            return ERR_INVALID_ARGS;
+        }
+        return nativeNoiseEvalPerlinBatch(handle, xs, ys, zs, count, out);
+    }
+
+    public static int noiseEvalNormalBatch(
+            long firstHandle, long secondHandle, double valueFactor,
+            double[] xs, double[] ys, double[] zs,
+            int count, double[] out) {
+        if (!isV02Available() || firstHandle == 0L || secondHandle == 0L
+                || xs == null || ys == null || zs == null || out == null
+                || count <= 0 || xs.length < count || ys.length < count || zs.length < count || out.length < count) {
+            return ERR_INVALID_ARGS;
+        }
+        return nativeNoiseEvalNormalBatch(firstHandle, secondHandle, valueFactor, xs, ys, zs, count, out);
+    }
+
+    public static int noiseEvalBlendedBatch(
+            long minLimitHandle, long maxLimitHandle, long mainHandle,
+            double xzMultiplier, double yMultiplier,
+            double xzFactor, double yFactor, double smearScaleMultiplier,
+            int[] blockXs, int[] blockYs, int[] blockZs,
+            int count, double[] out) {
+        if (!isV02Available() || minLimitHandle == 0L || maxLimitHandle == 0L || mainHandle == 0L
+                || blockXs == null || blockYs == null || blockZs == null || out == null
+                || count <= 0 || blockXs.length < count || blockYs.length < count
+                || blockZs.length < count || out.length < count) {
+            return ERR_INVALID_ARGS;
+        }
+        return nativeNoiseEvalBlendedBatch(
+                minLimitHandle, maxLimitHandle, mainHandle,
+                xzMultiplier, yMultiplier, xzFactor, yFactor, smearScaleMultiplier,
+                blockXs, blockYs, blockZs, count, out);
+    }
+
+    public static int gzipCompressBound(int srcLen) {
+        if (!isV02Available() || srcLen < 0) {
+            return ERR_INVALID_ARGS;
+        }
+        return nativeGzipCompressBound(srcLen);
+    }
+
+    public static int gzipInflateArray(
+            byte[] src, int srcOff, int srcLen,
+            byte[] dst, int dstOff, int dstCap) {
+        if (!isV02Available() || src == null || dst == null) {
+            return ERR_INVALID_ARGS;
+        }
+        return nativeGzipInflateArray(src, srcOff, srcLen, dst, dstOff, dstCap);
+    }
+
+    public static int gzipDeflateArray(
+            byte[] src, int srcOff, int srcLen,
+            byte[] dst, int dstOff, int dstCap, int level) {
+        if (!isV02Available() || src == null || dst == null) {
+            return ERR_INVALID_ARGS;
+        }
+        return nativeGzipDeflateArray(src, srcOff, srcLen, dst, dstOff, dstCap, clampLevel(level));
+    }
+
     private static int clampLevel(int level) {
         if (level < OxideConfig.MIN_COMPRESSION_LEVEL) {
             return OxideConfig.MIN_COMPRESSION_LEVEL;
@@ -256,7 +403,7 @@ public final class OxideNative {
         return level;
     }
 
-    /* ---- Exact 12 JNI native declarations (byte-for-byte contract with oxide-native) ---- */
+    /* ---- Exact 12 JNI native declarations (v0.1, UNCHANGED) ---- */
 
     private static native int nativeCpuFeatures();
     private static native int nativeZlibInflateDirect(ByteBuffer src, int srcOff, int srcLen, ByteBuffer dst, int dstOff, int dstCap);
@@ -270,4 +417,61 @@ public final class OxideNative {
     private static native int nativeAesCfb8ProcessArray(long handle, byte[] src, int srcOff, byte[] dst, int dstOff, int len);
     private static native int nativeMipmapHasTransparent(long pixelsPtr, int width, int height);
     private static native int nativeMipmapDownsample(long srcPtr, int srcW, int srcH, long dstPtr, int dstW, int dstH, boolean hasAlpha, float[] pow22);
+
+    /* ---- Exact 10 JNI native declarations (v0.2, byte-for-byte contract with oxide-native) ---- */
+
+    // ---- Explosion Engine ----
+    private static native int nativeExplosionRaycast(
+            float[] resistGrid,
+            int originX, int originY, int originZ,
+            int sideX, int sideY, int sideZ,
+            int minBuildY, int maxBuildY,
+            double expX, double expY, double expZ,
+            float[] rayStrengths1352,
+            int[] outPackedOffsets);
+
+    private static native int nativeExplosionEntityExposureBatch(
+            byte[] cellKindGrid,
+            int originX, int originY, int originZ,
+            int sideX, int sideY, int sideZ,
+            double expX, double expY, double expZ,
+            double[] entityAabbs6, int entityCount,
+            float[] outExposures);
+
+    // ---- Worldgen Noise Batch Engine ----
+    private static native long nativeNoiseCreatePerlin(
+            byte[] permsFlat,
+            double[] xos, double[] yos, double[] zos,
+            double[] amps, double[] freqs, double[] valueFactors,
+            int octaveCount);
+
+    private static native void nativeNoiseFree(long handle);
+
+    private static native int nativeNoiseEvalPerlinBatch(
+            long handle,
+            double[] xs, double[] ys, double[] zs,
+            int count, double[] out);
+
+    private static native int nativeNoiseEvalNormalBatch(
+            long firstHandle, long secondHandle, double valueFactor,
+            double[] xs, double[] ys, double[] zs,
+            int count, double[] out);
+
+    private static native int nativeNoiseEvalBlendedBatch(
+            long minLimitHandle, long maxLimitHandle, long mainHandle,
+            double xzMultiplier, double yMultiplier,
+            double xzFactor, double yFactor, double smearScaleMultiplier,
+            int[] blockXs, int[] blockYs, int[] blockZs,
+            int count, double[] out);
+
+    // ---- Gzip NBT Codec ----
+    private static native int nativeGzipCompressBound(int srcLen);
+
+    private static native int nativeGzipInflateArray(
+            byte[] src, int srcOff, int srcLen,
+            byte[] dst, int dstOff, int dstCap);
+
+    private static native int nativeGzipDeflateArray(
+            byte[] src, int srcOff, int srcLen,
+            byte[] dst, int dstOff, int dstCap, int level);
 }

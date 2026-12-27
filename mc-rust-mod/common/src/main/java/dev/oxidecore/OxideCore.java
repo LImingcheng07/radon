@@ -30,7 +30,7 @@ public final class OxideCore {
             LOGGER.info("{} is disabled via config/oxidecore.properties; using vanilla Java paths.", MOD_NAME);
         }
         Runtime.getRuntime().addShutdownHook(new Thread(() ->
-                LOGGER.info("{} stats on exit [{}]: zlib={}/{}, aes={}KB, region={}/{}, mip={}",
+                LOGGER.info("{} stats on exit [{}]: zlib={}/{}, aes={}KB, region={}/{}, mip={}, exp={}/{}, noise={}, nbt={}",
                         MOD_NAME,
                         OxideNative.getStatusSummary(),
                         OxideNative.STAT_ZLIB_INFLATE_CALLS.get(),
@@ -38,7 +38,11 @@ public final class OxideCore {
                         OxideNative.STAT_AES_BYTES.get() / 1024L,
                         OxideNative.STAT_REGION_INFLATE_CALLS.get(),
                         OxideNative.STAT_REGION_DEFLATE_CALLS.get(),
-                        OxideNative.STAT_MIPMAP_LEVELS.get()),
+                        OxideNative.STAT_MIPMAP_LEVELS.get(),
+                        OxideNative.STAT_EXPLOSIONS_ACCEL.get(),
+                        OxideNative.STAT_EXPLOSION_EXPOSURES_ACCEL.get(),
+                        OxideNative.STAT_NOISE_BATCH_POINTS.get(),
+                        OxideNative.STAT_NBT_GZIP_OPS.get()),
                 "OxideCore-ShutdownStats"));
     }
 }

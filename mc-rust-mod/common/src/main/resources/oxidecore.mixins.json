@@ -9,7 +9,18 @@
     "CompressionEncoderMixin",
     "CryptMixin",
     "CipherBaseMixin",
-    "RegionFileVersionMixin"
+    "RegionFileVersionMixin",
+    "EntityBasedExplosionDamageCalculatorAccessor",
+    "ExplosionMixin",
+    "ImprovedNoiseAccessor",
+    "PerlinNoiseAccessor",
+    "NormalNoiseAccessor",
+    "BlendedNoiseAccessor",
+    "DensityFunctionsNoiseMixin",
+    "DensityFunctionsShiftedNoiseMixin",
+    "NoiseChunkMixin",
+    "NoiseChunkSliceProviderMixin",
+    "NbtIoMixin"
   ],
   "client": [
     "NativeImageAccessor",
