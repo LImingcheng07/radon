@@ -16,7 +16,7 @@ Fabric API is optional. On clients, press F3 to see the selected backend and the
 ## Changes in 0.3.0
 
 - `Heightmap.primeHeightmaps` scans non-air chunk sections top-down with a per-section opaque-mask LUT, using the Rattle PROVED `horizon_rattle_unpack_scan_u4_section_heights` kernel on Linux x86-64 and an AVX2 `vpshufb` + zero-plane fast-skip parity kernel on Windows/fallback (plus 1–8-bit generic native scan and zero-bit single-value fast path). Automatically yields to Lithium and C2ME heightmap mixins.
-- `FriendlyByteBuf` bulk `writeLongArray`, `readLongArray`, `writeVarIntArray`, and `readVarIntArray` (length >= 16) use native AVX2 `vpshufb` 64-bit byte-swapping and bulk Minecraft VarInt codecs across heap, direct `ByteBuffer`, and composite buffers, with optional `libhorizon_rattle_mc_wire.so` dispatch on Linux. All limit, overflow, and truncation paths preserve `readerIndex` and fall back to vanilla for exact exception parity.
+- `FriendlyByteBuf` bulk `writeLongArray`, `readLongArray`, `writeVarIntArray`, and `readVarIntArray` (length >= 16) use native AVX2 `vpshufb` 64-bit byte-swapping and bulk Minecraft VarInt codecs across heap, direct `ByteBuffer`, and composite buffers, dispatching to the bundled Rattle PROVED `libhorizon_rattle_mc_wire.so` on Linux x86-64. Read-only direct buffers are rejected before JNI, aliasing in-place calls bypass Rust/Rattle slice-overlap paths safely, and all limit, overflow, and truncation paths preserve `readerIndex` and fall back to vanilla for exact exception parity.
 - `SimpleBitStorage.getAll(IntConsumer)` unpacks 1–8-bit storages (`size >= 64`) into a re-entrant-safe per-thread scratch buffer; nested `getAll` calls safely yield to vanilla without clobbering outer state.
 
 ## Changes in 0.2.0
@@ -48,7 +48,7 @@ enable_debug_hud=true
 
 Both JARs contain the Windows x86-64 DLL and Linux x86-64 JNI library. The SIMD paths require AVX, AVX2, BMI1, BMI2, OSXSAVE and enabled XMM/YMM state. The Linux shim checks these before loading any Rattle libraries. A VM masking either BMI extension uses scalar C. If JNI cannot load, the hooks use their Java or vanilla paths.
 
-On Linux, the shim checks the exported `*_is_proved()` flag for each Rattle library. All five proved libraries are bundled under `common/src/main/resources/natives/linux-x86_64/`: `libhorizon_rattle_nibble.so`, `libhorizon_rattle_pack.so`, `libhorizon_rattle_unpack.so` (including `scan_u4_section_heights`), `libhorizon_rattle_light_closest.so`, and `libhorizon_rattle_mc_storage.so`, with optional `libhorizon_rattle_mc_wire.so` dispatch when bundled. Proofs apply to the Rattle sources and generated C wrappers (`Axioms: none`). The JNI shim, C fallback implementations and Java integration are tested separately.
+On Linux, the shim checks the exported `*_is_proved()` flag for each Rattle library. All six proved libraries are bundled under `common/src/main/resources/natives/linux-x86_64/`: `libhorizon_rattle_nibble.so`, `libhorizon_rattle_pack.so`, `libhorizon_rattle_unpack.so` (including `scan_u4_section_heights`), `libhorizon_rattle_light_closest.so`, `libhorizon_rattle_mc_storage.so`, and `libhorizon_rattle_mc_wire.so`. Proofs apply to the Rattle sources and generated C wrappers (`Axioms: none`). The JNI shim, C fallback implementations and Java integration are tested separately.
 
 ## Build and test
 

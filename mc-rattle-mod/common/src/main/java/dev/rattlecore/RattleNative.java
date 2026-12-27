@@ -310,7 +310,7 @@ public final class RattleNative {
     }
 
     public static int bswapLongsToDirectBytes(long[] src, int srcOff, int count, ByteBuffer dst, int dstOff) {
-        if (isAvailable() && dst != null && dst.isDirect()) {
+        if (isAvailable() && dst != null && dst.isDirect() && !dst.isReadOnly()) {
             return nativeBswapLongsToDirectBytes(src, srcOff, count, dst, dstOff);
         }
         return -1;
@@ -338,7 +338,7 @@ public final class RattleNative {
     }
 
     public static int encodeVarIntSliceDirect(int[] src, int srcOff, int count, ByteBuffer dst, int dstOff, int dstLen) {
-        if (isAvailable() && dst != null && dst.isDirect()) {
+        if (isAvailable() && dst != null && dst.isDirect() && !dst.isReadOnly()) {
             return nativeEncodeVarIntSliceDirect(src, srcOff, count, dst, dstOff, dstLen);
         }
         return -1;

@@ -143,7 +143,12 @@ fn reference_visible(grid: &Grid, kinds: &[u8], from: Point, to: Point) -> Optio
     for (_, axis, step) in events {
         match kinds[grid.local(cell)?.1] {
             0 => cell[axis] += step,
-            1 => return Some(false),
+            1 => {
+                if voxel_block_clip(cell, from, to) {
+                    return Some(false);
+                }
+                cell[axis] += step;
+            }
             _ => return None,
         }
     }
@@ -227,5 +232,34 @@ fn exposures_inside_hit_partial_escape_and_mixed() {
     assert_eq!(
         grid.exposure(&cells, center, &[0., 0., 0., f64::INFINITY, 0., 0.]),
         None
+    );
+}
+
+#[test]
+fn floor_standing_entity_and_short_ray_match_voxel_shape_clip() {
+    // Entity standing on solid floor y = 63 (AABB minY = 64.0) with explosion at y = 64.5.
+    // lerp(-1e-7, 64.0, 64.5) starts DDA in y = 63 (solid stone), which Shapes.block().clip
+    // MUST treat as a MISS because the ray starts on the top face pointing upward.
+    let grid = Grid::new([0, 62, 0], [8, 6, 8]).unwrap();
+    let mut cells = vec![0u8; grid.volume()];
+    for z in 0..8 {
+        for x in 0..8 {
+            cells[grid.local([x, 63, z]).unwrap().1] = 1;
+        }
+    }
+    let center = [3.5, 64.5, 3.5];
+    let floor_entity = [4.2, 64.0, 3.2, 4.8, 65.8, 3.8];
+    assert_eq!(grid.exposure(&cells, center, &floor_entity), Some(1.0));
+
+    // Ray shorter than sqrt(1e-7) inside a solid block MUST miss (VoxelShape.clip returns null).
+    let solid = vec![1u8; grid.volume()];
+    assert_eq!(
+        grid.visible(&solid, [3.5, 63.5, 3.5], [3.5 + 1.0e-4, 63.5, 3.5]),
+        Some(true)
+    );
+    // Ray longer than sqrt(1e-7) inside a solid block MUST hit.
+    assert_eq!(
+        grid.visible(&solid, [3.5, 63.5, 3.5], [3.5 + 1.0e-3, 63.5, 3.5]),
+        Some(false)
     );
 }

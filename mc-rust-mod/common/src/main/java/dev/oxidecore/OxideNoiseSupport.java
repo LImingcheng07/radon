@@ -1,6 +1,7 @@
 package dev.oxidecore;
 
 import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.synth.BlendedNoise;
 import net.minecraft.world.level.levelgen.synth.NormalNoise;
 
@@ -32,7 +33,7 @@ public final class OxideNoiseSupport {
             double[] array,
             DensityFunction.ContextProvider provider) {
         int count = array.length;
-        if (count < 16 || !OxideNative.isV02Available()) {
+        if (count < 16 || provider instanceof NoiseChunk || !OxideNative.isV02Available()) {
             return false;
         }
         NormalNoise normalNoise = holder.noise();
@@ -86,6 +87,11 @@ public final class OxideNoiseSupport {
     /**
      * Evaluates a {@link DensityFunctions.ShiftedNoise} batch natively when eligible.
      *
+     * <p>Executes a single {@code provider.forIndex(i)} pass calling {@code shiftX/Y/Z.compute(ctx)}
+     * in exact vanilla order so {@code NoiseChunk.interpolationCounter}, {@code CacheOnce}, and
+     * {@code Cache2D} state remain 100% bit-identical to vanilla, then runs one SIMD batch call
+     * for the stateless {@code NormalNoise} evaluation.
+     *
      * @return {@code true} if {@code array} was fully populated (caller should cancel vanilla);
      *         {@code false} if caller should fall through to vanilla untouched.
      */
@@ -99,7 +105,7 @@ public final class OxideNoiseSupport {
             double[] array,
             DensityFunction.ContextProvider provider) {
         int count = array.length;
-        if (count < 16 || !OxideNative.isV02Available()) {
+        if (count < 16 || provider instanceof NoiseChunk || !OxideNative.isV02Available()) {
             return false;
         }
         NormalNoise normalNoise = holder.noise();
@@ -119,25 +125,15 @@ public final class OxideNoiseSupport {
 
         try {
             slot.ensureDoubleCapacity(count);
-            slot.ensureExactShiftCapacity(count);
-            double[] sx = slot.sx;
-            double[] sy = slot.sy;
-            double[] sz = slot.sz;
             double[] xs = slot.xs;
             double[] ys = slot.ys;
             double[] zs = slot.zs;
 
-            // Nested shiftX/Y/Z.fillArray calls may acquire deeper slots from this thread's pool;
-            // sx/sy/sz have exact length == count so fillArray implementations match array.length.
-            shiftX.fillArray(sx, provider);
-            shiftY.fillArray(sy, provider);
-            shiftZ.fillArray(sz, provider);
-
             for (int i = 0; i < count; i++) {
                 DensityFunction.FunctionContext ctx = provider.forIndex(i);
-                xs[i] = (double) ctx.blockX() * xzScale + sx[i];
-                ys[i] = (double) ctx.blockY() * yScale + sy[i];
-                zs[i] = (double) ctx.blockZ() * xzScale + sz[i];
+                xs[i] = (double) ctx.blockX() * xzScale + shiftX.compute(ctx);
+                ys[i] = (double) ctx.blockY() * yScale + shiftY.compute(ctx);
+                zs[i] = (double) ctx.blockZ() * xzScale + shiftZ.compute(ctx);
             }
 
             int rc = OxideNative.noiseEvalNormalBatch(
@@ -291,6 +287,182 @@ public final class OxideNoiseSupport {
         }
     }
 
+    /**
+     * Returns {@code true} iff {@code fn} is a direct, pure, stateless noise leaf
+     * ({@code DensityFunctions$Noise} via {@link OxideNoiseLeaf} or {@link BlendedNoise})
+     * with zero child density functions and zero {@code NoiseChunk} / cache state interaction.
+     */
+    public static boolean isPureLeafNoise(DensityFunction fn) {
+        return fn instanceof OxideNoiseLeaf || fn instanceof BlendedNoise;
+    }
+
+    /**
+     * Batch-accelerates {@code DensityFunctions$RangeChoice.fillArray} ONLY when
+     * {@code whenInRange} or {@code whenOutOfRange} is a direct pure stateless leaf.
+     *
+     * <p>Executes {@code input.fillArray} followed by ONE exact vanilla {@code 0..count-1} pass
+     * calling {@code provider.forIndex(i)} once per index; non-leaf branches execute immediately
+     * at index {@code i} with exact vanilla counter/cache state, while pure-leaf coordinates are
+     * gathered and evaluated in a single 0-ULP AVX2 batch call.
+     */
+    public static boolean fillRangeChoicePureLeaf(
+            DensityFunction input,
+            double minInclusive,
+            double maxExclusive,
+            DensityFunction whenInRange,
+            DensityFunction whenOutOfRange,
+            double[] array,
+            DensityFunction.ContextProvider provider) {
+        int count = array.length;
+        if (count < 8 || provider instanceof NoiseChunk || !OxideNative.isV02Available()) {
+            return false;
+        }
+        boolean inLeaf = isPureLeafNoise(whenInRange);
+        boolean outLeaf = isPureLeafNoise(whenOutOfRange);
+        if (!inLeaf && !outLeaf) {
+            return false;
+        }
+        // Only handle the single-leaf case cleanly (in vanilla RangeChoice, one branch is always a constant/subtree)
+        if (inLeaf && outLeaf) {
+            return false;
+        }
+
+        DensityFunction leafFn = inLeaf ? whenInRange : whenOutOfRange;
+        NormalNoise normalNoise = null;
+        OxideNoiseRegistry.NormalHandles normalHandles = null;
+        double xzScale = 0.0;
+        double yScale = 0.0;
+        BlendedNoise blended = null;
+        OxideNoiseRegistry.BlendedHandles blendedHandles = null;
+
+        if (leafFn instanceof OxideNoiseLeaf leaf) {
+            normalNoise = leaf.oxidecore$noiseHolder().noise();
+            if (normalNoise == null) {
+                return false;
+            }
+            normalHandles = OxideNoiseRegistry.getNormalHandles(normalNoise);
+            if (normalHandles == null) {
+                return false;
+            }
+            xzScale = leaf.oxidecore$xzScale();
+            yScale = leaf.oxidecore$yScale();
+        } else if (leafFn instanceof BlendedNoise bn) {
+            blended = bn;
+            blendedHandles = OxideNoiseRegistry.getBlendedHandles(bn);
+            if (blendedHandles == null) {
+                return false;
+            }
+        } else {
+            return false;
+        }
+
+        ScratchPool pool = POOL.get();
+        ScratchSlot slot = pool.acquire();
+        if (slot == null) {
+            return false;
+        }
+
+        try {
+            input.fillArray(array, provider);
+            slot.ensureLeafGatherCapacity(count);
+            int[] idxs = slot.leafIndices;
+            double[] outVals = slot.leafOut;
+            int m = 0;
+
+            if (normalHandles != null) {
+                slot.ensureDoubleCapacity(count);
+                double[] xs = slot.xs;
+                double[] ys = slot.ys;
+                double[] zs = slot.zs;
+                for (int i = 0; i < count; i++) {
+                    double d0 = array[i];
+                    boolean inRange = d0 >= minInclusive && d0 < maxExclusive;
+                    DensityFunction.FunctionContext ctx = provider.forIndex(i);
+                    if (inRange == inLeaf) {
+                        idxs[m] = i;
+                        xs[m] = (double) ctx.blockX() * xzScale;
+                        ys[m] = (double) ctx.blockY() * yScale;
+                        zs[m] = (double) ctx.blockZ() * xzScale;
+                        m++;
+                    } else {
+                        array[i] = (inRange ? whenInRange : whenOutOfRange).compute(ctx);
+                    }
+                }
+                if (m >= 4) {
+                    int rc = OxideNative.noiseEvalNormalBatch(
+                            normalHandles.first().rawHandle(),
+                            normalHandles.second().rawHandle(),
+                            normalHandles.valueFactor(),
+                            xs, ys, zs, m, outVals);
+                    Reference.reachabilityFence(normalHandles);
+                    if (rc >= 0) {
+                        OxideNative.STAT_NOISE_BATCH_POINTS.addAndGet(m);
+                        for (int k = 0; k < m; k++) {
+                            array[idxs[k]] = outVals[k];
+                        }
+                    } else {
+                        for (int k = 0; k < m; k++) {
+                            array[idxs[k]] = normalNoise.getValue(xs[k], ys[k], zs[k]);
+                        }
+                    }
+                } else {
+                    for (int k = 0; k < m; k++) {
+                        array[idxs[k]] = normalNoise.getValue(xs[k], ys[k], zs[k]);
+                    }
+                }
+            } else {
+                slot.ensureIntCapacity(count);
+                int[] bxs = slot.bxs;
+                int[] bys = slot.bys;
+                int[] bzs = slot.bzs;
+                for (int i = 0; i < count; i++) {
+                    double d0 = array[i];
+                    boolean inRange = d0 >= minInclusive && d0 < maxExclusive;
+                    DensityFunction.FunctionContext ctx = provider.forIndex(i);
+                    if (inRange == inLeaf) {
+                        idxs[m] = i;
+                        bxs[m] = ctx.blockX();
+                        bys[m] = ctx.blockY();
+                        bzs[m] = ctx.blockZ();
+                        m++;
+                    } else {
+                        array[i] = (inRange ? whenInRange : whenOutOfRange).compute(ctx);
+                    }
+                }
+                if (m >= 4) {
+                    int rc = OxideNative.noiseEvalBlendedBatch(
+                            blendedHandles.minLimit().rawHandle(),
+                            blendedHandles.maxLimit().rawHandle(),
+                            blendedHandles.main().rawHandle(),
+                            blendedHandles.xzMultiplier(),
+                            blendedHandles.yMultiplier(),
+                            blendedHandles.xzFactor(),
+                            blendedHandles.yFactor(),
+                            blendedHandles.smearScaleMultiplier(),
+                            bxs, bys, bzs, m, outVals);
+                    Reference.reachabilityFence(blendedHandles);
+                    if (rc >= 0) {
+                        OxideNative.STAT_NOISE_BATCH_POINTS.addAndGet(m);
+                        for (int k = 0; k < m; k++) {
+                            array[idxs[k]] = outVals[k];
+                        }
+                    } else {
+                        for (int k = 0; k < m; k++) {
+                            array[idxs[k]] = blended.compute(new DensityFunction.SinglePointContext(bxs[k], bys[k], bzs[k]));
+                        }
+                    }
+                } else {
+                    for (int k = 0; k < m; k++) {
+                        array[idxs[k]] = blended.compute(new DensityFunction.SinglePointContext(bxs[k], bys[k], bzs[k]));
+                    }
+                }
+            }
+            return true;
+        } finally {
+            pool.release();
+        }
+    }
+
     private static final class ScratchPool {
         private final ScratchSlot[] slots = new ScratchSlot[POOL_DEPTH];
         private int depth = 0;
@@ -319,13 +491,11 @@ public final class OxideNoiseSupport {
         double[] xs = new double[INITIAL_CAPACITY];
         double[] ys = new double[INITIAL_CAPACITY];
         double[] zs = new double[INITIAL_CAPACITY];
-        int shiftLen = 0;
-        double[] sx;
-        double[] sy;
-        double[] sz;
         int[] bxs = new int[INITIAL_CAPACITY];
         int[] bys = new int[INITIAL_CAPACITY];
         int[] bzs = new int[INITIAL_CAPACITY];
+        int[] leafIndices = new int[INITIAL_CAPACITY];
+        double[] leafOut = new double[INITIAL_CAPACITY];
 
         void ensureDoubleCapacity(int n) {
             if (this.xs.length < n) {
@@ -336,21 +506,20 @@ public final class OxideNoiseSupport {
             }
         }
 
-        void ensureExactShiftCapacity(int n) {
-            if (this.shiftLen != n) {
-                this.sx = new double[n];
-                this.sy = new double[n];
-                this.sz = new double[n];
-                this.shiftLen = n;
-            }
-        }
-
         void ensureIntCapacity(int n) {
             if (this.bxs.length < n) {
                 int cap = Math.max(n, this.bxs.length * 2);
                 this.bxs = new int[cap];
                 this.bys = new int[cap];
                 this.bzs = new int[cap];
+            }
+        }
+
+        void ensureLeafGatherCapacity(int n) {
+            if (this.leafIndices.length < n) {
+                int cap = Math.max(n, this.leafIndices.length * 2);
+                this.leafIndices = new int[cap];
+                this.leafOut = new double[cap];
             }
         }
     }

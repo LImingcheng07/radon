@@ -113,10 +113,8 @@ public final class OxideExplosionSupport {
 
         public LevelChunk[] chunkCache = new LevelChunk[64];
         public final ArrayList<Entity> candidates = new ArrayList<>(32);
-        public double[] candDistFactor = new double[32];
-        public double[] candDirX = new double[32];
-        public double[] candDirY = new double[32];
-        public double[] candDirZ = new double[32];
+        public int[] entityToBatchSlot = new int[64];
+        public final BlockPos.MutableBlockPos mutablePos = new BlockPos.MutableBlockPos();
 
         public void ensureRaycastCapacity(int totalCells) {
             if (this.resistGrid.length < totalCells) {
@@ -139,16 +137,16 @@ public final class OxideExplosionSupport {
             }
         }
 
-        public void ensureCandidateCapacity(int n) {
-            if (this.candDistFactor.length < n) {
-                int next = Math.max(n, this.candDistFactor.length * 2);
-                this.candDistFactor = new double[next];
-                this.candDirX = new double[next];
-                this.candDirY = new double[next];
-                this.candDirZ = new double[next];
+        public void ensureEntityMappingCapacity(int entityCount) {
+            if (this.entityToBatchSlot.length < entityCount) {
+                int next = Math.max(entityCount, this.entityToBatchSlot.length * 2);
+                this.entityToBatchSlot = new int[next];
             }
-            if (this.entityAabbs.length < n * 6) {
-                int next = Math.max(n, this.entityExposures.length * 2);
+        }
+
+        public void ensureBatchCapacity(int batchCount) {
+            if (this.entityAabbs.length < batchCount * 6) {
+                int next = Math.max(batchCount, this.entityExposures.length * 2);
                 this.entityAabbs = new double[next * 6];
                 this.entityExposures = new float[next];
             }

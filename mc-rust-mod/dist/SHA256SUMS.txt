@@ -1,2 +1,2 @@
-8ec3a5c7e55785eb3234322f2f680d44fbea6d8e18b8b8a8df420b19e5c3934d  oxidecore-fabric-1.21.1-0.2.0.jar
-70df0181158138797b966ff8d6cfb1eab984baa2705831b43f89694081a35f3c  oxidecore-neoforge-1.21.1-0.2.0.jar
+50f62fedf16e10c1707a23687efd9e9dff81d2faa3992b3d3b177192a4aa6d8b  oxidecore-fabric-1.21.1-0.2.0.jar
+f9ecaab6ce3fb73510a81a913204d3abeb1b8bc5698a2f0f616e2065a3db23a1  oxidecore-neoforge-1.21.1-0.2.0.jar

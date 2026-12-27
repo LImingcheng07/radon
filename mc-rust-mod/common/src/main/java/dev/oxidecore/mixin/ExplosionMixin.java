@@ -2,6 +2,7 @@ package dev.oxidecore.mixin;
 
 import com.google.common.collect.Sets;
 import dev.oxidecore.OxideExplosionSupport;
+import dev.oxidecore.OxideLoaderHooks;
 import dev.oxidecore.OxideNative;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.core.BlockPos;
@@ -9,6 +10,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.PrimedTnt;
@@ -163,6 +165,7 @@ public abstract class ExplosionMixin {
             maxUsedChunkSlots = cIdx;
 
             // ---- Point of no return: emit GameEvent in exact vanilla order ----
+            Explosion self = (Explosion) (Object) this;
             Vec3 expCenter = new Vec3(this.x, this.y, this.z);
             this.level.gameEvent(this.source, GameEvent.EXPLODE, expCenter);
 
@@ -175,6 +178,8 @@ public abstract class ExplosionMixin {
             int minSecY = SectionPos.blockToSectionCoord(originY);
             int maxSecY = SectionPos.blockToSectionCoord(maxGridY);
             int minSection = this.level.getMinSection();
+            boolean customResistance = OxideLoaderHooks.hasCustomResistanceHook();
+            BlockPos.MutableBlockPos mutablePos = scratch.mutablePos;
 
             cIdx = 0;
             for (int cz = minCz; cz <= maxCz; cz++) {
@@ -207,15 +212,28 @@ public abstract class ExplosionMixin {
                             for (int wz = zStart; wz <= zEnd; wz++) {
                                 int lz = wz & 15;
                                 int rowOff = (dyOff + (wz - originZ)) * sideX - originX;
-                                for (int wx = xStart; wx <= xEnd; wx++) {
-                                    BlockState state = section.getBlockState(wx & 15, ly, lz);
-                                    FluidState fluid = state.getFluidState();
-                                    if (state.isAir() && fluid.isEmpty()) {
-                                        continue;
+                                if (customResistance) {
+                                    for (int wx = xStart; wx <= xEnd; wx++) {
+                                        BlockState state = section.getBlockState(wx & 15, ly, lz);
+                                        FluidState fluid = state.getFluidState();
+                                        if (state.isAir() && fluid.isEmpty()) {
+                                            continue;
+                                        }
+                                        mutablePos.set(wx, wy, wz);
+                                        resistGrid[rowOff + wx] = OxideLoaderHooks.getResistance(
+                                                this.level, mutablePos, state, fluid, self);
                                     }
-                                    resistGrid[rowOff + wx] = Math.max(
-                                            state.getBlock().getExplosionResistance(),
-                                            fluid.getExplosionResistance());
+                                } else {
+                                    for (int wx = xStart; wx <= xEnd; wx++) {
+                                        BlockState state = section.getBlockState(wx & 15, ly, lz);
+                                        FluidState fluid = state.getFluidState();
+                                        if (state.isAir() && fluid.isEmpty()) {
+                                            continue;
+                                        }
+                                        resistGrid[rowOff + wx] = Math.max(
+                                                state.getBlock().getExplosionResistance(),
+                                                fluid.getExplosionResistance());
+                                    }
                                 }
                             }
                         }
@@ -247,21 +265,23 @@ public abstract class ExplosionMixin {
                     packedOffsets);
 
             if (written >= 0) {
-                this.toBlow.ensureCapacity(this.toBlow.size() + written);
+                // Insert into default Sets.newHashSet() in exact first-hit order so toBlow.addAll(set)
+                // preserves 100% identical vanilla HashSet iteration order prior to Util.shuffle().
+                Set<BlockPos> set = Sets.newHashSet();
                 for (int i = 0; i < written; i++) {
                     int packed = packedOffsets[i];
                     int dx = (packed >>> 20) & 0x3FF;
                     int dy = (packed >>> 10) & 0x3FF;
                     int dz = packed & 0x3FF;
-                    this.toBlow.add(new BlockPos(originX + dx, originY + dy, originZ + dz));
+                    set.add(new BlockPos(originX + dx, originY + dy, originZ + dz));
                 }
+                this.toBlow.addAll(set);
             } else {
                 // Native error fallback using already-generated rayStrengths (never double-consumes RNG)
                 oxidecore$vanillaRaycastWithPrecomputedStrengths(rayStrengths);
             }
 
             // ---- Entity damage & knockback loop ----
-            Explosion self = (Explosion) (Object) this;
             float f2 = this.radius * 2.0F;
             int k1 = Mth.floor(this.x - (double) f2 - 1.0);
             int l1 = Mth.floor(this.x + (double) f2 + 1.0);
@@ -271,37 +291,41 @@ public abstract class ExplosionMixin {
             int j1 = Mth.floor(this.z + (double) f2 + 1.0);
             List<Entity> entities = this.level.getEntities(
                     this.source, new AABB((double) k1, (double) i2, (double) j2, (double) l1, (double) i1, (double) j1));
+            OxideLoaderHooks.onExplosionDetonate(this.level, self, entities, f2);
 
             if (!entities.isEmpty()) {
+                int entityCount = entities.size();
                 scratch.candidates.clear();
-                scratch.ensureCandidateCapacity(entities.size());
+                scratch.ensureEntityMappingCapacity(entityCount);
+                int[] entityToBatchSlot = scratch.entityToBatchSlot;
                 int candCount = 0;
-                for (int idx = 0; idx < entities.size(); idx++) {
-                    Entity entity = entities.get(idx);
-                    if (entity.ignoreExplosion(self)) {
-                        continue;
+                if (entityCount >= 2) {
+                    for (int idx = 0; idx < entityCount; idx++) {
+                        Entity entity = entities.get(idx);
+                        entityToBatchSlot[idx] = -1;
+                        if (entity.ignoreExplosion(self)) {
+                            continue;
+                        }
+                        double d11 = Math.sqrt(entity.distanceToSqr(expCenter)) / (double) f2;
+                        if (d11 > 1.0) {
+                            continue;
+                        }
+                        double d5 = entity.getX() - this.x;
+                        double d7 = (entity instanceof PrimedTnt ? entity.getY() : entity.getEyeY()) - this.y;
+                        double d9 = entity.getZ() - this.z;
+                        if (Math.sqrt(d5 * d5 + d7 * d7 + d9 * d9) == 0.0) {
+                            continue;
+                        }
+                        entityToBatchSlot[idx] = candCount++;
+                        scratch.candidates.add(entity);
                     }
-                    double d11 = Math.sqrt(entity.distanceToSqr(expCenter)) / (double) f2;
-                    if (d11 > 1.0) {
-                        continue;
-                    }
-                    double d5 = entity.getX() - this.x;
-                    double d7 = (entity instanceof PrimedTnt ? entity.getY() : entity.getEyeY()) - this.y;
-                    double d9 = entity.getZ() - this.z;
-                    double d12 = Math.sqrt(d5 * d5 + d7 * d7 + d9 * d9);
-                    if (d12 == 0.0) {
-                        continue;
-                    }
-                    scratch.candidates.add(entity);
-                    scratch.candDistFactor[candCount] = d11;
-                    scratch.candDirX[candCount] = d5 / d12;
-                    scratch.candDirY[candCount] = d7 / d12;
-                    scratch.candDirZ[candCount] = d9 / d12;
-                    candCount++;
+                } else {
+                    entityToBatchSlot[0] = -1;
                 }
 
                 boolean batchedExposuresValid = false;
                 if (candCount >= 2) {
+                    scratch.ensureBatchCapacity(candCount);
                     int usedForExposure = oxidecore$computeBatchedExposures(
                             scratch, candCount, minBuildY, maxBuildY, minSection, chunkSource);
                     if (usedForExposure > maxUsedChunkSlots) {
@@ -317,30 +341,57 @@ public abstract class ExplosionMixin {
                     }
                 }
 
-                for (int idx = 0; idx < candCount; idx++) {
-                    Entity entity = scratch.candidates.get(idx);
-                    double d11 = scratch.candDistFactor[idx];
-                    double d5 = scratch.candDirX[idx];
-                    double d7 = scratch.candDirY[idx];
-                    double d9 = scratch.candDirZ[idx];
+                boolean worldOrEntitiesMutated = false;
+                for (int idx = 0; idx < entityCount; idx++) {
+                    Entity entity = entities.get(idx);
+                    if (entity.ignoreExplosion(self)) {
+                        continue;
+                    }
+                    double d11 = Math.sqrt(entity.distanceToSqr(expCenter)) / (double) f2;
+                    if (d11 > 1.0) {
+                        continue;
+                    }
+                    double d5 = entity.getX() - this.x;
+                    double d7 = (entity instanceof PrimedTnt ? entity.getY() : entity.getEyeY()) - this.y;
+                    double d9 = entity.getZ() - this.z;
+                    double d12 = Math.sqrt(d5 * d5 + d7 * d7 + d9 * d9);
+                    if (d12 == 0.0) {
+                        continue;
+                    }
+                    d5 /= d12;
+                    d7 /= d12;
+                    d9 /= d12;
+
                     AABB beforeBox = entity.getBoundingBox();
+                    int slot = (batchedExposuresValid && !worldOrEntitiesMutated) ? entityToBatchSlot[idx] : -1;
+                    boolean canUseBatch = slot >= 0
+                            && scratch.entityExposures[slot] >= 0.0F
+                            && oxidecore$matchesSnapshotBox(beforeBox, scratch.entityAabbs, slot * 6);
 
                     float seen;
-                    if (batchedExposuresValid && scratch.entityExposures[idx] >= 0.0F) {
-                        seen = scratch.entityExposures[idx];
+                    if (canUseBatch) {
+                        seen = scratch.entityExposures[slot];
                         OxideNative.STAT_EXPLOSION_EXPOSURES_ACCEL.incrementAndGet();
                     } else {
                         seen = Explosion.getSeenPercent(expCenter, entity);
                     }
 
+                    // Only vanilla PrimedTnt / ExperienceOrb are guaranteed side-effect-free against
+                    // world blocks and other entities during hurt() / onExplosionHit().
+                    Class<?> entityClass = entity.getClass();
+                    boolean passiveEntity = (entityClass == PrimedTnt.class || entityClass == ExperienceOrb.class);
+
                     if (this.damageCalculator.shouldDamageEntity(self, entity)) {
                         double d1 = (1.0 - d11) * (double) seen;
                         float damage = (float) ((d1 * d1 + d1) / 2.0 * 7.0 * (double) f2 + 1.0);
                         entity.hurt(this.damageSource, damage);
+                        if (!passiveEntity) {
+                            worldOrEntitiesMutated = true;
+                        }
                     }
 
-                    // Reuse precomputed exposure unless entity.hurt() moved/resized its bounding box
-                    float seenForKnockback = entity.getBoundingBox().equals(beforeBox)
+                    // Reuse precomputed exposure ONLY when neither world state nor this entity's AABB changed
+                    float seenForKnockback = (!worldOrEntitiesMutated && entity.getBoundingBox().equals(beforeBox))
                             ? seen
                             : Explosion.getSeenPercent(expCenter, entity);
 
@@ -355,7 +406,11 @@ public abstract class ExplosionMixin {
                     d5 *= d10;
                     d7 *= d10;
                     d9 *= d10;
-                    Vec3 knockbackVec = new Vec3(d5, d7, d9);
+                    Vec3 initialKnockback = new Vec3(d5, d7, d9);
+                    Vec3 knockbackVec = OxideLoaderHooks.getExplosionKnockback(this.level, self, entity, initialKnockback);
+                    if (knockbackVec != initialKnockback) {
+                        worldOrEntitiesMutated = true;
+                    }
                     entity.setDeltaMovement(entity.getDeltaMovement().add(knockbackVec));
                     if (entity instanceof Player player) {
                         if (!player.isSpectator() && (!player.isCreative() || !player.getAbilities().flying)) {
@@ -364,6 +419,9 @@ public abstract class ExplosionMixin {
                     }
 
                     entity.onExplosionHit(this.source);
+                    if (!passiveEntity) {
+                        worldOrEntitiesMutated = true;
+                    }
                 }
             }
 
@@ -516,6 +574,16 @@ public abstract class ExplosionMixin {
                 aabbs, candCount,
                 scratch.entityExposures);
         return rc >= 0 ? cIdx : -(cIdx + 1);
+    }
+
+    @Unique
+    private static boolean oxidecore$matchesSnapshotBox(AABB box, double[] aabbs, int base) {
+        return Double.doubleToRawLongBits(box.minX) == Double.doubleToRawLongBits(aabbs[base])
+                && Double.doubleToRawLongBits(box.minY) == Double.doubleToRawLongBits(aabbs[base + 1])
+                && Double.doubleToRawLongBits(box.minZ) == Double.doubleToRawLongBits(aabbs[base + 2])
+                && Double.doubleToRawLongBits(box.maxX) == Double.doubleToRawLongBits(aabbs[base + 3])
+                && Double.doubleToRawLongBits(box.maxY) == Double.doubleToRawLongBits(aabbs[base + 4])
+                && Double.doubleToRawLongBits(box.maxZ) == Double.doubleToRawLongBits(aabbs[base + 5]);
     }
 
     @Unique

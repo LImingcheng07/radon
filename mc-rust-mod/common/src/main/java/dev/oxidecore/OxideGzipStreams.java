@@ -95,6 +95,7 @@ public final class OxideGzipStreams {
         private DirectByteArrayOutputStream buffer;
         private NonClosingGzipOutputStream streamingOut;
         private boolean closed = false;
+        private boolean failed = false;
 
         OxideGzipOutputStream(OutputStream delegate, int compressionLevel) {
             this.delegate = delegate;
@@ -105,34 +106,49 @@ public final class OxideGzipStreams {
         @Override
         public void write(int b) throws IOException {
             ensureOpen();
-            if (this.streamingOut != null) {
-                this.streamingOut.write(b);
-                return;
-            }
-            this.buffer.write(b);
-            if (this.buffer.size() > MAX_BUFFERED_BYTES) {
-                spillToStreaming();
+            try {
+                if (this.streamingOut != null) {
+                    this.streamingOut.write(b);
+                    return;
+                }
+                this.buffer.write(b);
+                if (this.buffer.size() > MAX_BUFFERED_BYTES) {
+                    spillToStreaming();
+                }
+            } catch (Throwable t) {
+                markFailed();
+                throw t;
             }
         }
 
         @Override
         public void write(byte[] b, int off, int len) throws IOException {
             ensureOpen();
-            if (this.streamingOut != null) {
-                this.streamingOut.write(b, off, len);
-                return;
-            }
-            this.buffer.write(b, off, len);
-            if (this.buffer.size() > MAX_BUFFERED_BYTES) {
-                spillToStreaming();
+            try {
+                if (this.streamingOut != null) {
+                    this.streamingOut.write(b, off, len);
+                    return;
+                }
+                this.buffer.write(b, off, len);
+                if (this.buffer.size() > MAX_BUFFERED_BYTES) {
+                    spillToStreaming();
+                }
+            } catch (Throwable t) {
+                markFailed();
+                throw t;
             }
         }
 
         @Override
         public void flush() throws IOException {
             ensureOpen();
-            if (this.streamingOut != null) {
-                this.streamingOut.flush();
+            try {
+                if (this.streamingOut != null) {
+                    this.streamingOut.flush();
+                }
+            } catch (Throwable t) {
+                markFailed();
+                throw t;
             }
         }
 
@@ -142,10 +158,20 @@ public final class OxideGzipStreams {
                 gos.write(this.buffer.internalBuffer(), 0, this.buffer.size());
             } catch (Throwable t) {
                 gos.endDeflater();
+                markFailed();
                 throw t;
             }
             this.streamingOut = gos;
             this.buffer = null;
+        }
+
+        private void markFailed() {
+            this.failed = true;
+            this.buffer = null;
+            if (this.streamingOut != null) {
+                this.streamingOut.endDeflater();
+                this.streamingOut = null;
+            }
         }
 
         @Override
@@ -154,12 +180,19 @@ public final class OxideGzipStreams {
                 return;
             }
             this.closed = true;
+            if (this.failed) {
+                markFailed();
+                return;
+            }
 
             if (this.streamingOut != null) {
                 boolean finished = false;
                 try {
                     this.streamingOut.finishAndEnd();
                     finished = true;
+                } catch (Throwable t) {
+                    markFailed();
+                    throw t;
                 } finally {
                     this.streamingOut = null;
                 }
@@ -196,6 +229,7 @@ public final class OxideGzipStreams {
                     wrotePayload = true;
                 } catch (Throwable t) {
                     gos.endDeflater();
+                    markFailed();
                     throw t;
                 }
             }
@@ -207,8 +241,8 @@ public final class OxideGzipStreams {
         }
 
         private void ensureOpen() throws IOException {
-            if (this.closed) {
-                throw new IOException("Stream closed");
+            if (this.closed || this.failed) {
+                throw new IOException(this.failed ? "Stream failed" : "Stream closed");
             }
         }
 

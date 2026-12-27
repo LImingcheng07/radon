@@ -137,9 +137,10 @@ JNIEXPORT jint JNICALL Java_dev_rattlecore_RattleNative_nativeRemapU4Words(
     uint8_t remap16[16];
     (*env)->GetByteArrayRegion(env, remapArr, 0, 16, (jbyte *)remap16);
 
+    jboolean same = (*env)->IsSameObject(env, wordsArr, outArr);
     jlong *words = (*env)->GetPrimitiveArrayCritical(env, wordsArr, NULL);
     if (!words) return -2;
-    jlong *out = (*env)->GetPrimitiveArrayCritical(env, outArr, NULL);
+    jlong *out = same ? words : (*env)->GetPrimitiveArrayCritical(env, outArr, NULL);
     if (!out) {
         (*env)->ReleasePrimitiveArrayCritical(env, wordsArr, words, JNI_ABORT);
         return -2;
@@ -147,8 +148,12 @@ JNIEXPORT jint JNICALL Java_dev_rattlecore_RattleNative_nativeRemapU4Words(
 
     int32_t rc = rc_remap_u4_words((const uint64_t *)words, (size_t)wordLen, remap16, (uint64_t *)out);
 
-    (*env)->ReleasePrimitiveArrayCritical(env, outArr, out, rc == 0 ? 0 : JNI_ABORT);
-    (*env)->ReleasePrimitiveArrayCritical(env, wordsArr, words, JNI_ABORT);
+    if (same) {
+        (*env)->ReleasePrimitiveArrayCritical(env, wordsArr, words, rc == 0 ? 0 : JNI_ABORT);
+    } else {
+        (*env)->ReleasePrimitiveArrayCritical(env, outArr, out, rc == 0 ? 0 : JNI_ABORT);
+        (*env)->ReleasePrimitiveArrayCritical(env, wordsArr, words, JNI_ABORT);
+    }
     return (jint)rc;
 }
 
@@ -208,16 +213,19 @@ JNIEXPORT jint JNICALL Java_dev_rattlecore_RattleNative_nativeMergeNibbleLayers(
     jsize outLen = (*env)->GetArrayLength(env, outArr);
     if (skyLen != 2048 || blkLen != 2048 || outLen != 4096) return -1;
 
+    jboolean sameIn = (*env)->IsSameObject(env, skyArr, blockArr);
     jbyte *sky = (*env)->GetPrimitiveArrayCritical(env, skyArr, NULL);
     if (!sky) return -2;
-    jbyte *blk = (*env)->GetPrimitiveArrayCritical(env, blockArr, NULL);
+    jbyte *blk = sameIn ? sky : (*env)->GetPrimitiveArrayCritical(env, blockArr, NULL);
     if (!blk) {
         (*env)->ReleasePrimitiveArrayCritical(env, skyArr, sky, JNI_ABORT);
         return -2;
     }
     jbyte *out = (*env)->GetPrimitiveArrayCritical(env, outArr, NULL);
     if (!out) {
-        (*env)->ReleasePrimitiveArrayCritical(env, blockArr, blk, JNI_ABORT);
+        if (!sameIn) {
+            (*env)->ReleasePrimitiveArrayCritical(env, blockArr, blk, JNI_ABORT);
+        }
         (*env)->ReleasePrimitiveArrayCritical(env, skyArr, sky, JNI_ABORT);
         return -2;
     }
@@ -228,7 +236,9 @@ JNIEXPORT jint JNICALL Java_dev_rattlecore_RattleNative_nativeMergeNibbleLayers(
             (uint8_t *)out, 4096);
 
     (*env)->ReleasePrimitiveArrayCritical(env, outArr, out, rc == 0 ? 0 : JNI_ABORT);
-    (*env)->ReleasePrimitiveArrayCritical(env, blockArr, blk, JNI_ABORT);
+    if (!sameIn) {
+        (*env)->ReleasePrimitiveArrayCritical(env, blockArr, blk, JNI_ABORT);
+    }
     (*env)->ReleasePrimitiveArrayCritical(env, skyArr, sky, JNI_ABORT);
     return (jint)rc;
 }
@@ -296,9 +306,10 @@ JNIEXPORT jint JNICALL Java_dev_rattlecore_RattleNative_nativeOrByteSlice(
     if ((*env)->GetArrayLength(env, outArr) < len) return -1;
     if (len == 0) return 0;
 
+    jboolean same = (*env)->IsSameObject(env, xsArr, outArr);
     jbyte *xs = (*env)->GetPrimitiveArrayCritical(env, xsArr, NULL);
     if (!xs) return -2;
-    jbyte *out = (*env)->GetPrimitiveArrayCritical(env, outArr, NULL);
+    jbyte *out = same ? xs : (*env)->GetPrimitiveArrayCritical(env, outArr, NULL);
     if (!out) {
         (*env)->ReleasePrimitiveArrayCritical(env, xsArr, xs, JNI_ABORT);
         return -2;
@@ -306,8 +317,12 @@ JNIEXPORT jint JNICALL Java_dev_rattlecore_RattleNative_nativeOrByteSlice(
 
     int32_t rc = rc_or_byte_slice((const uint8_t *)xs, (size_t)len, (uint8_t)mask, (uint8_t *)out);
 
-    (*env)->ReleasePrimitiveArrayCritical(env, outArr, out, rc == 0 ? 0 : JNI_ABORT);
-    (*env)->ReleasePrimitiveArrayCritical(env, xsArr, xs, JNI_ABORT);
+    if (same) {
+        (*env)->ReleasePrimitiveArrayCritical(env, xsArr, xs, rc == 0 ? 0 : JNI_ABORT);
+    } else {
+        (*env)->ReleasePrimitiveArrayCritical(env, outArr, out, rc == 0 ? 0 : JNI_ABORT);
+        (*env)->ReleasePrimitiveArrayCritical(env, xsArr, xs, JNI_ABORT);
+    }
     return (jint)rc;
 }
 

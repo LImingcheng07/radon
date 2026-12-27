@@ -207,6 +207,17 @@ static inline void ensure_init(void) {
     pthread_once(&g_init_once, init_linux_backend);
 }
 
+/* Rattle C-exported functions accept Rust-style &[T] + &mut [U] slices and require non-aliasing ranges. */
+static inline int ptr_ranges_overlap(const void *a, size_t a_bytes, const void *b, size_t b_bytes) {
+    if (a_bytes == 0 || b_bytes == 0) return 0;
+    uintptr_t a0 = (uintptr_t)a;
+    uintptr_t b0 = (uintptr_t)b;
+    uintptr_t a1 = a0 + a_bytes;
+    uintptr_t b1 = b0 + b_bytes;
+    if (a1 < a0 || b1 < b0) return 1;
+    return (a0 < b1) && (b0 < a1);
+}
+
 int32_t rc_cpu_has_avx2(void) {
     ensure_init();
     return g_avx2;
@@ -436,7 +447,7 @@ int32_t rc_remap_u4_words(const uint64_t *words, size_t word_len, const uint8_t 
     ensure_init();
     if (word_len == 0) return 0;
     if (!words || !remap16 || !out) return -1;
-    if (g_rl_remap_u4) {
+    if (g_rl_remap_u4 && !ptr_ranges_overlap(words, word_len * sizeof(uint64_t), out, word_len * sizeof(uint64_t))) {
         rl_status_len_t r = g_rl_remap_u4(words, word_len, remap16, 16, out, word_len);
         return (r.status == 0 && r.value_len == word_len) ? 0 : -1;
     }
@@ -572,7 +583,9 @@ int32_t rc_unpack_nibble_rows_to_u8(const uint64_t *rows, size_t rows_len,
     if (shift >= 8) return -1;
     if (len == 0) return 0;
     if (!rows || !init || !out) return -1;
-    if (g_rl_unpack_nibbles) {
+    if (g_rl_unpack_nibbles
+            && !ptr_ranges_overlap(init, len, out, len)
+            && !ptr_ranges_overlap(rows, rows_len * sizeof(uint64_t), out, len)) {
         rl_status_len_t r = g_rl_unpack_nibbles(rows, rows_len, init, len, shift, rest, use_or != 0, out, len);
         return (r.status == 0 && r.value_len == len) ? 0 : -1;
     }
@@ -608,7 +621,7 @@ int32_t rc_or_byte_slice(const uint8_t *xs, size_t len, uint8_t mask, uint8_t *o
     ensure_init();
     if (len == 0) return 0;
     if (!xs || !out) return -1;
-    if (g_rl_or_slice) {
+    if (g_rl_or_slice && !ptr_ranges_overlap(xs, len, out, len)) {
         rl_status_len_t r = g_rl_or_slice(xs, len, mask, out, len);
         return (r.status == 0 && r.value_len == len) ? 0 : -1;
     }
@@ -741,7 +754,9 @@ int32_t rc_bswap_longs_to_bytes(const uint64_t *src, size_t count, uint8_t *dst)
     if (count == 0) return 0;
     if (!src || !dst) return -1;
     ensure_init();
-    if (g_rl_bswap_u64_slice && (((uintptr_t)dst & 7u) == 0)) {
+    if (g_rl_bswap_u64_slice
+            && (((uintptr_t)dst & 7u) == 0)
+            && !ptr_ranges_overlap(src, count * sizeof(uint64_t), dst, count * sizeof(uint64_t))) {
         rl_status_len_t r = g_rl_bswap_u64_slice(src, count, (uint64_t *)dst, count);
         if (r.status == 0 && r.value_len == count) return 0;
     }
@@ -757,7 +772,9 @@ int32_t rc_bswap_bytes_to_longs(const uint8_t *src, size_t count, uint64_t *dst)
     if (count == 0) return 0;
     if (!src || !dst) return -1;
     ensure_init();
-    if (g_rl_bswap_u64_slice && (((uintptr_t)src & 7u) == 0)) {
+    if (g_rl_bswap_u64_slice
+            && (((uintptr_t)src & 7u) == 0)
+            && !ptr_ranges_overlap(src, count * sizeof(uint64_t), dst, count * sizeof(uint64_t))) {
         rl_status_len_t r = g_rl_bswap_u64_slice((const uint64_t *)src, count, dst, count);
         if (r.status == 0 && r.value_len == count) return 0;
     }
@@ -773,7 +790,8 @@ int64_t rc_encode_varint_slice(const int32_t *src, size_t count, uint8_t *dst, s
     if (count == 0) return 0;
     if (!src || !dst || dst_cap < count) return -1;
     ensure_init();
-    if (g_rl_encode_varint_slice) {
+    if (g_rl_encode_varint_slice
+            && !ptr_ranges_overlap(src, count * sizeof(int32_t), dst, dst_cap)) {
         rl_status_len_t r = g_rl_encode_varint_slice((const uint32_t *)src, count, dst, dst_cap);
         if (r.status == 0 && r.value_len <= dst_cap) return (int64_t)r.value_len;
         if (r.status == 3) return -1;
@@ -788,11 +806,13 @@ int64_t rc_decode_varint_slice(const uint8_t *src, size_t src_len, int32_t *dst,
     if (count == 0) return 0;
     if (!src || !dst || src_len < count) return -1;
     ensure_init();
-    if (g_rl_decode_varint_slice) {
+    if (g_rl_decode_varint_slice
+            && !ptr_ranges_overlap(src, src_len, dst, count * sizeof(int32_t))) {
         rl_decode_varint_t r = g_rl_decode_varint_slice(src, src_len, count, (uint32_t *)dst, count);
         if (r.status == 0 && r.value_values_len == count && r.value_consumed <= src_len) {
             return (int64_t)r.value_consumed;
         }
+        if (r.status == 1) return -1;
     }
     if (g_avx2) {
         return decode_varint_slice_avx2(src, src_len, dst, count);

@@ -95,6 +95,7 @@ public final class OxideZlibStreams {
         private Deflater streamingDeflater;
         private DeflaterOutputStream streamingOut;
         private boolean closed = false;
+        private boolean failed = false;
 
         OxideZlibOutputStream(OutputStream delegate, int compressionLevel) {
             this.delegate = delegate;
@@ -105,34 +106,49 @@ public final class OxideZlibStreams {
         @Override
         public void write(int b) throws IOException {
             ensureOpen();
-            if (this.streamingOut != null) {
-                this.streamingOut.write(b);
-                return;
-            }
-            this.buffer.write(b);
-            if (this.buffer.size() > MAX_BUFFERED_UNCOMPRESSED) {
-                spillToStreaming();
+            try {
+                if (this.streamingOut != null) {
+                    this.streamingOut.write(b);
+                    return;
+                }
+                this.buffer.write(b);
+                if (this.buffer.size() > MAX_BUFFERED_UNCOMPRESSED) {
+                    spillToStreaming();
+                }
+            } catch (Throwable t) {
+                markFailed();
+                throw t;
             }
         }
 
         @Override
         public void write(byte[] b, int off, int len) throws IOException {
             ensureOpen();
-            if (this.streamingOut != null) {
-                this.streamingOut.write(b, off, len);
-                return;
-            }
-            this.buffer.write(b, off, len);
-            if (this.buffer.size() > MAX_BUFFERED_UNCOMPRESSED) {
-                spillToStreaming();
+            try {
+                if (this.streamingOut != null) {
+                    this.streamingOut.write(b, off, len);
+                    return;
+                }
+                this.buffer.write(b, off, len);
+                if (this.buffer.size() > MAX_BUFFERED_UNCOMPRESSED) {
+                    spillToStreaming();
+                }
+            } catch (Throwable t) {
+                markFailed();
+                throw t;
             }
         }
 
         @Override
         public void flush() throws IOException {
             ensureOpen();
-            if (this.streamingOut != null) {
-                this.streamingOut.flush();
+            try {
+                if (this.streamingOut != null) {
+                    this.streamingOut.flush();
+                }
+            } catch (Throwable t) {
+                markFailed();
+                throw t;
             }
         }
 
@@ -143,11 +159,22 @@ public final class OxideZlibStreams {
                 dos.write(this.buffer.internalBuffer(), 0, this.buffer.size());
             } catch (Throwable t) {
                 deflater.end();
+                markFailed();
                 throw t;
             }
             this.streamingDeflater = deflater;
             this.streamingOut = dos;
             this.buffer = null;
+        }
+
+        private void markFailed() {
+            this.failed = true;
+            this.buffer = null;
+            if (this.streamingDeflater != null) {
+                this.streamingDeflater.end();
+                this.streamingDeflater = null;
+            }
+            this.streamingOut = null;
         }
 
         @Override
@@ -156,6 +183,10 @@ public final class OxideZlibStreams {
                 return;
             }
             this.closed = true;
+            if (this.failed) {
+                markFailed();
+                return;
+            }
 
             if (this.streamingOut != null) {
                 boolean finished = false;
@@ -163,8 +194,15 @@ public final class OxideZlibStreams {
                     this.streamingOut.finish();
                     this.streamingOut.flush();
                     finished = true;
+                } catch (Throwable t) {
+                    markFailed();
+                    throw t;
                 } finally {
-                    this.streamingDeflater.end();
+                    if (this.streamingDeflater != null) {
+                        this.streamingDeflater.end();
+                        this.streamingDeflater = null;
+                    }
+                    this.streamingOut = null;
                 }
                 if (finished) {
                     this.delegate.close();
@@ -199,6 +237,9 @@ public final class OxideZlibStreams {
                     dos.finish();
                     dos.flush();
                     wrotePayload = true;
+                } catch (Throwable t) {
+                    markFailed();
+                    throw t;
                 } finally {
                     deflater.end();
                 }
@@ -211,8 +252,8 @@ public final class OxideZlibStreams {
         }
 
         private void ensureOpen() throws IOException {
-            if (this.closed) {
-                throw new IOException("Stream closed");
+            if (this.closed || this.failed) {
+                throw new IOException(this.failed ? "Stream failed" : "Stream closed");
             }
         }
 

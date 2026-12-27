@@ -29,6 +29,80 @@ fn steps() -> &'static [Point] {
     })
 }
 
+#[inline]
+fn clip_point(
+    min_dist: &mut f64,
+    hit: &mut bool,
+    dist_side: f64,
+    dist_a: f64,
+    dist_b: f64,
+    side_plane: f64,
+    min_a: f64,
+    max_a: f64,
+    min_b: f64,
+    max_b: f64,
+    start_side: f64,
+    start_a: f64,
+    start_b: f64,
+) {
+    let t = (side_plane - start_side) / dist_side;
+    let a = start_a + t * dist_a;
+    let b = start_b + t * dist_b;
+    if 0.0 < t
+        && t < *min_dist
+        && min_a - 1.0e-7 < a
+        && a < max_a + 1.0e-7
+        && min_b - 1.0e-7 < b
+        && b < max_b + 1.0e-7
+    {
+        *min_dist = t;
+        *hit = true;
+    }
+}
+
+/// Exact parity with vanilla `Shapes.block().clip(from, to, cell)` (`VoxelShape.clip` +
+/// `CubeVoxelShape.findIndex` + `AABB.clip`).
+#[inline]
+pub(crate) fn voxel_block_clip(cell: [i32; 3], from: Point, to: Point) -> bool {
+    let dx = to[0] - from[0];
+    let dy = to[1] - from[1];
+    let dz = to[2] - from[2];
+    if dx * dx + dy * dy + dz * dz < 1.0e-7 {
+        return false;
+    }
+    let min_x = cell[0] as f64;
+    let min_y = cell[1] as f64;
+    let min_z = cell[2] as f64;
+    // VoxelShape.clip inside check: startVec.add(vec3.scale(0.001)) relative to BlockPos
+    let px = (from[0] + dx * 0.001) - min_x;
+    let py = (from[1] + dy * 0.001) - min_y;
+    let pz = (from[2] + dz * 0.001) - min_z;
+    if (0.0..1.0).contains(&px) && (0.0..1.0).contains(&py) && (0.0..1.0).contains(&pz) {
+        return true;
+    }
+    let max_x = min_x + 1.0;
+    let max_y = min_y + 1.0;
+    let max_z = min_z + 1.0;
+    let mut min_dist = 1.0;
+    let mut hit = false;
+    if dx > 1.0e-7 {
+        clip_point(&mut min_dist, &mut hit, dx, dy, dz, min_x, min_y, max_y, min_z, max_z, from[0], from[1], from[2]);
+    } else if dx < -1.0e-7 {
+        clip_point(&mut min_dist, &mut hit, dx, dy, dz, max_x, min_y, max_y, min_z, max_z, from[0], from[1], from[2]);
+    }
+    if dy > 1.0e-7 {
+        clip_point(&mut min_dist, &mut hit, dy, dz, dx, min_y, min_z, max_z, min_x, max_x, from[1], from[2], from[0]);
+    } else if dy < -1.0e-7 {
+        clip_point(&mut min_dist, &mut hit, dy, dz, dx, max_y, min_z, max_z, min_x, max_x, from[1], from[2], from[0]);
+    }
+    if dz > 1.0e-7 {
+        clip_point(&mut min_dist, &mut hit, dz, dx, dy, min_z, min_x, max_x, min_y, max_y, from[2], from[0], from[1]);
+    } else if dz < -1.0e-7 {
+        clip_point(&mut min_dist, &mut hit, dz, dx, dy, max_z, min_x, max_x, min_y, max_y, from[2], from[0], from[1]);
+    }
+    hit
+}
+
 pub struct Grid {
     origin: [i32; 3],
     side: [usize; 3],
@@ -151,7 +225,11 @@ impl Grid {
         loop {
             match kinds[self.local(cell)?.1] {
                 0 => {}
-                1 => return Some(false),
+                1 => {
+                    if voxel_block_clip(cell, from, to) {
+                        return Some(false);
+                    }
+                }
                 _ => return None,
             }
             let [x, y, z] = next;

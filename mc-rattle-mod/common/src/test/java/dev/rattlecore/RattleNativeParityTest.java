@@ -596,6 +596,32 @@ class RattleNativeParityTest {
         // Insufficient dst capacity on encode returns -1
         byte[] tiny = new byte[2];
         assertEquals(-1, RattleNative.encodeVarIntSlice(new int[] { -1 }, 0, 1, tiny, 0, 2));
+
+        // Read-only direct ByteBuffers must be rejected (never mutated through GetDirectBufferAddress)
+        ByteBuffer roBuf = ByteBuffer.allocateDirect(64);
+        for (int i = 0; i < 64; i++) roBuf.put(i, (byte) 0x3C);
+        ByteBuffer readOnlyDirect = roBuf.asReadOnlyBuffer();
+        assertEquals(-1, RattleNative.bswapLongsToDirectBytes(new long[] { 0x0102030405060708L }, 0, 1, readOnlyDirect, 0));
+        assertEquals(-1, RattleNative.encodeVarIntSliceDirect(new int[] { 12345 }, 0, 1, readOnlyDirect, 0, 64));
+        for (int i = 0; i < 64; i++) {
+            assertEquals((byte) 0x3C, roBuf.get(i), "Read-only direct buffer byte modified at " + i);
+        }
+
+        // In-place aliasing calls (src == dst) must remain safe and bit-exact
+        long[] inPlaceWords = rng.longs(64).toArray();
+        byte[] remap16 = new byte[16];
+        for (int i = 0; i < 16; i++) remap16[i] = (byte) ((i * 5 + 3) & 15);
+        long[] expectedRemap = new long[64];
+        assertEquals(0, RattleKernels.remapU4WordsReference(inPlaceWords, remap16, expectedRemap));
+        assertEquals(0, RattleNative.remapU4Words(inPlaceWords, remap16, inPlaceWords));
+        assertArrayEquals(expectedRemap, inPlaceWords, "In-place remapU4Words mismatch");
+
+        byte[] inPlaceBytes = new byte[257];
+        rng.nextBytes(inPlaceBytes);
+        byte[] expectedOr = new byte[257];
+        assertEquals(0, RattleKernels.orByteSliceReference(inPlaceBytes, (byte) 0xA5, expectedOr));
+        assertEquals(0, RattleNative.orByteSlice(inPlaceBytes, (byte) 0xA5, inPlaceBytes));
+        assertArrayEquals(expectedOr, inPlaceBytes, "In-place orByteSlice mismatch");
     }
 
     // Diagnostic only. Alternate order, consume results and report medians without timing assertions.

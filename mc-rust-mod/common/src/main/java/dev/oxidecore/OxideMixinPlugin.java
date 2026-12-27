@@ -69,12 +69,19 @@ public final class OxideMixinPlugin implements IMixinConfigPlugin {
     }
 
     static boolean detectLithiumExplosion() {
-        ClassLoader cl = classLoader();
+        return detectLithiumExplosion(classLoader());
+    }
+
+    static boolean detectLithiumExplosion(ClassLoader cl) {
         if (cl == null) {
             return false;
         }
         return cl.getResource("net/caffeinemc/mods/lithium/mixin/world/explosions/ExplosionMixin.class") != null
-                || cl.getResource("me/jellysquid/mods/lithium/mixin/world/explosions/ExplosionMixin.class") != null;
+                || cl.getResource("net/caffeinemc/mods/lithium/mixin/world/explosions/block_raycast/ExplosionMixin.class") != null
+                || cl.getResource("net/caffeinemc/mods/lithium/mixin/world/explosions/cache_exposure/ExplosionMixin.class") != null
+                || cl.getResource("me/jellysquid/mods/lithium/mixin/world/explosions/ExplosionMixin.class") != null
+                || cl.getResource("me/jellysquid/mods/lithium/mixin/world/explosions/block_raycast/ExplosionMixin.class") != null
+                || cl.getResource("me/jellysquid/mods/lithium/mixin/world/explosions/cache_exposure/ExplosionMixin.class") != null;
     }
 
     static boolean detectNoiseConflict() {
@@ -126,8 +133,8 @@ public final class OxideMixinPlugin implements IMixinConfigPlugin {
                 || mixinClassName.endsWith("PerlinNoiseAccessor")
                 || mixinClassName.endsWith("NormalNoiseAccessor")
                 || mixinClassName.endsWith("BlendedNoiseAccessor")
-                || mixinClassName.endsWith("DensityFunctionsAp2Mixin")
                 || mixinClassName.endsWith("DensityFunctionsNoiseMixin")
+                || mixinClassName.endsWith("DensityFunctionsRangeChoiceMixin")
                 || mixinClassName.endsWith("DensityFunctionsShiftedNoiseMixin")
                 || mixinClassName.endsWith("NoiseChunkMixin")
                 || mixinClassName.endsWith("BlendedNoiseMixin")) {

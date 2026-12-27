@@ -181,3 +181,136 @@ fn avx2_batch_matches_scalar_zero_ulp() {
         assert_eq!(blended_out[i].to_bits(), b_ref.to_bits(), "blended mismatch at {i}");
     }
 }
+
+#[test]
+fn avx2_blended_mixed_lane_t_boundary_zero_ulp() {
+    // Craft a BlendedNoise where main octaves can hit exact t == 1.0 (sum == 10.0)
+    // and exact t == 0.0 (sum == -10.0) alongside 0 < t < 1 in the SAME 4-lane AVX2 vector,
+    // while min/max octaves produce large non-zero low/high values of differing magnitudes.
+    let mut random = Legacy::new(0xB1E4_DED0);
+    let min = random.state(16, true);
+    let max = random.state(16, true);
+    // Construct main with octave 7 (scale = 1/128, so n / scale = 128 * n) using a simple
+    // constant gradient permutation: p[i] = 0 -> gradient (+1, +1, 0).
+    // At fractional (x, y, z) = (0.5, 0.5, 0.5): dot(+1,+1,0) at all 8 corners averages to
+    // smooth interpolation. Specifically:
+    //   x=0.5 -> u=0.5, y=0.5 -> v=0.5, z=0.5 -> w=0.5;
+    //   corners (x,y) = (0.5,0.5) -> +1.0, (-0.5,0.5) -> 0.0, (0.5,-0.5) -> 0.0, (-0.5,-0.5) -> -1.0 -> avg 0.
+    // Instead, search small integer coords on a real Legacy main or craft exact sum == ±10.0:
+    // With p[i] = 0 on corners? Even cleaner: with p[0]=0 (grad +1,+1,0) and p[1]=3 (grad -1,-1,0),
+    // at fractional (0.5, 0.5, 0.0):
+    //   dot(aa, 0.5, 0.5, 0) = +1.0, dot(ba, -0.5, 0.5, 0) = 0, dot(ab, 0.5, -0.5, 0) = 0, dot(bb, -0.5, -0.5, 0) = +1.0!
+    // Wait: using a single octave at slot 7 (scale = 1/128):
+    //   at x=0.5, y=0.5, z=0: if aa->grad(+1,+1,0), ba->grad(-1,+1,0), ab->grad(+1,-1,0), bb->grad(-1,-1,0),
+    //   then all 4 corners give dot = +1.0, so noise = +1.0, and noise / (1/128) = 128.0!
+    // Use slot 4 (scale = 1/16) + slot 2 (scale = 1/4)? Simpler: at x=0.25, y=0.25 -> dot = +0.5 at corner 00,
+    // or directly set p so corners at (0.5, 0.5, 0) give exact dyadic value 10.0 / 16.0 = 0.625!
+    // Even simpler: slot 3 has scale = 1/8 (n/scale = 8*n) and slot 1 has scale = 1/2 (n/scale = 2*n).
+    // If both return exact +1.0 -> sum = 8 + 2 = 10.0 -> t = (10/10 + 1)/2 = 1.0 EXACTLY!
+    // And at an adjacent x where all corners flip sign -> sum = -10.0 -> t = (-10/10 + 1)/2 = 0.0 EXACTLY!
+    let mut p_main = [0u8; 256];
+    // For i even: perm(i)=0; for i odd: perm(i)=16.
+    // With j=0, k=0: a = p[i]+0, b = p[i+1]+0.
+    // Better: make p[0]=0, p[1]=1, p[2]=2, p[3]=3, and test via exact grid offsets!
+    // Set p[x] such that:
+    //   At i=0, j=0, k=0: aa=0(g0=+1,+1,0), ba=1(g1=-1,+1,0), ab=2(g2=+1,-1,0), bb=3(g3=-1,-1,0) -> all dots = +1.0 at (0.5,0.5,0) => noise = +1.0!
+    //   At i=4, j=0, k=0: aa=3(g3=-1,-1,0), ba=2(g2=+1,-1,0), ab=1(g1=-1,+1,0), bb=0(g0=+1,+1,0) -> all dots = -1.0 at (0.5,0.5,0) => noise = -1.0!
+    //   At i=8, j=0, k=0: all dots = 0 (g8=0,+1,+1 at y=0.5,z=0 => +0.5) -> 0 < t < 1!
+    p_main[0] = 10; // a = 10 -> p[10]=20 (aa=20 -> p[20]=0), p[11]=22 (ab=22 -> p[22]=2)
+    p_main[1] = 12; // b = 12 -> p[12]=21 (ba=21 -> p[21]=1), p[13]=23 (bb=23 -> p[23]=3)
+    p_main[10] = 20; p_main[20] = 0;
+    p_main[11] = 22; p_main[22] = 2;
+    p_main[12] = 21; p_main[21] = 1;
+    p_main[13] = 23; p_main[23] = 3;
+
+    p_main[4] = 30; // a = 30 -> p[30]=40 (aa=40 -> p[40]=3), p[31]=42 (ab=42 -> p[42]=1)
+    p_main[5] = 32; // b = 32 -> p[32]=41 (ba=41 -> p[41]=2), p[33]=43 (bb=43 -> p[43]=0)
+    p_main[30] = 40; p_main[40] = 3;
+    p_main[31] = 42; p_main[42] = 1;
+    p_main[32] = 41; p_main[41] = 2;
+    p_main[33] = 43; p_main[43] = 0;
+
+    p_main[8] = 50; // mixed mid value -> 0 < t < 1
+    p_main[9] = 52;
+    p_main[50] = 60; p_main[60] = 0;
+    p_main[51] = 62; p_main[62] = 1;
+    p_main[52] = 61; p_main[61] = 2;
+    p_main[53] = 63; p_main[63] = 2;
+
+    // Slot 1: scale = 1/2 -> contributes 2*n; Slot 3: scale = 1/8 -> contributes 8*n.
+    // Use xz_multiplier = 8.0, xz_factor = 1.0, y_multiplier = 0.0, y_factor = 1.0, smear = 0.0
+    // so mx = 8*bx:
+    //   slot 1 sees mx*0.5 = 4*bx; slot 3 sees mx*0.125 = bx.
+    //   At bx=0:  slot 1 sees i=0  (+1 -> +2), slot 3 sees i=0  (+1 -> +8) => sum = +10.0 => t == 1.0 EXACT!
+    //   At bx=4:  slot 1 sees i=16 (-1 -> -2), slot 3 sees i=4  (-1 -> -8) => sum = -10.0 => t == 0.0 EXACT!
+    //   At bx=64: slot 1 sees i=256≡0 (+1 -> +2), slot 3 sees i=64 (mid)  => 0.0 < t < 1.0!
+    p_main[16] = 30;
+    p_main[17] = 32;
+    p_main[64] = 50;
+    p_main[65] = 52;
+    let mut main_octs: Vec<Option<Octave>> = (0..8).map(|_| None).collect();
+    main_octs[1] = Some(Octave { p: p_main, offset: [0.5, 0.5, 0.0], amp: 1.0, freq: 1.0, value_factor: 1.0 });
+    main_octs[3] = Some(Octave { p: p_main, offset: [0.5, 0.5, 0.0], amp: 1.0, freq: 1.0, value_factor: 1.0 });
+
+    let main = PerlinState { octaves: main_octs };
+    let blended = Blended::new(&min, &max, &main, [8.0, 0.0, 1.0, 1.0, 0.0]).unwrap();
+
+    // Confirm lane 0 has exact t == 1.0, lane 1 has exact t == 0.0, lane 2 has 0 < t < 1, lane 3 has t == 1.0
+    let main_sum = |bx: i32| {
+        let mx = bx as f64 * 8.0;
+        let o1 = blended.main.octaves[1].as_ref().unwrap().noise([wrap(mx * 0.5), 0.0, 0.0], 0.0, 0.0) / 0.5;
+        let o3 = blended.main.octaves[3].as_ref().unwrap().noise([wrap(mx * 0.125), 0.0, 0.0], 0.0, 0.0) / 0.125;
+        (o1 + o3) / 10.0 * 0.5 + 0.5
+    };
+    assert_eq!(main_sum(0), 1.0, "lane 0 must hit exact t == 1.0");
+    assert_eq!(main_sum(4), 0.0, "lane 1 must hit exact t == 0.0");
+    let t_mid = main_sum(64);
+    assert!(t_mid > 0.0 && t_mid < 1.0, "lane 2 must hit 0 < t < 1, got {t_mid}");
+
+    let bxs = [0, 4, 64, 0, 64, 0, 4, 64];
+    let bys = [10, 20, 30, 40, -10, -20, -30, -40];
+    let bzs = [3, 7, 11, 15, 19, 23, 27, 31];
+    let mut out = [0.0; 8];
+    blended.eval_batch(&bxs, &bys, &bzs, &mut out);
+    for i in 0..8 {
+        let expected = blended.eval([bxs[i], bys[i], bzs[i]]);
+        assert_eq!(
+            out[i].to_bits(),
+            expected.to_bits(),
+            "mixed-lane boundary mismatch at lane {i}: got {} vs expected {}",
+            out[i],
+            expected
+        );
+    }
+}
+
+#[test]
+#[should_panic(expected = "coordinate slice shorter than output")]
+fn perlin_eval_batch_panics_on_short_slice() {
+    let mut random = Legacy::new(1);
+    let a = random.state(4, false);
+    let mut out = [0.0; 8];
+    a.eval_batch(&[0.0; 4], &[0.0; 8], &[0.0; 8], &mut out);
+}
+
+#[test]
+#[should_panic(expected = "coordinate slice shorter than output")]
+fn normal_batch_panics_on_short_slice() {
+    let mut random = Legacy::new(2);
+    let a = random.state(4, false);
+    let b = random.state(4, false);
+    let mut out = [0.0; 8];
+    a.normal_batch(&b, 1.0, &[0.0; 8], &[0.0; 3], &[0.0; 8], &mut out);
+}
+
+#[test]
+#[should_panic(expected = "coordinate slice shorter than output")]
+fn blended_eval_batch_panics_on_short_slice() {
+    let mut random = Legacy::new(3);
+    let min = random.state(16, true);
+    let max = random.state(16, true);
+    let main = random.state(8, true);
+    let blended = Blended::new(&min, &max, &main, [1.0; 5]).unwrap();
+    let mut out = [0.0; 8];
+    blended.eval_batch(&[0; 8], &[0; 8], &[0; 4], &mut out);
+}

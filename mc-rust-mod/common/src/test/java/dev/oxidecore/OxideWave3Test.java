@@ -34,6 +34,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.lang.ref.Reference;
 import java.lang.reflect.Field;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -41,6 +42,7 @@ import java.util.HashSet;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
@@ -112,14 +114,36 @@ class OxideWave3Test {
                 "dev.oxidecore.mixin.EntityBasedExplosionDamageCalculatorAccessor"));
         assertTrue(plugin.shouldApplyMixin("net.minecraft.world.level.levelgen.NoiseChunk",
                 "dev.oxidecore.mixin.NoiseChunkMixin"));
-        assertTrue(plugin.shouldApplyMixin("net.minecraft.world.level.levelgen.NoiseChunk$1",
-                "dev.oxidecore.mixin.NoiseChunkSliceProviderMixin"));
+        assertTrue(plugin.shouldApplyMixin("net.minecraft.world.level.levelgen.synth.BlendedNoise",
+                "dev.oxidecore.mixin.BlendedNoiseMixin"));
         assertTrue(plugin.shouldApplyMixin("net.minecraft.world.level.levelgen.DensityFunctions$Noise",
                 "dev.oxidecore.mixin.DensityFunctionsNoiseMixin"));
         assertTrue(plugin.shouldApplyMixin("net.minecraft.world.level.levelgen.DensityFunctions$ShiftedNoise",
                 "dev.oxidecore.mixin.DensityFunctionsShiftedNoiseMixin"));
         assertFalse(plugin.shouldApplyMixin("net.minecraft.nbt.NbtIo",
                 "dev.oxidecore.mixin.NbtIoMixin"));
+
+        // Verify all 6 Lithium explosion Mixin resource paths (including Lithium 0.13.1 split paths)
+        String[] lithiumPaths = {
+                "net/caffeinemc/mods/lithium/mixin/world/explosions/ExplosionMixin.class",
+                "net/caffeinemc/mods/lithium/mixin/world/explosions/block_raycast/ExplosionMixin.class",
+                "net/caffeinemc/mods/lithium/mixin/world/explosions/cache_exposure/ExplosionMixin.class",
+                "me/jellysquid/mods/lithium/mixin/world/explosions/ExplosionMixin.class",
+                "me/jellysquid/mods/lithium/mixin/world/explosions/block_raycast/ExplosionMixin.class",
+                "me/jellysquid/mods/lithium/mixin/world/explosions/cache_exposure/ExplosionMixin.class"
+        };
+        URL dummyUrl = OxideWave3Test.class.getResource("OxideWave3Test.class");
+        assertNotNull(dummyUrl);
+        for (String path : lithiumPaths) {
+            ClassLoader fakeCl = new ClassLoader(null) {
+                @Override
+                public URL getResource(String name) {
+                    return path.equals(name) ? dummyUrl : null;
+                }
+            };
+            assertTrue(OxideMixinPlugin.detectLithiumExplosion(fakeCl),
+                    "detectLithiumExplosion must detect " + path);
+        }
 
         // Verify Lithium and C2ME/Noisium flags override config=true
         configField.set(plugin, OxideConfig.fromPropertiesText("enabled = true\n"));
@@ -293,6 +317,241 @@ class OxideWave3Test {
     }
 
     @Test
+    void failedSpillNeverRetriesOrClosesDelegate() throws Exception {
+        // Reproduce mid-spill IOException (delegate accepts header + first chunk, then fails):
+        // try-with-resources close() MUST NOT write a second gzip stream or close delegate.
+        AtomicBoolean delegateClosed = new AtomicBoolean(false);
+        AtomicInteger writesAfterFailure = new AtomicInteger(0);
+        AtomicBoolean hasFailed = new AtomicBoolean(false);
+        OutputStream midFailDelegate = new OutputStream() {
+            private int written = 0;
+
+            @Override
+            public void write(int b) throws IOException {
+                if (hasFailed.get()) {
+                    writesAfterFailure.incrementAndGet();
+                }
+                if (++this.written > 64) {
+                    hasFailed.set(true);
+                    throw new IOException("simulated disk full mid-spill");
+                }
+            }
+
+            @Override
+            public void write(byte[] b, int off, int len) throws IOException {
+                if (hasFailed.get()) {
+                    writesAfterFailure.addAndGet(len);
+                }
+                this.written += len;
+                if (this.written > 64) {
+                    hasFailed.set(true);
+                    throw new IOException("simulated disk full mid-spill");
+                }
+            }
+
+            @Override
+            public void close() {
+                delegateClosed.set(true);
+            }
+        };
+
+        byte[] chunk = new byte[65536];
+        for (int i = 0; i < chunk.length; i++) {
+            chunk[i] = (byte) ((i * 131) ^ (i >>> 5));
+        }
+
+        assertThrows(IOException.class, () -> {
+            try (DataOutputStream out = OxideGzipStreams.wrapOutput(midFailDelegate, 6)) {
+                int total = 0;
+                while (total <= OxideGzipStreams.MAX_BUFFERED_BYTES + 65536) {
+                    out.write(chunk);
+                    total += chunk.length;
+                }
+            }
+        });
+        assertTrue(hasFailed.get(), "Spill should have triggered delegate write failure");
+        assertEquals(0, writesAfterFailure.get(),
+                "close() after failed spill must NOT retry or write extra bytes to delegate");
+        assertFalse(delegateClosed.get(),
+                "close() after failed spill must NOT close delegate");
+    }
+
+    @Test
+    void shiftedNoiseSinglePassPreservesProviderCallCount() {
+        Assumptions.assumeTrue(OxideNative.isV02Available(),
+                "v0.2 native symbols not yet linked; skipping ShiftedNoise single-pass test");
+
+        NormalNoise noise = NormalNoise.create(new XoroshiroRandomSource(0x12345L), -5, 1.0, 1.0, 0.5);
+        DensityFunction.NoiseHolder holder = new DensityFunction.NoiseHolder(null, noise);
+        DensityFunction shiftX = new DensityFunction.SimpleFunction() {
+            @Override
+            public double compute(FunctionContext ctx) {
+                return (ctx.blockX() & 7) * 0.25;
+            }
+
+            @Override
+            public double minValue() { return 0.0; }
+
+            @Override
+            public double maxValue() { return 2.0; }
+
+            @Override
+            public net.minecraft.util.KeyDispatchDataCodec<? extends DensityFunction> codec() { return null; }
+        };
+        DensityFunction zero = new DensityFunction.SimpleFunction() {
+            @Override
+            public double compute(FunctionContext ctx) { return 0.0; }
+
+            @Override
+            public double minValue() { return 0.0; }
+
+            @Override
+            public double maxValue() { return 0.0; }
+
+            @Override
+            public net.minecraft.util.KeyDispatchDataCodec<? extends DensityFunction> codec() { return null; }
+        };
+
+        int count = 49;
+        AtomicInteger forIndexCalls = new AtomicInteger(0);
+        DensityFunction.ContextProvider countingProvider = new DensityFunction.ContextProvider() {
+            @Override
+            public DensityFunction.FunctionContext forIndex(int i) {
+                int call = forIndexCalls.getAndIncrement();
+                assertEquals(i, call, "forIndex must be called sequentially once per index");
+                return new DensityFunction.SinglePointContext(16, -64 + i * 8, 32);
+            }
+
+            @Override
+            public void fillAllDirectly(double[] values, DensityFunction fn) {
+                for (int i = 0; i < values.length; i++) {
+                    values[i] = fn.compute(forIndex(i));
+                }
+            }
+        };
+
+        double[] actual = new double[count];
+        assertTrue(OxideNoiseSupport.fillShiftedNoise(shiftX, zero, zero, 0.25, 0.125, holder, actual, countingProvider));
+        assertEquals(count, forIndexCalls.get(),
+                "fillShiftedNoise must call provider.forIndex exactly once per output element");
+
+        for (int i = 0; i < count; i++) {
+            DensityFunction.FunctionContext ctx = new DensityFunction.SinglePointContext(16, -64 + i * 8, 32);
+            double expected = noise.getValue(ctx.blockX() * 0.25 + shiftX.compute(ctx), ctx.blockY() * 0.125, ctx.blockZ() * 0.25);
+            assertEquals(Double.doubleToRawLongBits(expected), Double.doubleToRawLongBits(actual[i]),
+                    "ShiftedNoise 0-ULP mismatch at index " + i);
+        }
+    }
+
+    @Test
+    void rangeChoicePureLeafPreservesCallOrderAndZeroUlpParity() {
+        Assumptions.assumeTrue(OxideNative.isV02Available(),
+                "v0.2 native symbols not yet linked; skipping RangeChoice pure-leaf test");
+
+        NormalNoise noise = NormalNoise.create(new XoroshiroRandomSource(0x55AA_1211L), -7, 1.0, 1.0, 0.5, 0.25);
+        DensityFunction.NoiseHolder holder = new DensityFunction.NoiseHolder(null, noise);
+
+        // Implement a pure OxideNoiseLeaf (matching DensityFunctions$Noise with Mixin applied)
+        final class TestLeaf implements DensityFunction.SimpleFunction, OxideNoiseLeaf {
+            @Override
+            public DensityFunction.NoiseHolder oxidecore$noiseHolder() { return holder; }
+            @Override
+            public double oxidecore$xzScale() { return 1.5; }
+            @Override
+            public double oxidecore$yScale() { return 1.5; }
+            @Override
+            public double compute(FunctionContext ctx) {
+                return noise.getValue(ctx.blockX() * 1.5, ctx.blockY() * 1.5, ctx.blockZ() * 1.5);
+            }
+            @Override
+            public double minValue() { return -2.0; }
+            @Override
+            public double maxValue() { return 2.0; }
+            @Override
+            public net.minecraft.util.KeyDispatchDataCodec<? extends DensityFunction> codec() { return null; }
+        }
+        TestLeaf leaf = new TestLeaf();
+
+        // Input selector returns blockY (mirrors Overworld yLimitedInterpolatable)
+        DensityFunction inputY = new DensityFunction.SimpleFunction() {
+            @Override
+            public double compute(FunctionContext ctx) { return ctx.blockY(); }
+            @Override
+            public double minValue() { return -64.0; }
+            @Override
+            public double maxValue() { return 320.0; }
+            @Override
+            public net.minecraft.util.KeyDispatchDataCodec<? extends DensityFunction> codec() { return null; }
+        };
+
+        // Stateful out-of-range branch records the exact call counter at which it ran
+        int count = 49;
+        int[] outCounterObserved = new int[count];
+        Arrays.fill(outCounterObserved, -1);
+        AtomicInteger providerCounter = new AtomicInteger(0);
+        DensityFunction statefulOut = new DensityFunction.SimpleFunction() {
+            @Override
+            public double compute(FunctionContext ctx) {
+                int yIdx = (ctx.blockY() + 64) / 8;
+                outCounterObserved[yIdx] = providerCounter.get();
+                return -99.0 - yIdx;
+            }
+            @Override
+            public double minValue() { return -200.0; }
+            @Override
+            public double maxValue() { return 0.0; }
+            @Override
+            public net.minecraft.util.KeyDispatchDataCodec<? extends DensityFunction> codec() { return null; }
+        };
+
+        DensityFunction.ContextProvider provider = new DensityFunction.ContextProvider() {
+            @Override
+            public DensityFunction.FunctionContext forIndex(int i) {
+                providerCounter.incrementAndGet();
+                return new DensityFunction.SinglePointContext(32, -64 + i * 8, -48);
+            }
+            @Override
+            public void fillAllDirectly(double[] values, DensityFunction fn) {
+                for (int i = 0; i < values.length; i++) {
+                    values[i] = fn.compute(forIndex(i));
+                }
+            }
+        };
+
+        // Reference vanilla execution
+        int[] expectedOutCounters = new int[count];
+        Arrays.fill(expectedOutCounters, -1);
+        double[] expected = new double[count];
+        providerCounter.set(0);
+        inputY.fillArray(expected, provider);
+        for (int i = 0; i < count; i++) {
+            double d0 = expected[i];
+            DensityFunction.FunctionContext ctx = provider.forIndex(i);
+            if (d0 >= -60.0 && d0 < 51.0) {
+                expected[i] = leaf.compute(ctx);
+            } else {
+                expected[i] = statefulOut.compute(ctx);
+                expectedOutCounters[i] = outCounterObserved[i];
+            }
+        }
+        int expectedTotalCalls = providerCounter.get();
+
+        // OxideCore pure-leaf RangeChoice execution
+        Arrays.fill(outCounterObserved, -1);
+        providerCounter.set(0);
+        double[] actual = new double[count];
+        assertTrue(OxideNoiseSupport.fillRangeChoicePureLeaf(inputY, -60.0, 51.0, leaf, statefulOut, actual, provider));
+        assertEquals(expectedTotalCalls, providerCounter.get(),
+                "RangeChoice pure-leaf must invoke provider.forIndex the exact same number of times as vanilla");
+        assertArrayEquals(expectedOutCounters, outCounterObserved,
+                "Out-of-range stateful branch must observe the exact same provider counter at every index");
+        for (int i = 0; i < count; i++) {
+            assertEquals(Double.doubleToRawLongBits(expected[i]), Double.doubleToRawLongBits(actual[i]),
+                    "RangeChoice pure-leaf 0-ULP mismatch at index " + i);
+        }
+    }
+
+    @Test
     void v02FallbackSafetyWhenNotLinked() {
         // Must never throw UnsatisfiedLinkError regardless of bundled binary version
         boolean v02 = OxideNative.isV02Available();
@@ -430,6 +689,13 @@ class OxideWave3Test {
         int sideX = 17, sideY = 17, sideZ = 17;
         byte[] grid = new byte[sideX * sideY * sideZ];
 
+        // Solid floor at y = 63 across entire grid; entity standing directly on floor (minY == 64.0)
+        // must still get exposure == 1.0f matching vanilla VoxelShape.clip!
+        for (int dz = 0; dz < sideZ; dz++) {
+            for (int dx = 0; dx < sideX; dx++) {
+                grid[((63 - originY) * sideZ + dz) * sideX + dx] = 1;
+            }
+        }
         // Solid wall at x = 2 (dx = 10) blocking entity 1 completely
         for (int dy = 0; dy < sideY; dy++) {
             for (int dz = 0; dz < sideZ; dz++) {
@@ -441,7 +707,7 @@ class OxideWave3Test {
 
         double expX = 0.5, expY = 64.5, expZ = 0.5;
         double[] aabbs = new double[]{
-                // Entity 0: open air -> exposure == 1.0f
+                // Entity 0: open air standing directly on solid stone floor y = 63 (minY == 64.0) -> exposure == 1.0f
                 -0.3, 64.0, 2.2, 0.3, 65.8, 2.8,
                 // Entity 1: behind full solid wall -> exposure == 0.0f
                 4.2, 64.0, 0.2, 4.8, 65.8, 0.8,

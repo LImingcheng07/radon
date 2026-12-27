@@ -140,9 +140,13 @@ impl PerlinState {
     }
 
     pub fn eval_batch(&self, xs: &[f64], ys: &[f64], zs: &[f64], out: &mut [f64]) {
+        assert!(
+            xs.len() >= out.len() && ys.len() >= out.len() && zs.len() >= out.len(),
+            "coordinate slice shorter than output"
+        );
         #[cfg(target_arch = "x86_64")]
         if is_x86_feature_detected!("avx2") && self.avx2_safe() && out.len() >= 4 {
-            // SAFETY: AVX2 availability verified via CPUID above.
+            // SAFETY: AVX2 availability verified via CPUID and slice lengths asserted above.
             unsafe {
                 avx2::eval_perlin_batch(self, xs, ys, zs, out);
             }
@@ -162,13 +166,17 @@ impl PerlinState {
         zs: &[f64],
         out: &mut [f64],
     ) {
+        assert!(
+            xs.len() >= out.len() && ys.len() >= out.len() && zs.len() >= out.len(),
+            "coordinate slice shorter than output"
+        );
         #[cfg(target_arch = "x86_64")]
         if is_x86_feature_detected!("avx2")
             && self.avx2_safe()
             && second.avx2_safe()
             && out.len() >= 4
         {
-            // SAFETY: AVX2 availability verified via CPUID above.
+            // SAFETY: AVX2 availability verified via CPUID and slice lengths asserted above.
             unsafe {
                 avx2::eval_normal_batch(self, second, value_factor, xs, ys, zs, out);
             }
@@ -281,9 +289,13 @@ impl<'a> Blended<'a> {
     }
 
     pub fn eval_batch(&self, xs: &[i32], ys: &[i32], zs: &[i32], out: &mut [f64]) {
+        assert!(
+            xs.len() >= out.len() && ys.len() >= out.len() && zs.len() >= out.len(),
+            "coordinate slice shorter than output"
+        );
         #[cfg(target_arch = "x86_64")]
         if is_x86_feature_detected!("avx2") && self.avx2_safe() && out.len() >= 4 {
-            // SAFETY: AVX2 availability verified via CPUID above.
+            // SAFETY: AVX2 availability verified via CPUID and slice lengths asserted above.
             unsafe {
                 avx2::eval_blended_batch(self, xs, ys, zs, out);
             }
@@ -681,8 +693,10 @@ mod avx2 {
                 }
 
                 let t = _mm256_div_pd(_mm256_add_pd(_mm256_div_pd(sum, ten), one), two);
-                let skip_min_all = _mm256_movemask_pd(_mm256_cmp_pd::<_CMP_GE_OQ>(t, one)) == 0xF;
-                let skip_max_all = _mm256_movemask_pd(_mm256_cmp_pd::<_CMP_LE_OQ>(t, zero)) == 0xF;
+                let ge1 = _mm256_cmp_pd::<_CMP_GE_OQ>(t, one);
+                let le0 = _mm256_cmp_pd::<_CMP_LE_OQ>(t, zero);
+                let skip_min_all = _mm256_movemask_pd(ge1) == 0xF;
+                let skip_max_all = _mm256_movemask_pd(le0) == 0xF;
 
                 let mut low = zero;
                 let mut high = zero;
@@ -708,6 +722,11 @@ mod avx2 {
                     }
                     scale /= 2.0;
                 }
+
+                // Match scalar per-lane skip_min (t >= 1.0 => low = 0.0) and skip_max (t <= 0.0 => high = 0.0)
+                // so mixed-lane vectors hitting t == 1.0 or t == 0.0 alongside 0 < t < 1 stay 0-ULP bit-exact.
+                low = _mm256_andnot_pd(ge1, low);
+                high = _mm256_andnot_pd(le0, high);
 
                 let a = _mm256_div_pd(low, d512);
                 let b = _mm256_div_pd(high, d512);
