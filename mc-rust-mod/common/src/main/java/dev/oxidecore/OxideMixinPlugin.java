@@ -8,30 +8,43 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Guards every OxideCore Mixin via {@link OxideConfig}, automatically yields network
- * compression & encryption Mixins when Krypton or Velocity-Native is present, and yields
- * mipmap generation when Sodium is present (preserving Sodium's custom alphaBlend).
+ * Guards every OxideCore Mixin via {@link OxideConfig} and automatically yields conflicting
+ * hooks when Krypton/Velocity-Native, Sodium, Lithium (explosions), or C2ME/Noisium (worldgen
+ * noise) are detected on the classpath.
  */
 public final class OxideMixinPlugin implements IMixinConfigPlugin {
     private OxideConfig config;
     private boolean kryptonOrVelocityDetected;
     private boolean sodiumDetected;
+    private boolean lithiumExplosionDetected;
+    private boolean noiseConflictDetected;
 
     @Override
     public void onLoad(String mixinPackage) {
         this.config = OxideConfig.get();
         this.kryptonOrVelocityDetected = detectKryptonOrVelocityNative();
         this.sodiumDetected = detectSodium();
+        this.lithiumExplosionDetected = detectLithiumExplosion();
+        this.noiseConflictDetected = detectNoiseConflict();
         if (this.kryptonOrVelocityDetected) {
             OxideCore.LOGGER.info(
                     "OxideCore detected Krypton / Velocity-Native; automatically disabling network "
-                            + "compression and encryption Mixins for zero-conflict coexistence "
-                            + "(region compression and mipmap acceleration remain active).");
+                            + "compression and encryption Mixins for zero-conflict coexistence.");
         }
         if (this.sodiumDetected) {
             OxideCore.LOGGER.info(
                     "OxideCore detected Sodium; automatically yielding MipmapGeneratorMixin "
                             + "to preserve Sodium's mipmap blending.");
+        }
+        if (this.lithiumExplosionDetected) {
+            OxideCore.LOGGER.info(
+                    "OxideCore detected Lithium explosion Mixin; automatically yielding ExplosionMixin "
+                            + "for zero-conflict coexistence.");
+        }
+        if (this.noiseConflictDetected) {
+            OxideCore.LOGGER.info(
+                    "OxideCore detected C2ME / Noisium worldgen noise optimization; automatically yielding "
+                            + "worldgen noise Mixins for zero-conflict coexistence.");
         }
     }
 
@@ -53,6 +66,26 @@ public final class OxideMixinPlugin implements IMixinConfigPlugin {
         }
         return cl.getResource("net/caffeinemc/mods/sodium/client/SodiumClientMod.class") != null
                 || cl.getResource("me/jellysquid/mods/sodium/client/SodiumClientMod.class") != null;
+    }
+
+    static boolean detectLithiumExplosion() {
+        ClassLoader cl = classLoader();
+        if (cl == null) {
+            return false;
+        }
+        return cl.getResource("net/caffeinemc/mods/lithium/mixin/world/explosions/ExplosionMixin.class") != null
+                || cl.getResource("me/jellysquid/mods/lithium/mixin/world/explosions/ExplosionMixin.class") != null;
+    }
+
+    static boolean detectNoiseConflict() {
+        ClassLoader cl = classLoader();
+        if (cl == null) {
+            return false;
+        }
+        return cl.getResource("com/ishland/c2me/opts/math/ModuleEntryPoint.class") != null
+                || cl.getResource("com/ishland/c2me/opts/worldgen/vanilla/ModuleEntryPoint.class") != null
+                || cl.getResource("io/github/steveplays28/noisium/Noisium.class") != null
+                || cl.getResource("dev/uncandango/noisium/Noisium.class") != null;
     }
 
     private static ClassLoader classLoader() {
@@ -84,6 +117,23 @@ public final class OxideMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith("NativeImageAccessor")
                 || mixinClassName.endsWith("MipmapGeneratorMixin")) {
             return !this.sodiumDetected && this.config.enableMipmapAcceleration;
+        }
+        if (mixinClassName.endsWith("ExplosionMixin")
+                || mixinClassName.endsWith("EntityBasedExplosionDamageCalculatorAccessor")) {
+            return !this.lithiumExplosionDetected && this.config.enableExplosionAcceleration;
+        }
+        if (mixinClassName.endsWith("ImprovedNoiseAccessor")
+                || mixinClassName.endsWith("PerlinNoiseAccessor")
+                || mixinClassName.endsWith("NormalNoiseAccessor")
+                || mixinClassName.endsWith("BlendedNoiseAccessor")
+                || mixinClassName.endsWith("DensityFunctionsNoiseMixin")
+                || mixinClassName.endsWith("DensityFunctionsShiftedNoiseMixin")
+                || mixinClassName.endsWith("NoiseChunkMixin")
+                || mixinClassName.endsWith("NoiseChunkSliceProviderMixin")) {
+            return !this.noiseConflictDetected && this.config.enableNoiseAcceleration;
+        }
+        if (mixinClassName.endsWith("NbtIoMixin")) {
+            return this.config.enableNbtGzipAcceleration;
         }
         if (mixinClassName.endsWith("DebugScreenOverlayMixin")) {
             return this.config.enableDebugHud;

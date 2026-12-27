@@ -26,6 +26,9 @@ public final class OxideConfig {
             enable_network_encryption=true
             enable_region_compression=true
             enable_mipmap_acceleration=true
+            enable_explosion_acceleration=true
+            enable_noise_acceleration=true
+            enable_nbt_gzip_acceleration=true
             enable_debug_hud=true
             compression_level=6
             """;
@@ -35,6 +38,9 @@ public final class OxideConfig {
     public final boolean enableNetworkEncryption;
     public final boolean enableRegionCompression;
     public final boolean enableMipmapAcceleration;
+    public final boolean enableExplosionAcceleration;
+    public final boolean enableNoiseAcceleration;
+    public final boolean enableNbtGzipAcceleration;
     public final boolean enableDebugHud;
     public final int compressionLevel;
 
@@ -46,6 +52,9 @@ public final class OxideConfig {
         this.enableNetworkEncryption = this.enabled && parseBool(props, "enable_network_encryption", true);
         this.enableRegionCompression = this.enabled && parseBool(props, "enable_region_compression", true);
         this.enableMipmapAcceleration = this.enabled && parseBool(props, "enable_mipmap_acceleration", true);
+        this.enableExplosionAcceleration = this.enabled && parseBool(props, "enable_explosion_acceleration", true);
+        this.enableNoiseAcceleration = this.enabled && parseBool(props, "enable_noise_acceleration", true);
+        this.enableNbtGzipAcceleration = this.enabled && parseBool(props, "enable_nbt_gzip_acceleration", true);
         this.enableDebugHud = parseBool(props, "enable_debug_hud", true);
         this.compressionLevel = parseClampedInt(
                 props, "compression_level", DEFAULT_COMPRESSION_LEVEL, MIN_COMPRESSION_LEVEL, MAX_COMPRESSION_LEVEL);

@@ -20,14 +20,18 @@ public abstract class DebugScreenOverlayMixin {
         List<String> list = cir.getReturnValue();
         if (list != null) {
             list.add(String.format(Locale.ROOT,
-                    "OxideCore: %s (zlib:%d/%d aes:%dKB region:%d/%d mip:%d)",
+                    "OxideCore: %s (zlib:%d/%d aes:%dKB region:%d/%d mip:%d exp:%d/%d noise:%d nbt:%d)",
                     OxideNative.getStatusSummary(),
                     OxideNative.STAT_ZLIB_INFLATE_CALLS.get(),
                     OxideNative.STAT_ZLIB_DEFLATE_CALLS.get(),
                     OxideNative.STAT_AES_BYTES.get() / 1024L,
                     OxideNative.STAT_REGION_INFLATE_CALLS.get(),
                     OxideNative.STAT_REGION_DEFLATE_CALLS.get(),
-                    OxideNative.STAT_MIPMAP_LEVELS.get()));
+                    OxideNative.STAT_MIPMAP_LEVELS.get(),
+                    OxideNative.STAT_EXPLOSIONS_ACCEL.get(),
+                    OxideNative.STAT_EXPLOSION_EXPOSURES_ACCEL.get(),
+                    OxideNative.STAT_NOISE_BATCH_POINTS.get(),
+                    OxideNative.STAT_NBT_GZIP_OPS.get()));
         }
     }
 }
