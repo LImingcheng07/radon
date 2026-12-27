@@ -13,10 +13,28 @@ import java.util.Set;
  */
 public final class RattleMixinPlugin implements IMixinConfigPlugin {
     private RattleConfig config;
+    private static volatile boolean detectedLightingReplacement;
+    private static volatile boolean detectedHeightmapReplacement;
+
+    public static boolean isLightingReplacementDetected() {
+        return detectedLightingReplacement
+                || hasLightingReplacement(RattleMixinPlugin.class.getClassLoader())
+                || hasLightingReplacement(Thread.currentThread().getContextClassLoader());
+    }
+
+    public static boolean isHeightmapReplacementDetected() {
+        return detectedHeightmapReplacement
+                || hasHeightmapReplacement(RattleMixinPlugin.class.getClassLoader())
+                || hasHeightmapReplacement(Thread.currentThread().getContextClassLoader());
+    }
 
     @Override
     public void onLoad(String mixinPackage) {
         this.config = RattleConfig.get();
+        detectedLightingReplacement = hasLightingReplacement(RattleMixinPlugin.class.getClassLoader())
+                || hasLightingReplacement(Thread.currentThread().getContextClassLoader());
+        detectedHeightmapReplacement = hasHeightmapReplacement(RattleMixinPlugin.class.getClassLoader())
+                || hasHeightmapReplacement(Thread.currentThread().getContextClassLoader());
     }
 
     @Override
@@ -55,6 +73,9 @@ public final class RattleMixinPlugin implements IMixinConfigPlugin {
         }
         if (mixinClassName.endsWith("DebugScreenOverlayMixin")) {
             return config.enableDebugHud;
+        }
+        if (mixinClassName.endsWith("KeyboardHandlerMixin")) {
+            return true;
         }
         return config.enabled;
     }

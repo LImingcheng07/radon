@@ -19,6 +19,27 @@ public final class OxideMixinPlugin implements IMixinConfigPlugin {
     private boolean lithiumExplosionDetected;
     private boolean noiseConflictDetected;
 
+    private static volatile boolean detectedKrypton;
+    private static volatile boolean detectedSodium;
+    private static volatile boolean detectedLithiumExplosion;
+    private static volatile boolean detectedNoiseConflict;
+
+    public static boolean isKryptonOrVelocityDetected() {
+        return detectedKrypton || detectKryptonOrVelocityNative();
+    }
+
+    public static boolean isSodiumDetected() {
+        return detectedSodium || detectSodium();
+    }
+
+    public static boolean isLithiumExplosionDetected() {
+        return detectedLithiumExplosion || detectLithiumExplosion();
+    }
+
+    public static boolean isNoiseConflictDetected() {
+        return detectedNoiseConflict || detectNoiseConflict();
+    }
+
     @Override
     public void onLoad(String mixinPackage) {
         this.config = OxideConfig.get();
@@ -26,6 +47,10 @@ public final class OxideMixinPlugin implements IMixinConfigPlugin {
         this.sodiumDetected = detectSodium();
         this.lithiumExplosionDetected = detectLithiumExplosion();
         this.noiseConflictDetected = detectNoiseConflict();
+        detectedKrypton = this.kryptonOrVelocityDetected;
+        detectedSodium = this.sodiumDetected;
+        detectedLithiumExplosion = this.lithiumExplosionDetected;
+        detectedNoiseConflict = this.noiseConflictDetected;
         if (this.kryptonOrVelocityDetected) {
             OxideCore.LOGGER.info(
                     "OxideCore detected Krypton / Velocity-Native; automatically disabling network "
@@ -49,13 +74,18 @@ public final class OxideMixinPlugin implements IMixinConfigPlugin {
     }
 
     static boolean detectKryptonOrVelocityNative() {
-        ClassLoader cl = classLoader();
+        return detectKryptonOrVelocityNative(classLoader());
+    }
+
+    static boolean detectKryptonOrVelocityNative(ClassLoader cl) {
         if (cl == null) {
             return false;
         }
         return cl.getResource("me/steinborn/krypton/mod/Krypton.class") != null
                 || cl.getResource("me/steinborn/krypton/Krypton.class") != null
                 || cl.getResource("me/steinborn/krypton/mod/shared/network/compression/MinecraftCompressDecoder.class") != null
+                || cl.getResource("one/pkg/kfnp/shared/ModSharedBootstrap.class") != null
+                || cl.getResource("one/pkg/kfnp/shared/network/compression/MinecraftCompressDecoder.class") != null
                 || cl.getResource("com/velocitypowered/natives/compression/VelocityCompressor.class") != null;
     }
 
@@ -132,8 +162,12 @@ public final class OxideMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith("ImprovedNoiseAccessor")
                 || mixinClassName.endsWith("PerlinNoiseAccessor")
                 || mixinClassName.endsWith("NormalNoiseAccessor")
-                || mixinClassName.endsWith("BlendedNoiseAccessor")
-                || mixinClassName.endsWith("DensityFunctionsNoiseMixin")
+                || mixinClassName.endsWith("BlendedNoiseAccessor")) {
+            // Read-only @Accessor interfaces have zero behavior/conflict impact and keep the
+            // interactive Benchmark Lab working even when C2ME/Noisium yields worldgen mixins.
+            return true;
+        }
+        if (mixinClassName.endsWith("DensityFunctionsNoiseMixin")
                 || mixinClassName.endsWith("DensityFunctionsRangeChoiceMixin")
                 || mixinClassName.endsWith("DensityFunctionsShiftedNoiseMixin")
                 || mixinClassName.endsWith("NoiseChunkMixin")
@@ -145,6 +179,9 @@ public final class OxideMixinPlugin implements IMixinConfigPlugin {
         }
         if (mixinClassName.endsWith("DebugScreenOverlayMixin")) {
             return this.config.enableDebugHud;
+        }
+        if (mixinClassName.endsWith("KeyboardHandlerMixin")) {
+            return true;
         }
         return this.config.enabled;
     }

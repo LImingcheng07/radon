@@ -3,33 +3,38 @@
 本项目包含两部分成果：
 1. **形式化验证算子库（7 个纯 Rattle 库 / 45 个 `#[total]` 内核，全部 `PROVED` · `Axioms: none`）**：基于 Rust 版 Minecraft 重写项目 [**Horizon**](https://github.com/horizon-rust/horizon) 及 Minecraft 1.21.1 区块存储/光照/网络线协议原语，使用 Anthropic 开源的依赖类型形式化验证语言 [**Rattle**](https://github.com/anthropics/rattle)（`rattle-litewait v0.2.0`）重写并数学证明；
 2. **两款可直接安装到原版 Minecraft 1.21.1（Fabric / NeoForge 双加载器）的零冲突互补性能优化模组**：
-   - **`RattleCore v0.3.0`**（[mc-rattle-mod/](mc-rattle-mod/README.md)）— 专注 **Rattle 擅长** 的纯整数位打包、调色板计数/扩容、光照层均匀压缩、区块高度图扫描（`Heightmap.primeHeightmaps`）、批量网络 `LongArray`/`VarIntArray` 编解码与 `SimpleBitStorage.getAll`（Linux x86-64 加载全部 **6 个** Rattle `PROVED` `-O3` `.so`；Windows x86-64 加载逐位对拍验证的 AVX2/BMI2 DLL）；
-   - **`OxideCore v0.2.0`**（[mc-rust-mod/](mc-rust-mod/README.md)）— 专注 **Rust 擅长** 的多端联机网络 `zlib-rs` SIMD 压缩/解压、AES-NI `AES-128-CFB8` 加解密、Anvil `.mca` 区块压缩、离堆 `NativeImage` Mipmap、**爆炸射线与批量实体暴露度**（1 万颗 TNT 场景核心减负）、**世界生成 3D 噪声 AVX2 0-ULP 批处理**（`PerlinNoise`/`NormalNoise`/`BlendedNoise`）与 **Gzip NBT 文件 I/O**（单套纯 Rust 源码交叉编译出 Windows `.dll` + Linux `.so`，含全部 22 个 JNI 导出）。
+   - **`RattleCore v0.4.0`**（[mc-rattle-mod/](mc-rattle-mod/README.md)）— 专注 **Rattle 擅长** 的纯整数位打包、调色板计数/扩容、光照层均匀压缩、区块高度图扫描（`Heightmap.primeHeightmaps`）、批量网络 `LongArray`/`VarIntArray` 编解码与 `SimpleBitStorage.getAll`（Linux x86-64 加载全部 **6 个** Rattle `PROVED` `-O3` `.so`；Windows x86-64 加载逐位对拍验证的 AVX2/BMI2 DLL），内置零依赖 3 标签**实时监控 / 热切换配置 / 本机跑分与形式化证明矩阵**面板（`Alt+R`）；
+   - **`OxideCore v0.3.0`**（[mc-rust-mod/](mc-rust-mod/README.md)）— 专注 **Rust 擅长** 的多端联机网络 `zlib-rs` SIMD 压缩/解压、AES-NI `AES-128-CFB8` 加解密、Anvil `.mca` 区块压缩、离堆 `NativeImage` Mipmap、**爆炸射线与批量实体暴露度**（实测 29,512 颗 TNT 零报错）、**世界生成 3D 噪声 AVX2 0-ULP 批处理**（`PerlinNoise`/`NormalNoise`/`BlendedNoise`）与 **Gzip NBT 文件 I/O**（单套纯 Rust 源码交叉编译出 Windows `.dll` + Linux `.so`，含全部 22 个 JNI 导出），内置零依赖 3 标签**实时监控 / 热切换配置与压缩等级滑条 / 7 项 Rust 对比跑分实验室**面板（`Alt+O`）。
 
-两款模组**零 Mixin 重叠、零 `@Overwrite`、零自定义协议/方块/渲染侵入**，可同时放入 `.minecraft/mods/`，**100% 支持进入任意原版/Paper/Fabric/NeoForge 服务器、完美兼容 Fabric/NeoForge 模组、Sodium + Iris/Oculus 光影与高清材质包**，玩法、世界种子与画面体验与原版一致。
+两款模组**零 Mixin 重叠、零 `@Overwrite`、零额外前置（无需 Fabric API / Cloth Config / YACL）、零自定义协议/方块/渲染侵入**，可同时放入 `.minecraft/mods/`，**100% 支持进入任意原版/Paper/Fabric/NeoForge 服务器、完美兼容 Fabric/NeoForge 模组、197-mod Create 整合包、Sodium + Iris/Oculus 光影与高清材质包**，玩法、世界种子与画面体验与原版一致。
 
 ---
 
 ## 直接安装：Minecraft 1.21.1 成品模组（Java 21）
 
-| 目标加载器 | Rattle 形式化验证模组（`RattleCore 0.3.0`） | Rust 原生加速模组（`OxideCore 0.2.0`） | 兼容生态 |
+| 目标加载器 | Rattle 形式化验证模组（`RattleCore 0.4.0`） | Rust 原生加速模组（`OxideCore 0.3.0`） | 兼容生态 |
 | :--- | :--- | :--- | :--- |
-| **Fabric 1.21.1**（`fabricloader >= 0.16.9`，**无需 Fabric API**） | [rattlecore-fabric-1.21.1-0.3.0.jar](mc-rattle-mod/dist/rattlecore-fabric-1.21.1-0.3.0.jar) | [oxidecore-fabric-1.21.1-0.2.0.jar](mc-rust-mod/dist/oxidecore-fabric-1.21.1-0.2.0.jar) | Sodium + Iris 光影、Lithium（含 0.13.1/0.15.4 爆炸与高度图自动让位）、Krypton、Starlight/ScalableLux/Moonrise、C2ME/Noisium、任意材质包与联机服 |
-| **NeoForge 1.21.1**（`neoforge >= 21.1.80`） | [rattlecore-neoforge-1.21.1-0.3.0.jar](mc-rattle-mod/dist/rattlecore-neoforge-1.21.1-0.3.0.jar) | [oxidecore-neoforge-1.21.1-0.2.0.jar](mc-rust-mod/dist/oxidecore-neoforge-1.21.1-0.2.0.jar) | Embeddium/Sodium + Oculus/Iris 光影、完整触发 NeoForge `ExplosionEvent.Detonate` / `ExplosionKnockbackEvent` 与上下文抗性钩子、Create/大型整合包、任意材质包与联机服 |
+| **Fabric 1.21.1**（`fabricloader >= 0.16.9`，**无需 Fabric API**） | [rattlecore-fabric-1.21.1-0.4.0.jar](mc-rattle-mod/dist/rattlecore-fabric-1.21.1-0.4.0.jar) | [oxidecore-fabric-1.21.1-0.3.0.jar](mc-rust-mod/dist/oxidecore-fabric-1.21.1-0.3.0.jar) | Mod Menu 配置入口、Sodium + Iris 光影、Lithium（含 0.13.1/0.15.4 爆炸与高度图自动让位）、Krypton、Starlight/ScalableLux/Moonrise、C2ME/Noisium、任意材质包与联机服 |
+| **NeoForge 1.21.1**（`neoforge >= 21.1.80`） | [rattlecore-neoforge-1.21.1-0.4.0.jar](mc-rattle-mod/dist/rattlecore-neoforge-1.21.1-0.4.0.jar) | [oxidecore-neoforge-1.21.1-0.3.0.jar](mc-rust-mod/dist/oxidecore-neoforge-1.21.1-0.3.0.jar) | 原生 `Mods → Config` 按钮、Embeddium/Sodium + Oculus/Iris 光影、Krypton FNP（`one/pkg/kfnp/*`）自动避让、完整触发 NeoForge `ExplosionEvent.Detonate` / `ExplosionKnockbackEvent`、197-mod Create 整合包、任意材质包与联机服 |
 
+* **可视化交互仪表盘与设置入口（零额外前置、中英双语自适应）**：
+  * **全局快捷键**：主菜单 / 暂停界面 / 游戏内随时按 **`Alt + R`** 呼出 RattleCore 面板，按 **`Alt + O`** 呼出 OxideCore 面板，顶部支持 **`[⇄ OxideCore]` / `[⇄ RattleCore]`** 一键无栈互切与 **`[中文/EN]`** 实时切换；
+  * **标准模组入口**：Fabric 端自动接入 **Mod Menu** 配置按钮（编译期纯 stub，不打包第三方类、未安装 Mod Menu 时零影响）；NeoForge 端自动接入 **`Mods → Config`**（客户端隔离加载，独立服务端零客户端类引用）；
+  * **三大核心标签页**：① **总览与监控**（CPU ISA 徽章、6 项实时 `/s` 加速计数卡片、60 采样吞吐波形、智能生态共存状态条）；② **模块配置**（每项独立开关 + 悬停说明 + OxideCore `1..9` 压缩等级滑条，热写入 `config/*.properties`）；③ **跑分与证明实验室**（后台线程本机实时对拍 Vanilla Java vs Rattle/Rust SIMD，逐位 / `0-ULP` 实时校验 + 1 万颗 TNT 耗时换算 + 7 个 Rattle Crate `45 #[total] · PROVED · Axioms: none` 证明矩阵）。
 * **SHA-256 校验**：见 [mc-rattle-mod/dist/SHA256SUMS.txt](mc-rattle-mod/dist/SHA256SUMS.txt) 与 [mc-rust-mod/dist/SHA256SUMS.txt](mc-rust-mod/dist/SHA256SUMS.txt)。
 * **双模组实机与跨平台验证**：
-  * **Windows Fabric 1.21.1 实服（种子 `12345` 新创世 + 3 颗实时 TNT）**：两模组同服加载 **0 Mixin/运行报错**，实测命中 `RattleCore: unpack=34,857, copyFrom=1,548, hm=721`、`OxideCore: region=1,015, exp=3/2, noise=821,004, nbt=71`；
-  * **Windows NeoForge 1.21.1 实服（种子 `12345` 新创世 + RCON 3 颗实时 TNT）**：两模组同服加载 **0 Mixin/运行报错**，实测命中 `RattleCore: unpack=34,864, copyFrom=1,556, hm=715`、`OxideCore: region=1,015, exp=3/0, noise=821,004, nbt=74`（`region` 与 `noise` 命中数与 Fabric 逐点一致，NeoForge 端保守走实时实体暴露度以兼容 `ExplosionKnockbackEvent` 监听器！）；
+  * **Windows Fabric 1.21.1 实服（`0.4.0` + `0.3.0`，种子 `12345` + RCON 3 颗实时 TNT）**：零客户端类泄漏、零 Mixin/运行报错，实测命中 `RattleCore: unpack=35,116, copyFrom=1,550, hm=726`、`OxideCore: region=1,028, exp=2/0, noise=821,004, nbt=72`；
+  * **Windows NeoForge 1.21.1 实服（`0.4.0` + `0.3.0`，种子 `12345` + RCON 3 颗实时 TNT）**：零客户端类泄漏、零 Mixin/运行报错，实测命中 `RattleCore: unpack=35,724, copyFrom=1,553, hm=712`、`OxideCore: region=1,044, exp=2/0, noise=821,004, nbt=78`；
+  * **实机极限压测**：原版 Fabric 1.21.1 客户端实爆 **29,512 颗 TNT** 零崩溃零报错、1 秒完成区块保存；197-mod NeoForge 1.21.1 Create 整合包（含 Create 6.0.10、Sodium 0.8.13、Iris 1.8.14、Lithium 0.15.4、C2ME 0.4.0、Krypton FNP 0.2.28.1）正常启动零 Mixin 冲突；
   * **Linux x86-64（Java 21）**：同 JVM 加载全部 **6 个** Rattle `PROVED` `.so`（含 `unpack` 高度图与 `mc_wire` 线协议）+ Rust `liboxidecore_native.so`（v0.2 全部 22 JNI 导出）实测通过；
-  * **全量单元测试**：RattleCore Java **27 / 27**、OxideCore Java **27 / 27** + Rust **29 / 29** 全绿。
+  * **全量单元测试**：RattleCore Java **28 / 28**、OxideCore Java **28 / 28** + Rust **29 / 29** 全绿。
 
 ### 两模组职责拆分与实测性能
 
 | 模组 | 加速热路径（零重叠） | 实测性能（含 JNI 开销 / 吞吐） | 自动兼容护栏 |
 | :--- | :--- | :--- | :--- |
-| **`RattleCore 0.3.0`**（Rattle `PROVED`） | `SimpleBitStorage.unpack`/`getAll` (1–8b)、`PalettedContainer.count`/`Data.copyFrom`、`DataLayer.copy` 均匀压缩、`Heightmap.primeHeightmaps`、`FriendlyByteBuf` 批量 `LongArray`/`VarIntArray` | Win64 AVX2 vs Java：`unpack 4/5/6/8b` **5.71×–11.18×**；`histogram 4/8b` **3.52×–4.27×**；`bytes_all_eq` **6.64×–7.28×**；`heightmap scanU4` **3.43×–3.87×**；`bswap 4096L` **9.73×–13.59×**；`VarInt 4096i` **1.51×–4.81×** | 自动避让 Starlight / Moonrise / ScalableLux（光照）与 Lithium / C2ME（高度图）；AVX+AVX2+BMI1+BMI2 全量门控；只读直存 `ByteBuffer` 拦截与原地切片别名安全 |
-| **`OxideCore 0.2.0`**（纯 Rust） | 联机网络 `zlib-rs` & AES-NI `AES-128-CFB8`、Anvil `.mca` 存档压缩、离堆 `MipmapGenerator`、**爆炸 1,352 射线 + 批量实体暴露度**（含 `VoxelShape.clip` 逐位一致）、**世界生成 0-ULP AVX2 噪声批处理**（`Noise`/`ShiftedNoise`/`RangeChoice` 纯叶/`BlendedNoise`）、**`NbtIo` Gzip NBT I/O** | Win64 JNI vs Java：TNT 射线 **3.75×–4.20×**（10k TNT `1,265 ms → 301 ms`，`30.1 µs/TNT`）；实体暴露度 `80.9 ns/ray`；`NormalNoise` 4096 点 **2.54×**；`BlendedNoise` 1024 点 **2.18×**；Gzip NBT 64 KiB 压缩 **1.86×** / 解压 **2.32×**；`zlib-rs` 解压 **368.1 MiB/s** / AES-NI 解密 **136.2 MiB/s** | 自动避让 Krypton / Velocity-Native（网络）、Sodium（Mipmap）、Lithium 0.13.1/0.15.4 全路径（爆炸）、C2ME / Noisium（噪声）；NeoForge 完整触发 `EventHooks`；流溢出失败不重试且不关闭底层流 |
+| **`RattleCore 0.4.0`**（Rattle `PROVED`） | `SimpleBitStorage.unpack`/`getAll` (1–8b)、`PalettedContainer.count`/`Data.copyFrom`、`DataLayer.copy` 均匀压缩、`Heightmap.primeHeightmaps`、`FriendlyByteBuf` 批量 `LongArray`/`VarIntArray` + `Alt+R` 仪表盘与跑分器 | Win64 AVX2 vs Java：`unpack 4/5/6/8b` **5.26×–12.84×**；`histogram 4/8b` **3.40×–3.82×**；`bytes_all_eq` **6.54×**；`heightmap scanU4` **3.96×**；`bswap 4096L` **5.39×–8.82×**；`VarInt 4096i` **1.76×–4.31×** | 自动避让 Starlight / Moonrise / ScalableLux（光照）与 Lithium / C2ME（高度图）；AVX+AVX2+BMI1+BMI2 全量门控；只读直存 `ByteBuffer` 拦截与原地切片别名安全；服务端零客户端类引用 |
+| **`OxideCore 0.3.0`**（纯 Rust） | 联机网络 `zlib-rs` & AES-NI `AES-128-CFB8`、Anvil `.mca` 存档压缩、离堆 `MipmapGenerator`、**爆炸 1,352 射线 + 批量实体暴露度**（含 `VoxelShape.clip` 逐位一致）、**世界生成 0-ULP AVX2 噪声批处理**（`Noise`/`ShiftedNoise`/`RangeChoice` 纯叶/`BlendedNoise`）、**`NbtIo` Gzip NBT I/O** + `Alt+O` 仪表盘与跑分实验室 | Win64 JNI vs Java：TNT 射线 **3.13×**（10k TNT `567 ms → 181 ms`，`18.1 µs/TNT`）；实体暴露度 `84.1 ns/ray`；`NormalNoise` 4096 点 **2.51×**；`BlendedNoise` 1024 点 **1.81×**；Gzip NBT 64 KiB 压缩 **1.90×** / 解压 **3.07×**；`zlib-rs` 解压 **368.1 MiB/s** / AES-NI 解密 **136.2 MiB/s** | 自动避让 Krypton / **Krypton FNP** / Velocity-Native（网络）、Sodium（Mipmap）、Lithium 0.13.1/0.15.4 全路径（爆炸）、C2ME / Noisium（噪声）；NeoForge 完整触发 `EventHooks`；流溢出失败不重试且不关闭底层流；服务端零客户端类引用 |
 
 ---
 
@@ -37,8 +42,8 @@
 
 ```text
 .
-├── mc-rattle-mod/                   # Minecraft 1.21.1 Fabric + NeoForge 模组 RattleCore 0.3.0（含 dist/ 成品 JAR）
-├── mc-rust-mod/                     # Minecraft 1.21.1 Fabric + NeoForge 模组 OxideCore 0.2.0（含 oxide-native/ 与 dist/ 成品 JAR）
+├── mc-rattle-mod/                   # Minecraft 1.21.1 Fabric + NeoForge 模组 RattleCore 0.4.0（含仪表盘 UI 与 dist/ 成品 JAR）
+├── mc-rust-mod/                     # Minecraft 1.21.1 Fabric + NeoForge 模组 OxideCore 0.3.0（含仪表盘 UI、oxide-native/ 与 dist/ 成品 JAR）
 ├── rattle-mc-storage/               # RattleCore 专用 6 个 MC 存储/光照内核（histogram_u4/u8, bytes_all_zero/eq, 1..16b pack/unpack）
 ├── rattle-mc-wire/                  # RattleCore 专用 5 个 MC 线协议内核（bswap_u64_slice, VarInt 批量编解码, BlockPos 批量打包/解包）
 ├── rattle-nibble/                   # horizon-simd::nibble 6 个光照内核（64-bit SWAR 优化 + 零拷贝安全 bridge.rs）

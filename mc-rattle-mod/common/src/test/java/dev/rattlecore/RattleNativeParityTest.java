@@ -624,6 +624,37 @@ class RattleNativeParityTest {
         assertArrayEquals(expectedOr, inPlaceBytes, "In-place orByteSlice mismatch");
     }
 
+    @Test
+    void configSaveRoundTripAndAsyncBenchmarkRunner(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tempDir) throws Exception {
+        java.nio.file.Path cfgFile = tempDir.resolve("rattlecore.properties");
+        RattleConfig custom = RattleConfig.of(true, true, false, true, false, true, false, true);
+        assertTrue(RattleConfig.saveTo(cfgFile, custom, false));
+        RattleConfig reloaded = RattleConfig.load(cfgFile);
+        assertTrue(reloaded.enabled);
+        assertTrue(reloaded.enableBitStorageUnpack);
+        assertFalse(reloaded.enablePalettedCount);
+        assertTrue(reloaded.enablePalettedCopyFrom);
+        assertFalse(reloaded.enableDataLayerCopy);
+        assertTrue(reloaded.enableHeightmapPrime);
+        assertFalse(reloaded.enableWireCodec);
+        assertTrue(reloaded.enableDebugHud);
+
+        // Verify live in-game benchmark runner completes cleanly with 6/6 bit-exact parity
+        dev.rattlecore.client.RattleBenchmarkRunner.startAsync();
+        long deadline = System.currentTimeMillis() + 30_000L;
+        while (dev.rattlecore.client.RattleBenchmarkRunner.isRunning() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(25);
+        }
+        assertFalse(dev.rattlecore.client.RattleBenchmarkRunner.isRunning(), "Benchmark timed out");
+        assertNull(dev.rattlecore.client.RattleBenchmarkRunner.getError());
+        var results = dev.rattlecore.client.RattleBenchmarkRunner.getResults();
+        assertEquals(dev.rattlecore.client.RattleBenchmarkRunner.TOTAL_TESTS, results.size());
+        for (var r : results) {
+            assertTrue(r.parityOk(), "Benchmark parity failed for " + r.labelEn());
+            assertTrue(r.speedup() > 0.0, "Invalid speedup for " + r.labelEn());
+        }
+    }
+
     // Diagnostic only. Alternate order, consume results and report medians without timing assertions.
     private static void benchmark(String label, IntUnaryOperator reference, IntUnaryOperator nativeCall) {
         int iterations = 10_000;

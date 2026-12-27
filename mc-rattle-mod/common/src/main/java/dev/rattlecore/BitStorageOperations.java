@@ -26,7 +26,8 @@ public final class BitStorageOperations {
      * (including on nested/re-entrant {@code getAll} calls inside {@code consumer.accept}).
      */
     public static boolean getAll(long[] data, int bits, int size, int valuesPerLong, IntConsumer consumer) {
-        if (consumer == null || data == null || size < 64 || bits < 1 || bits > 8
+        if (!RattleConfig.get().enableBitStorageUnpack
+                || consumer == null || data == null || size < 64 || bits < 1 || bits > 8
                 || valuesPerLong != 64 / bits || !RattleNative.isAvailable()) {
             return false;
         }

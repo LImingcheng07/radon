@@ -145,6 +145,23 @@ class OxideWave3Test {
                     "detectLithiumExplosion must detect " + path);
         }
 
+        // Verify Krypton FNP (NeoForge Mechanomania) detection
+        String[] kryptonPaths = {
+                "me/steinborn/krypton/mod/Krypton.class",
+                "one/pkg/kfnp/shared/ModSharedBootstrap.class",
+                "one/pkg/kfnp/shared/network/compression/MinecraftCompressDecoder.class"
+        };
+        for (String path : kryptonPaths) {
+            ClassLoader fakeCl = new ClassLoader(null) {
+                @Override
+                public URL getResource(String name) {
+                    return path.equals(name) ? dummyUrl : null;
+                }
+            };
+            assertTrue(OxideMixinPlugin.detectKryptonOrVelocityNative(fakeCl),
+                    "detectKryptonOrVelocityNative must detect " + path);
+        }
+
         // Verify Lithium and C2ME/Noisium flags override config=true
         configField.set(plugin, OxideConfig.fromPropertiesText("enabled = true\n"));
         Field lithiumField = OxideMixinPlugin.class.getDeclaredField("lithiumExplosionDetected");
@@ -583,6 +600,40 @@ class OxideWave3Test {
         }
         try (java.io.InputStream in = OxideZlibStreams.wrapInput(new ByteArrayInputStream(zlOut.toByteArray()))) {
             assertArrayEquals(jumbo, in.readAllBytes(), "20 MiB direct-spill Zlib roundtrip must match");
+        }
+    }
+
+    @Test
+    void configSaveRoundTripAndAsyncBenchmarkLab(@TempDir Path tempDir) throws Exception {
+        Path cfgFile = tempDir.resolve("oxidecore.properties");
+        OxideConfig custom = OxideConfig.of(true, false, true, true, false, true, false, true, true, 3);
+        assertTrue(OxideConfig.saveTo(cfgFile, custom, false));
+        OxideConfig reloaded = OxideConfig.load(cfgFile);
+        assertTrue(reloaded.enabled);
+        assertFalse(reloaded.enableNetworkCompression);
+        assertTrue(reloaded.enableNetworkEncryption);
+        assertTrue(reloaded.enableRegionCompression);
+        assertFalse(reloaded.enableMipmapAcceleration);
+        assertTrue(reloaded.enableExplosionAcceleration);
+        assertFalse(reloaded.enableNoiseAcceleration);
+        assertTrue(reloaded.enableNbtGzipAcceleration);
+        assertTrue(reloaded.enableDebugHud);
+        assertEquals(3, reloaded.compressionLevel);
+
+        if (OxideNative.isV02Available()) {
+            dev.oxidecore.client.OxideBenchmarkRunner.startAsync();
+            long deadline = System.currentTimeMillis() + 40_000L;
+            while (dev.oxidecore.client.OxideBenchmarkRunner.isRunning() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(25);
+            }
+            assertFalse(dev.oxidecore.client.OxideBenchmarkRunner.isRunning(), "Oxide benchmark timed out");
+            assertNull(dev.oxidecore.client.OxideBenchmarkRunner.getError());
+            var results = dev.oxidecore.client.OxideBenchmarkRunner.getResults();
+            assertEquals(dev.oxidecore.client.OxideBenchmarkRunner.TOTAL_TESTS, results.size());
+            for (var r : results) {
+                assertTrue(r.parityOk(), "Oxide benchmark parity failed for " + r.labelEn());
+                assertTrue(r.speedup() > 0.0, "Invalid speedup for " + r.labelEn());
+            }
         }
     }
 

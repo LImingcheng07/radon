@@ -12,6 +12,19 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
 }
 
+// Compile-only Mod Menu API stub (never packaged into the final JAR)
+sourceSets {
+    modmenuStub {
+        java.srcDirs = ['modmenu-stub']
+        compileClasspath += configurations.compileClasspath
+    }
+}
+
+tasks.named('compileJava', JavaCompile) {
+    dependsOn tasks.named('compileModmenuStubJava')
+    classpath += sourceSets.modmenuStub.output
+}
+
 loom {
     def aw = project(':common').file("src/main/resources/${mod_id}.accesswidener")
     if (aw.exists()) {

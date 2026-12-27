@@ -1,5 +1,6 @@
 package dev.oxidecore.mixin;
 
+import dev.oxidecore.OxideConfig;
 import dev.oxidecore.OxideNative;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
@@ -33,7 +34,7 @@ public abstract class CompressionDecoderMixin {
 
     @Inject(method = "decode", at = @At("HEAD"), cancellable = true)
     private void oxidecore$decode(ChannelHandlerContext ctx, ByteBuf in, List<Object> outList, CallbackInfo ci) {
-        if (!OxideNative.isAvailable()) {
+        if (!OxideConfig.get().enableNetworkCompression || !OxideNative.isAvailable()) {
             return;
         }
         if (in.readableBytes() == 0) {

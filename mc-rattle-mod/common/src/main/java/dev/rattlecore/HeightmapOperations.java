@@ -45,7 +45,8 @@ public final class HeightmapOperations {
     }
 
     public static boolean primeHeightmaps(ChunkAccess chunk, Set<Heightmap.Types> types) {
-        if (!RattleNative.isAvailable() || chunk == null || types == null
+        if (!RattleConfig.get().enableHeightmapPrime
+                || !RattleNative.isAvailable() || chunk == null || types == null
                 || types.isEmpty() || types.size() > MAX_HEIGHTMAPS) {
             return false;
         }

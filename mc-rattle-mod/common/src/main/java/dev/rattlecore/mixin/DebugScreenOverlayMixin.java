@@ -1,5 +1,6 @@
 package dev.rattlecore.mixin;
 
+import dev.rattlecore.RattleConfig;
 import dev.rattlecore.RattleNative;
 import net.minecraft.client.gui.components.DebugScreenOverlay;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,10 +19,14 @@ import java.util.Locale;
 public abstract class DebugScreenOverlayMixin {
     @Inject(method = "getSystemInformation", at = @At("RETURN"))
     private void rattlecore$appendDebugLine(CallbackInfoReturnable<List<String>> cir) {
+        if (!RattleConfig.get().enableDebugHud) {
+            return;
+        }
         List<String> list = cir.getReturnValue();
         if (list != null) {
             list.add("");
-            list.add(String.format(Locale.ROOT, "RattleCore: %s (unpack:%d count:%d copy:%d dlCompact:%d hm:%d wire:%d)",
+            list.add(String.format(Locale.ROOT,
+                    "RattleCore: %s (unpack:%d count:%d copy:%d dlCompact:%d hm:%d wire:%d) [Alt+R]",
                     RattleNative.getStatusSummary(),
                     RattleNative.STAT_UNPACK_CALLS.get(),
                     RattleNative.STAT_HISTOGRAM_CALLS.get(),

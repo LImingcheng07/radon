@@ -35,17 +35,58 @@ public final class RattleConfig {
     public final boolean enableWireCodec;
     public final boolean enableDebugHud;
 
+    // Raw individual flag values preserved when master switch `enabled` is toggled off in UI
+    public final boolean rawBitStorageUnpack;
+    public final boolean rawPalettedCount;
+    public final boolean rawPalettedCopyFrom;
+    public final boolean rawDataLayerCopy;
+    public final boolean rawHeightmapPrime;
+    public final boolean rawWireCodec;
+
+    private static final Path CONFIG_PATH = Paths.get("config", "rattlecore.properties");
     private static volatile RattleConfig instance;
+    private static volatile RattleConfig bootInstance;
 
     private RattleConfig(Map<String, String> props) {
         this.enabled = parseBool(props, "enabled", true);
-        this.enableBitStorageUnpack = this.enabled && parseBool(props, "enable_bit_storage_unpack", true);
-        this.enablePalettedCount = this.enabled && parseBool(props, "enable_paletted_count", true);
-        this.enablePalettedCopyFrom = this.enabled && parseBool(props, "enable_paletted_copy_from", true);
-        this.enableDataLayerCopy = this.enabled && parseBool(props, "enable_data_layer_copy", true);
-        this.enableHeightmapPrime = this.enabled && parseBool(props, "enable_heightmap_prime", true);
-        this.enableWireCodec = this.enabled && parseBool(props, "enable_wire_codec", true);
+        this.rawBitStorageUnpack = parseBool(props, "enable_bit_storage_unpack", true);
+        this.rawPalettedCount = parseBool(props, "enable_paletted_count", true);
+        this.rawPalettedCopyFrom = parseBool(props, "enable_paletted_copy_from", true);
+        this.rawDataLayerCopy = parseBool(props, "enable_data_layer_copy", true);
+        this.rawHeightmapPrime = parseBool(props, "enable_heightmap_prime", true);
+        this.rawWireCodec = parseBool(props, "enable_wire_codec", true);
+        this.enableBitStorageUnpack = this.enabled && this.rawBitStorageUnpack;
+        this.enablePalettedCount = this.enabled && this.rawPalettedCount;
+        this.enablePalettedCopyFrom = this.enabled && this.rawPalettedCopyFrom;
+        this.enableDataLayerCopy = this.enabled && this.rawDataLayerCopy;
+        this.enableHeightmapPrime = this.enabled && this.rawHeightmapPrime;
+        this.enableWireCodec = this.enabled && this.rawWireCodec;
         this.enableDebugHud = parseBool(props, "enable_debug_hud", true);
+    }
+
+    public static RattleConfig of(
+            boolean enabled,
+            boolean bitStorageUnpack,
+            boolean palettedCount,
+            boolean palettedCopyFrom,
+            boolean dataLayerCopy,
+            boolean heightmapPrime,
+            boolean wireCodec,
+            boolean debugHud) {
+        Map<String, String> props = new LinkedHashMap<>();
+        props.put("enabled", Boolean.toString(enabled));
+        props.put("enable_bit_storage_unpack", Boolean.toString(bitStorageUnpack));
+        props.put("enable_paletted_count", Boolean.toString(palettedCount));
+        props.put("enable_paletted_copy_from", Boolean.toString(palettedCopyFrom));
+        props.put("enable_data_layer_copy", Boolean.toString(dataLayerCopy));
+        props.put("enable_heightmap_prime", Boolean.toString(heightmapPrime));
+        props.put("enable_wire_codec", Boolean.toString(wireCodec));
+        props.put("enable_debug_hud", Boolean.toString(debugHud));
+        return new RattleConfig(props);
+    }
+
+    public static RattleConfig defaults() {
+        return of(true, true, true, true, true, true, true, true);
     }
 
     public static RattleConfig get() {
@@ -55,10 +96,58 @@ public final class RattleConfig {
         }
         synchronized (RattleConfig.class) {
             if (instance == null) {
-                instance = load(Paths.get("config", "rattlecore.properties"));
+                RattleConfig loaded = load(CONFIG_PATH);
+                instance = loaded;
+                if (bootInstance == null) {
+                    bootInstance = loaded;
+                }
             }
             return instance;
         }
+    }
+
+    public static RattleConfig getBootConfig() {
+        RattleConfig b = bootInstance;
+        return b != null ? b : get();
+    }
+
+    public static boolean save(RattleConfig updated) {
+        return saveTo(CONFIG_PATH, updated, true);
+    }
+
+    public static boolean saveTo(Path path, RattleConfig updated, boolean updateActive) {
+        String text = updated.toPropertiesText();
+        try {
+            Path parent = path.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            Files.writeString(path, text, StandardCharsets.UTF_8);
+            if (updateActive) {
+                instance = updated;
+            }
+            return true;
+        } catch (IOException e) {
+            RattleCore.LOGGER.warn("RattleCore failed to save config to {}: {}", path, e.getMessage());
+            if (updateActive) {
+                instance = updated;
+            }
+            return false;
+        }
+    }
+
+    public String toPropertiesText() {
+        return "# RattleCore Configuration (Minecraft 1.21.1)\n"
+                + "# Formally verified pure-integer SIMD acceleration (100% vanilla-exact).\n"
+                + "# Press Alt+R in-game (or use Mods -> Config) to open the interactive dashboard.\n"
+                + "enabled=" + this.enabled + "\n"
+                + "enable_bit_storage_unpack=" + this.rawBitStorageUnpack + "\n"
+                + "enable_paletted_count=" + this.rawPalettedCount + "\n"
+                + "enable_paletted_copy_from=" + this.rawPalettedCopyFrom + "\n"
+                + "enable_data_layer_copy=" + this.rawDataLayerCopy + "\n"
+                + "enable_heightmap_prime=" + this.rawHeightmapPrime + "\n"
+                + "enable_wire_codec=" + this.rawWireCodec + "\n"
+                + "enable_debug_hud=" + this.enableDebugHud + "\n";
     }
 
     public static RattleConfig load(Path path) {

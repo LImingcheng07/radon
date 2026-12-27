@@ -8,10 +8,14 @@
     "${mod_author}"
   ],
   "license": "${license}",
+  "icon": "assets/oxidecore/icon.png",
   "environment": "*",
   "entrypoints": {
     "main": [
       "dev.oxidecore.fabric.OxideCoreFabric"
+    ],
+    "modmenu": [
+      "dev.oxidecore.fabric.OxideCoreModMenu"
     ]
   },
   "mixins": [

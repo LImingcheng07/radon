@@ -1,5 +1,6 @@
 package dev.rattlecore.mixin;
 
+import dev.rattlecore.RattleConfig;
 import dev.rattlecore.RattleNative;
 import net.minecraft.world.level.chunk.DataLayer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -15,6 +16,7 @@ public abstract class DataLayerMixin {
 
     @Inject(method = "copy", at = @At("HEAD"), cancellable = true)
     private void rattlecore$copyUniformLayer(CallbackInfoReturnable<DataLayer> cir) {
+        if (!RattleConfig.get().enableDataLayerCopy) return;
         byte[] bytes = this.data;
         if (bytes == null || bytes.length != 2048) return;
 

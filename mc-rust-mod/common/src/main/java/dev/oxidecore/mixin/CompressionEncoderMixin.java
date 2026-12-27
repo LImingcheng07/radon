@@ -33,7 +33,7 @@ public abstract class CompressionEncoderMixin {
             cancellable = true
     )
     private void oxidecore$encode(ChannelHandlerContext ctx, ByteBuf in, ByteBuf out, CallbackInfo ci) {
-        if (!OxideNative.isAvailable()) {
+        if (!OxideConfig.get().enableNetworkCompression || !OxideNative.isAvailable()) {
             return;
         }
 

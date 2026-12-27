@@ -27,15 +27,16 @@ public abstract class RegionFileVersionMixin {
 
     @Inject(method = "wrap(Ljava/io/InputStream;)Ljava/io/InputStream;", at = @At("HEAD"), cancellable = true)
     private void oxidecore$wrapInput(InputStream in, CallbackInfoReturnable<InputStream> cir) throws IOException {
-        if (this.id == 2 && OxideNative.isAvailable()) {
+        if (this.id == 2 && OxideConfig.get().enableRegionCompression && OxideNative.isAvailable()) {
             cir.setReturnValue(OxideZlibStreams.wrapInput(in));
         }
     }
 
     @Inject(method = "wrap(Ljava/io/OutputStream;)Ljava/io/OutputStream;", at = @At("HEAD"), cancellable = true)
     private void oxidecore$wrapOutput(OutputStream out, CallbackInfoReturnable<OutputStream> cir) {
-        if (this.id == 2 && OxideNative.isAvailable()) {
-            cir.setReturnValue(OxideZlibStreams.wrapOutput(out, OxideConfig.get().compressionLevel));
+        OxideConfig cfg = OxideConfig.get();
+        if (this.id == 2 && cfg.enableRegionCompression && OxideNative.isAvailable()) {
+            cir.setReturnValue(OxideZlibStreams.wrapOutput(out, cfg.compressionLevel));
         }
     }
 }

@@ -1,6 +1,6 @@
-# RattleCore 0.3.0
+# RattleCore 0.4.0
 
-RattleCore accelerates packed block and biome storage, chunk heightmap priming, bulk `FriendlyByteBuf` array codecs, and uniform light layer copies in Minecraft Java Edition 1.21.1. The mod adds no network messages or registry entries.
+RattleCore accelerates packed block and biome storage, chunk heightmap priming, bulk `FriendlyByteBuf` array codecs, and uniform light layer copies in Minecraft Java Edition 1.21.1. The mod adds no network messages or registry entries, requires zero extra runtime dependencies, and ships with a built-in interactive 3-tab Dashboard, Settings & Live Benchmark UI (`Alt + R`).
 
 ## Install
 
@@ -8,10 +8,18 @@ Use Java 21. Put one JAR from [dist](dist/) in the client or dedicated server's 
 
 | Loader | Release |
 | --- | --- |
-| Fabric Loader 0.16.9 or newer | [rattlecore-fabric-1.21.1-0.3.0.jar](dist/rattlecore-fabric-1.21.1-0.3.0.jar) |
-| NeoForge 21.1.80 or newer | [rattlecore-neoforge-1.21.1-0.3.0.jar](dist/rattlecore-neoforge-1.21.1-0.3.0.jar) |
+| Fabric Loader 0.16.9 or newer | [rattlecore-fabric-1.21.1-0.4.0.jar](dist/rattlecore-fabric-1.21.1-0.4.0.jar) |
+| NeoForge 21.1.80 or newer | [rattlecore-neoforge-1.21.1-0.4.0.jar](dist/rattlecore-neoforge-1.21.1-0.4.0.jar) |
 
-Fabric API is optional. On clients, press F3 to see the selected backend and the `unpack`, `count`, `copy`, `dlCompact`, `hm`, and `wire` counters. Shutdown logs include the same statistics.
+Fabric API is optional. On clients, open the dashboard via **`Alt + R`** (from title screen, pause menu, or in-game), **Mod Menu** on Fabric, or **`Mods → Config`** on NeoForge, or press F3 to see the selected backend and live counters (`[Alt+R]`). Shutdown logs include the same statistics.
+
+## Changes in 0.4.0
+
+- Added a zero-dependency, bilingual (`中文` / `EN`) 3-tab Dashboard & Settings screen (`RattleCoreScreen`):
+  - **Overview**: CPU ISA / backend badges, 6 live `/s` acceleration telemetry cards, a 60-sample activity sparkline, and real-time coexistence pills (lighting / heightmap / `OxideCore` partner).
+  - **Settings**: Hover-tooltip toggles for all 8 config options with instant hot-save to `config/rattlecore.properties` (loaded Mixins toggle live without restarting; newly enabled Mixins prompt for restart).
+  - **Benchmark & Proofs**: Asynchronous background head-to-head Vanilla Java vs Native SIMD benchmark across 6 workloads with bit-exact verification, plus the complete 7-crate (`45 #[total]` · `PROVED` · `Axioms: none`) Anthropic Rattle formal proof matrix.
+- Added global zero-conflict `Alt + R` hotkey (`KeyboardHandlerMixin`, client-only), top-bar `[⇄ OxideCore]` switcher with parent-screen unwrapping, compile-only Fabric Mod Menu integration (zero leaked stub classes), client-isolated NeoForge `IConfigScreenFactory` (100% dedicated-server safe), and a custom 128×128 icon (`assets/rattlecore/icon.png`).
 
 ## Changes in 0.3.0
 

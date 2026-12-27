@@ -8,10 +8,14 @@
     "${mod_author}"
   ],
   "license": "${license}",
+  "icon": "assets/rattlecore/icon.png",
   "environment": "*",
   "entrypoints": {
     "main": [
       "dev.rattlecore.fabric.RattleCoreFabric"
+    ],
+    "modmenu": [
+      "dev.rattlecore.fabric.RattleCoreModMenu"
     ]
   },
   "mixins": [

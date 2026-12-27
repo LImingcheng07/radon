@@ -15,7 +15,8 @@
     "FriendlyByteBufMixin"
   ],
   "client": [
-    "DebugScreenOverlayMixin"
+    "DebugScreenOverlayMixin",
+    "KeyboardHandlerMixin"
   ],
   "server": [],
   "injectors": {

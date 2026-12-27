@@ -1,6 +1,7 @@
 package dev.rattlecore.mixin;
 
 import dev.rattlecore.BitStorageOperations;
+import dev.rattlecore.RattleConfig;
 import dev.rattlecore.RattleNative;
 import net.minecraft.util.SimpleBitStorage;
 import org.spongepowered.asm.mixin.Final;
@@ -39,7 +40,8 @@ public abstract class SimpleBitStorageMixin {
 
     @Inject(method = "unpack", at = @At("HEAD"), cancellable = true)
     private void rattlecore$unpackFast(int[] array, CallbackInfo ci) {
-        if (array != null && array.length >= this.size && this.size >= 64
+        if (RattleConfig.get().enableBitStorageUnpack
+                && array != null && array.length >= this.size && this.size >= 64
                 && this.bits >= 1 && this.bits <= 8) {
             if (RattleNative.unpackBitStorage(this.data, this.bits, this.valuesPerLong, array, this.size)) {
                 ci.cancel();

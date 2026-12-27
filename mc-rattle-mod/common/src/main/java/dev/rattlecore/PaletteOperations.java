@@ -20,6 +20,7 @@ public final class PaletteOperations {
 
     public static <T> boolean count(Palette<T> palette, SimpleBitStorage storage,
                                     PalettedContainer.CountConsumer<T> consumer) {
+        if (!RattleConfig.get().enablePalettedCount) return false;
         int bits = storage.getBits();
         int size = storage.getSize();
         if (bits < 1 || bits > 8 || size < 64) return false;
@@ -42,6 +43,7 @@ public final class PaletteOperations {
 
     public static <T> boolean copyFrom(Palette<T> oldPalette, SimpleBitStorage source,
                                        Palette<T> palette, SimpleBitStorage dest) {
+        if (!RattleConfig.get().enablePalettedCopyFrom) return false;
         int size = source.getSize();
         int oldBits = source.getBits();
         int newBits = dest.getBits();

@@ -1,5 +1,6 @@
 package dev.oxidecore.mixin;
 
+import dev.oxidecore.OxideConfig;
 import dev.oxidecore.OxideNative;
 import net.minecraft.client.gui.components.DebugScreenOverlay;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,10 +18,13 @@ import java.util.Locale;
 public abstract class DebugScreenOverlayMixin {
     @Inject(method = "getSystemInformation", at = @At("RETURN"))
     private void oxidecore$appendDebugLine(CallbackInfoReturnable<List<String>> cir) {
+        if (!OxideConfig.get().enableDebugHud) {
+            return;
+        }
         List<String> list = cir.getReturnValue();
         if (list != null) {
             list.add(String.format(Locale.ROOT,
-                    "OxideCore: %s (zlib:%d/%d aes:%dKB region:%d/%d mip:%d exp:%d/%d noise:%d nbt:%d)",
+                    "OxideCore: %s (zlib:%d/%d aes:%dKB region:%d/%d mip:%d exp:%d/%d noise:%d nbt:%d) [Alt+O]",
                     OxideNative.getStatusSummary(),
                     OxideNative.STAT_ZLIB_INFLATE_CALLS.get(),
                     OxideNative.STAT_ZLIB_DEFLATE_CALLS.get(),

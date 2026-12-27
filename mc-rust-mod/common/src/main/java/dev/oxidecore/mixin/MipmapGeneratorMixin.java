@@ -1,6 +1,7 @@
 package dev.oxidecore.mixin;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import dev.oxidecore.OxideConfig;
 import dev.oxidecore.OxideNative;
 import net.minecraft.client.renderer.texture.MipmapGenerator;
 import org.spongepowered.asm.mixin.Final;
@@ -24,7 +25,7 @@ public abstract class MipmapGeneratorMixin {
     @Inject(method = "generateMipLevels", at = @At("HEAD"), cancellable = true)
     private static void oxidecore$generateMipLevels(NativeImage[] images, int mipLevels,
                                                     CallbackInfoReturnable<NativeImage[]> cir) {
-        if (!OxideNative.isAvailable()) {
+        if (!OxideConfig.get().enableMipmapAcceleration || !OxideNative.isAvailable()) {
             return;
         }
         if (mipLevels + 1 <= images.length) {

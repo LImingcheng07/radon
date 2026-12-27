@@ -1,6 +1,7 @@
 package dev.oxidecore.mixin;
 
 import com.google.common.collect.Sets;
+import dev.oxidecore.OxideConfig;
 import dev.oxidecore.OxideExplosionSupport;
 import dev.oxidecore.OxideLoaderHooks;
 import dev.oxidecore.OxideNative;
@@ -92,7 +93,7 @@ public abstract class ExplosionMixin {
 
     @Inject(method = "explode", at = @At("HEAD"), cancellable = true)
     private void oxidecore$explode(CallbackInfo ci) {
-        if (!OxideNative.isV02Available()) {
+        if (!OxideConfig.get().enableExplosionAcceleration || !OxideNative.isV02Available()) {
             return;
         }
         if (!(this.radius > 0.0F && this.radius <= 12.0F && Float.isFinite(this.radius))) {

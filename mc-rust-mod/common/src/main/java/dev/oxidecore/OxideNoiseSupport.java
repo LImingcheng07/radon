@@ -33,7 +33,7 @@ public final class OxideNoiseSupport {
             double[] array,
             DensityFunction.ContextProvider provider) {
         int count = array.length;
-        if (count < 16 || provider instanceof NoiseChunk || !OxideNative.isV02Available()) {
+        if (count < 16 || provider instanceof NoiseChunk || !OxideConfig.get().enableNoiseAcceleration || !OxideNative.isV02Available()) {
             return false;
         }
         NormalNoise normalNoise = holder.noise();
@@ -105,7 +105,7 @@ public final class OxideNoiseSupport {
             double[] array,
             DensityFunction.ContextProvider provider) {
         int count = array.length;
-        if (count < 16 || provider instanceof NoiseChunk || !OxideNative.isV02Available()) {
+        if (count < 16 || provider instanceof NoiseChunk || !OxideConfig.get().enableNoiseAcceleration || !OxideNative.isV02Available()) {
             return false;
         }
         NormalNoise normalNoise = holder.noise();
@@ -169,7 +169,7 @@ public final class OxideNoiseSupport {
             int cellHeight,
             double[] values) {
         int count = cellHeight * cellWidth * cellWidth;
-        if (count < 8 || values.length < count || !OxideNative.isV02Available()) {
+        if (count < 8 || values.length < count || !OxideConfig.get().enableNoiseAcceleration || !OxideNative.isV02Available()) {
             return false;
         }
         OxideNoiseRegistry.BlendedHandles handles = OxideNoiseRegistry.getBlendedHandles(blended);
@@ -234,7 +234,7 @@ public final class OxideNoiseSupport {
             double[] values,
             DensityFunction.ContextProvider provider) {
         int count = values.length;
-        if (count < 8 || !OxideNative.isV02Available()) {
+        if (count < 8 || !OxideConfig.get().enableNoiseAcceleration || !OxideNative.isV02Available()) {
             return false;
         }
         OxideNoiseRegistry.BlendedHandles handles = OxideNoiseRegistry.getBlendedHandles(blended);
@@ -314,7 +314,7 @@ public final class OxideNoiseSupport {
             double[] array,
             DensityFunction.ContextProvider provider) {
         int count = array.length;
-        if (count < 8 || provider instanceof NoiseChunk || !OxideNative.isV02Available()) {
+        if (count < 8 || provider instanceof NoiseChunk || !OxideConfig.get().enableNoiseAcceleration || !OxideNative.isV02Available()) {
             return false;
         }
         boolean inLeaf = isPureLeafNoise(whenInRange);

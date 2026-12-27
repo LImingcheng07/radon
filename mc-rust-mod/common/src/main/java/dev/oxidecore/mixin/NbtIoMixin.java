@@ -24,7 +24,7 @@ public abstract class NbtIoMixin {
     @Inject(method = "createDecompressorStream", at = @At("HEAD"), cancellable = true)
     private static void oxidecore$createDecompressorStream(
             InputStream zippedStream, CallbackInfoReturnable<DataInputStream> cir) throws IOException {
-        if (OxideNative.isV02Available()) {
+        if (OxideConfig.get().enableNbtGzipAcceleration && OxideNative.isV02Available()) {
             cir.setReturnValue(OxideGzipStreams.wrapInput(zippedStream));
         }
     }
@@ -32,8 +32,9 @@ public abstract class NbtIoMixin {
     @Inject(method = "createCompressorStream", at = @At("HEAD"), cancellable = true)
     private static void oxidecore$createCompressorStream(
             OutputStream outputStream, CallbackInfoReturnable<DataOutputStream> cir) {
-        if (OxideNative.isV02Available()) {
-            cir.setReturnValue(OxideGzipStreams.wrapOutput(outputStream, OxideConfig.get().compressionLevel));
+        OxideConfig cfg = OxideConfig.get();
+        if (cfg.enableNbtGzipAcceleration && OxideNative.isV02Available()) {
+            cir.setReturnValue(OxideGzipStreams.wrapOutput(outputStream, cfg.compressionLevel));
         }
     }
 }
