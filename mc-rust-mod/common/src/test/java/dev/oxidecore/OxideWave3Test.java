@@ -36,6 +36,7 @@ import java.lang.ref.Reference;
 import java.lang.reflect.Field;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -620,6 +621,59 @@ class OxideWave3Test {
         assertTrue(reloaded.enableDebugHud);
         assertEquals(3, reloaded.compressionLevel);
 
+        // Verify atomic save leaves zero .tmp files and preserves existing target on write failure
+        try (var stream = Files.list(tempDir)) {
+            assertTrue(stream.noneMatch(p -> p.getFileName().toString().endsWith(".tmp")),
+                    "Atomic save must not leave leftover .tmp files");
+        }
+        Path blockerDir = tempDir.resolve("blocked_oxide.properties");
+        Files.createDirectories(blockerDir);
+        Files.writeString(blockerDir.resolve("keep.txt"), "intact");
+        assertFalse(OxideConfig.saveTo(blockerDir, custom, false),
+                "Saving over non-empty directory must return false without truncating");
+        assertEquals("intact", Files.readString(blockerDir.resolve("keep.txt")));
+        // Also test read-only existing file preservation (never truncated on move failure)
+        String beforeRo = Files.readString(cfgFile);
+        if (cfgFile.toFile().setReadOnly()) {
+            try {
+                boolean roSaved = OxideConfig.saveTo(cfgFile, OxideConfig.defaults(), false);
+                if (!roSaved) {
+                    assertEquals(beforeRo, Files.readString(cfgFile),
+                            "Failed save over read-only config must preserve original bytes");
+                }
+            } finally {
+                cfgFile.toFile().setWritable(true);
+            }
+        }
+        try (var stream = Files.list(tempDir)) {
+            assertTrue(stream.noneMatch(p -> p.getFileName().toString().endsWith(".tmp")),
+                    "Failed atomic save must clean up temp file");
+        }
+
+        // Verify responsive small-GUI layout invariants across 320x180, 320x240, 427x240, 640x360
+        int[][] sizes = {{320, 180}, {320, 240}, {427, 240}, {640, 360}, {854, 480}};
+        for (int[] sz : sizes) {
+            var l = dev.oxidecore.client.OxideCoreScreen.computeLayout(sz[0], sz[1]);
+            assertTrue(l.panelX() >= 0 && l.panelY() >= 0);
+            assertTrue(l.panelX() + l.panelW() <= sz[0] && l.panelY() + l.panelH() <= sz[1]);
+            assertTrue(l.resetX() + l.resetW() < l.saveX(), "Reset/Save overlap at " + sz[0] + "x" + sz[1]);
+            assertTrue(l.saveX() + l.saveW() < l.doneX(), "Save/Done overlap at " + sz[0] + "x" + sz[1]);
+            assertTrue(l.doneX() + l.doneW() <= l.panelX() + l.panelW());
+            assertTrue(l.overviewBenchX() + l.overviewBenchW() < l.doneX());
+            assertTrue(l.statusY() >= l.settingsBottom() && l.statusY() + l.statusH() <= l.footY());
+            assertTrue(l.footY() + l.footH() <= l.panelY() + l.panelH());
+            int rowsShown = Math.min(dev.oxidecore.client.OxideCoreScreen.SETTINGS_ROWS, l.visibleRows());
+            for (int r = 0; r < rowsShown; r++) {
+                int ry = l.viewTop() + r * l.rowStep();
+                assertTrue(ry + 20 <= l.settingsBottom(), "Row " + r + " collides with status/footer at " + sz[0] + "x" + sz[1]);
+            }
+            if (l.maxScrollRow() > 0) {
+                assertTrue(l.contentX() + l.colW() * 2 + l.colGap() < l.scrollX(), "Scroll buttons collide with toggles");
+                assertTrue(l.scrollUpY() + l.scrollBtnH() < l.scrollDownY());
+                assertTrue(l.scrollDownY() + l.scrollBtnH() <= l.settingsBottom());
+            }
+        }
+
         if (OxideNative.isV02Available()) {
             dev.oxidecore.client.OxideBenchmarkRunner.startAsync();
             long deadline = System.currentTimeMillis() + 40_000L;
@@ -633,6 +687,9 @@ class OxideWave3Test {
             for (var r : results) {
                 assertTrue(r.parityOk(), "Oxide benchmark parity failed for " + r.labelEn());
                 assertTrue(r.speedup() > 0.0, "Invalid speedup for " + r.labelEn());
+                if (r.labelEn().contains("Deflate")) {
+                    assertEquals("RT", r.parityTag(), "Zlib Deflate must report honest RT parity tag");
+                }
             }
         }
     }

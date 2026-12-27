@@ -2,9 +2,11 @@ package dev.oxidecore;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -136,11 +138,7 @@ public final class OxideConfig {
     public static boolean saveTo(Path path, OxideConfig updated, boolean updateActive) {
         String text = updated.toPropertiesText();
         try {
-            Path parent = path.getParent();
-            if (parent != null) {
-                Files.createDirectories(parent);
-            }
-            Files.writeString(path, text, StandardCharsets.UTF_8);
+            writeFileAtomically(path, text);
             if (updateActive) {
                 instance = updated;
             }
@@ -151,6 +149,30 @@ public final class OxideConfig {
                 instance = updated;
             }
             return false;
+        }
+    }
+
+    private static void writeFileAtomically(Path path, String text) throws IOException {
+        Path absPath = path.toAbsolutePath();
+        Path parent = absPath.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        Path dir = parent != null ? parent : Paths.get(".").toAbsolutePath();
+        String baseName = absPath.getFileName() != null ? absPath.getFileName().toString() : "oxidecore.properties";
+        Path tmp = Files.createTempFile(dir, "." + baseName + ".", ".tmp");
+        try {
+            Files.writeString(tmp, text, StandardCharsets.UTF_8);
+            try {
+                Files.move(tmp, absPath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException ignored) {
+                Files.move(tmp, absPath, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            try {
+                Files.deleteIfExists(tmp);
+            } catch (IOException ignored) {
+            }
         }
     }
 
@@ -174,11 +196,7 @@ public final class OxideConfig {
         Map<String, String> props = new LinkedHashMap<>();
         try {
             if (!Files.exists(path)) {
-                Path parent = path.getParent();
-                if (parent != null) {
-                    Files.createDirectories(parent);
-                }
-                Files.writeString(path, DEFAULT_CONFIG, StandardCharsets.UTF_8);
+                writeFileAtomically(path, DEFAULT_CONFIG);
             }
             String content = Files.readString(path, StandardCharsets.UTF_8);
             parseProperties(content, props);

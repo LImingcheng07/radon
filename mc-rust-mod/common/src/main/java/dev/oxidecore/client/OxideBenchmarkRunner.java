@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
@@ -123,17 +124,30 @@ public final class OxideBenchmarkRunner {
                 for (int i = 0; i < 1352; i++) strengths[i] = 4.0F * (0.7F + rng.nextFloat() * 0.6F);
                 int[] outPacked = new int[side * side * side];
 
-                int jCnt = runVanillaRaycast(resist, 0, 64, 0, side, 9.5, 73.5, 9.5, strengths);
+                Set<BlockPos> jBlocks = runVanillaRaycast(resist, 0, 64, 0, side, 9.5, 73.5, 9.5, strengths);
                 int nCnt = OxideNative.explosionRaycast(resist, 0, 64, 0, side, side, side, -64, 320, 9.5, 73.5, 9.5, strengths, outPacked);
-                boolean ok = jCnt == nCnt && nCnt > 0;
+                boolean ok = nCnt == jBlocks.size() && nCnt > 0;
+                if (ok) {
+                    int idx = 0;
+                    for (BlockPos expectedPos : jBlocks) {
+                        int packed = outPacked[idx++];
+                        int gx = (packed >>> 20) & 0x3FF;
+                        int gy = (packed >>> 10) & 0x3FF;
+                        int gz = packed & 0x3FF;
+                        if (gx != expectedPos.getX() || (64 + gy) != expectedPos.getY() || gz != expectedPos.getZ()) {
+                            ok = false;
+                            break;
+                        }
+                    }
+                }
 
                 for (int w = 0; w < 10; w++) {
-                    runVanillaRaycast(resist, 0, 64, 0, side, 9.5, 73.5, 9.5, strengths);
+                    runVanillaRaycastCount(resist, 0, 64, 0, side, 9.5, 73.5, 9.5, strengths);
                     OxideNative.explosionRaycast(resist, 0, 64, 0, side, side, side, -64, 320, 9.5, 73.5, 9.5, strengths, outPacked);
                 }
                 int iters = 80;
                 long t0 = System.nanoTime();
-                for (int i = 0; i < iters; i++) sink += runVanillaRaycast(resist, 0, 64, 0, side, 9.5, 73.5, 9.5, strengths);
+                for (int i = 0; i < iters; i++) sink += runVanillaRaycastCount(resist, 0, 64, 0, side, 9.5, 73.5, 9.5, strengths);
                 double jUs = (System.nanoTime() - t0) / (iters * 1000.0);
 
                 t0 = System.nanoTime();
@@ -261,15 +275,24 @@ public final class OxideBenchmarkRunner {
                 payload[i] = (byte) ((i % 29 == 0) ? (i / 29) : (i & 0x0F));
             }
 
-            // 4. Zlib Deflate (64 KiB)
+            // 4. Zlib Deflate (64 KiB) — verified by Java Inflater round-trip (valid RFC 1950 stream)
             CURRENT_STAGE.set("Zlib Deflate (64 KiB)");
             {
                 byte[] jOut = new byte[OxideNative.zlibCompressBound(payload.length)];
                 byte[] nOut = new byte[jOut.length];
                 byte[] check = new byte[payload.length];
                 int nLen = OxideNative.zlibDeflateArray(payload, 0, payload.length, nOut, 0, nOut.length, 6);
-                int infLen = OxideNative.zlibInflateArray(nOut, 0, nLen, check, 0, check.length);
-                boolean ok = infLen == payload.length && Arrays.equals(payload, check);
+                boolean ok = false;
+                if (nLen > 0) {
+                    Inflater verifyInf = new Inflater();
+                    try {
+                        verifyInf.setInput(nOut, 0, nLen);
+                        int infLen = verifyInf.inflate(check);
+                        ok = infLen == payload.length && verifyInf.finished() && Arrays.equals(payload, check);
+                    } finally {
+                        verifyInf.end();
+                    }
+                }
 
                 Deflater def = new Deflater(6);
                 for (int w = 0; w < 5; w++) {
@@ -291,7 +314,7 @@ public final class OxideBenchmarkRunner {
                 double nUs = Math.max(0.1, (System.nanoTime() - t0) / (iters * 1000.0));
                 double mbps = (payload.length / (1024.0 * 1024.0)) / (nUs / 1_000_000.0);
                 String det = String.format(Locale.ROOT, "%.0f MiB/s", mbps);
-                out.add(new Result("Zlib 区块/网络压缩 (64KB)", "Zlib Deflate (64 KiB)", det, det, jUs, nUs, jUs / nUs, ok, "EXACT"));
+                out.add(new Result("Zlib 区块/网络压缩 (64KB)", "Zlib Deflate (64 KiB)", det, det, jUs, nUs, jUs / nUs, ok, "RT"));
                 publish(out);
             }
 
@@ -419,8 +442,42 @@ public final class OxideBenchmarkRunner {
         COMPLETED.set(list.size());
     }
 
-    private static int runVanillaRaycast(float[] resist, int ox, int oy, int oz, int side,
-                                         double ex, double ey, double ez, float[] strengths) {
+    private static Set<BlockPos> runVanillaRaycast(float[] resist, int ox, int oy, int oz, int side,
+                                                   double ex, double ey, double ez, float[] strengths) {
+        Set<BlockPos> set = new LinkedHashSet<>();
+        int rIdx = 0;
+        for (int ix = 0; ix < 16; ix++) {
+            for (int iy = 0; iy < 16; iy++) {
+                for (int iz = 0; iz < 16; iz++) {
+                    if (ix == 0 || ix == 15 || iy == 0 || iy == 15 || iz == 0 || iz == 15) {
+                        double dx = (double) ((float) ix / 15.0F * 2.0F - 1.0F);
+                        double dy = (double) ((float) iy / 15.0F * 2.0F - 1.0F);
+                        double dz = (double) ((float) iz / 15.0F * 2.0F - 1.0F);
+                        double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                        dx /= len; dy /= len; dz /= len;
+                        float strength = strengths[rIdx++];
+                        double px = ex, py = ey, pz = ez;
+                        for (; strength > 0.0F; strength -= 0.22500001F) {
+                            BlockPos pos = BlockPos.containing(px, py, pz);
+                            int gx = pos.getX() - ox, gy = pos.getY() - oy, gz = pos.getZ() - oz;
+                            if (gx >= 0 && gx < side && gy >= 0 && gy < side && gz >= 0 && gz < side) {
+                                float r = resist[(gy * side + gz) * side + gx];
+                                if (!Float.isNaN(r)) strength -= (r + 0.3F) * 0.3F;
+                            }
+                            if (strength > 0.0F) set.add(pos);
+                            px += dx * 0.30000001192092896D;
+                            py += dy * 0.30000001192092896D;
+                            pz += dz * 0.30000001192092896D;
+                        }
+                    }
+                }
+            }
+        }
+        return set;
+    }
+
+    private static int runVanillaRaycastCount(float[] resist, int ox, int oy, int oz, int side,
+                                              double ex, double ey, double ez, float[] strengths) {
         Set<BlockPos> set = new HashSet<>();
         int rIdx = 0;
         for (int ix = 0; ix < 16; ix++) {

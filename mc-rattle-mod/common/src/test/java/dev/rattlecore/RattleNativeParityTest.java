@@ -7,6 +7,8 @@ import net.minecraft.world.level.chunk.DataLayer;
 import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Random;
@@ -638,6 +640,62 @@ class RattleNativeParityTest {
         assertTrue(reloaded.enableHeightmapPrime);
         assertFalse(reloaded.enableWireCodec);
         assertTrue(reloaded.enableDebugHud);
+
+        // Verify atomic save leaves zero .tmp files and preserves target on write failure
+        try (var stream = Files.list(tempDir)) {
+            assertTrue(stream.noneMatch(p -> p.getFileName().toString().endsWith(".tmp")),
+                    "Atomic save must not leave leftover .tmp files");
+        }
+        Path blockerDir = tempDir.resolve("blocked_config.properties");
+        Files.createDirectories(blockerDir);
+        Files.writeString(blockerDir.resolve("keep.txt"), "intact");
+        assertFalse(RattleConfig.saveTo(blockerDir, custom, false),
+                "Saving over non-empty directory must return false without truncating");
+        assertEquals("intact", Files.readString(blockerDir.resolve("keep.txt")));
+        // Also test read-only existing file preservation (never truncated on move failure)
+        String beforeRo = Files.readString(cfgFile);
+        if (cfgFile.toFile().setReadOnly()) {
+            try {
+                boolean roSaved = RattleConfig.saveTo(cfgFile, RattleConfig.defaults(), false);
+                if (!roSaved) {
+                    assertEquals(beforeRo, Files.readString(cfgFile),
+                            "Failed save over read-only config must preserve original bytes");
+                }
+            } finally {
+                cfgFile.toFile().setWritable(true);
+            }
+        }
+        try (var stream = Files.list(tempDir)) {
+            assertTrue(stream.noneMatch(p -> p.getFileName().toString().endsWith(".tmp")),
+                    "Failed atomic save must clean up temp file");
+        }
+
+        // Verify responsive small-GUI layout invariants across 320x180, 320x240, 427x240, 640x360
+        int[][] sizes = {{320, 180}, {320, 240}, {427, 240}, {640, 360}, {854, 480}};
+        for (int[] sz : sizes) {
+            var l = dev.rattlecore.client.RattleCoreScreen.computeLayout(sz[0], sz[1]);
+            assertTrue(l.panelX() >= 0 && l.panelY() >= 0);
+            assertTrue(l.panelX() + l.panelW() <= sz[0] && l.panelY() + l.panelH() <= sz[1]);
+            // Footer buttons strictly disjoint and inside panel
+            assertTrue(l.resetX() + l.resetW() < l.saveX(), "Reset/Save overlap at " + sz[0] + "x" + sz[1]);
+            assertTrue(l.saveX() + l.saveW() < l.doneX(), "Save/Done overlap at " + sz[0] + "x" + sz[1]);
+            assertTrue(l.doneX() + l.doneW() <= l.panelX() + l.panelW());
+            assertTrue(l.overviewBenchX() + l.overviewBenchW() < l.doneX());
+            // Status strip strictly onscreen and above footer
+            assertTrue(l.statusY() >= l.settingsBottom() && l.statusY() + l.statusH() <= l.footY());
+            assertTrue(l.footY() + l.footH() <= l.panelY() + l.panelH());
+            // Visible settings rows strictly above status strip and disjoint from scroll buttons
+            int rowsShown = Math.min(dev.rattlecore.client.RattleCoreScreen.SETTINGS_ROWS, l.visibleRows());
+            for (int r = 0; r < rowsShown; r++) {
+                int ry = l.viewTop() + r * l.rowStep();
+                assertTrue(ry + 20 <= l.settingsBottom(), "Row " + r + " collides with status/footer at " + sz[0] + "x" + sz[1]);
+            }
+            if (l.maxScrollRow() > 0) {
+                assertTrue(l.contentX() + l.colW() * 2 + l.colGap() < l.scrollX(), "Scroll buttons collide with toggles");
+                assertTrue(l.scrollUpY() + l.scrollBtnH() < l.scrollDownY());
+                assertTrue(l.scrollDownY() + l.scrollBtnH() <= l.settingsBottom());
+            }
+        }
 
         // Verify live in-game benchmark runner completes cleanly with 6/6 bit-exact parity
         dev.rattlecore.client.RattleBenchmarkRunner.startAsync();
