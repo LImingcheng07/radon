@@ -16,10 +16,11 @@
     "PerlinNoiseAccessor",
     "NormalNoiseAccessor",
     "BlendedNoiseAccessor",
+    "DensityFunctionsAp2Mixin",
     "DensityFunctionsNoiseMixin",
     "DensityFunctionsShiftedNoiseMixin",
     "NoiseChunkMixin",
-    "NoiseChunkSliceProviderMixin",
+    "BlendedNoiseMixin",
     "NbtIoMixin"
   ],
   "client": [

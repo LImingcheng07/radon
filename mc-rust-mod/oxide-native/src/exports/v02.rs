@@ -194,7 +194,7 @@ fn batch<T: TypeArray + Copy + Default>(
     count: jint,
     out: JDoubleArray,
     read: impl Fn(&JPrimitiveArray<T>, jint, &mut [T]) -> jni::errors::Result<()>,
-    eval: impl Fn([T; 3]) -> f64,
+    eval_slice: impl Fn(&[T], &[T], &[T], &mut [f64]),
 ) -> Option<jint> {
     if count < 0 || env.get_array_length(&out).ok()? < count {
         return None;
@@ -212,9 +212,7 @@ fn batch<T: TypeArray + Copy + Default>(
         for (a, dst) in coords.iter().zip(&mut data) {
             read(a, start, &mut dst[..n]).ok()?;
         }
-        for (i, r) in results[..n].iter_mut().enumerate() {
-            *r = eval([data[0][i], data[1][i], data[2][i]]);
-        }
+        eval_slice(&data[0][..n], &data[1][..n], &data[2][..n], &mut results[..n]);
         env.set_double_array_region(&out, start, &results[..n])
             .ok()?;
     }
@@ -240,7 +238,7 @@ pub extern "system" fn Java_dev_oxidecore_OxideNative_nativeNoiseEvalPerlinBatch
             count,
             out,
             |a, i, d| env.get_double_array_region(a, i, d),
-            |p| state.eval(p),
+            |x, y, z, dst| state.eval_batch(x, y, z, dst),
         )
     })
 }
@@ -267,7 +265,7 @@ pub extern "system" fn Java_dev_oxidecore_OxideNative_nativeNoiseEvalNormalBatch
             count,
             out,
             |a, i, d| env.get_double_array_region(a, i, d),
-            |p| first.normal(&second, value_factor, p),
+            |x, y, z, dst| first.normal_batch(&second, value_factor, x, y, z, dst),
         )
     })
 }
@@ -306,7 +304,7 @@ pub extern "system" fn Java_dev_oxidecore_OxideNative_nativeNoiseEvalBlendedBatc
             count,
             out,
             |a, i, d| env.get_int_array_region(a, i, d),
-            |p| blended.eval(p),
+            |x, y, z, dst| blended.eval_batch(x, y, z, dst),
         )
     })
 }

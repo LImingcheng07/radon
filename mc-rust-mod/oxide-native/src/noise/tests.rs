@@ -130,3 +130,54 @@ fn null_slots_and_wrap_edges() {
     );
     assert_eq!(main.eval([1., 2., 3.]), 0.);
 }
+
+#[test]
+fn avx2_batch_matches_scalar_zero_ulp() {
+    let mut random = Legacy::new(0x5EED_CAFE);
+    let a = random.state(8, false);
+    let b = random.state(8, false);
+    let mut random = Legacy::new(0x5EED_CAFE);
+    let min = random.state(16, true);
+    let max = random.state(16, true);
+    let main = random.state(8, true);
+    let blended = Blended::new(
+        &min,
+        &max,
+        &main,
+        [684.412 * 0.25, 684.412 * 0.125, 80., 160., 8.],
+    )
+    .unwrap();
+
+    let n = 517; // non-multiple of 4 to test tail + edge coordinates
+    let mut xs = Vec::with_capacity(n);
+    let mut ys = Vec::with_capacity(n);
+    let mut zs = Vec::with_capacity(n);
+    let mut bxs = Vec::with_capacity(n);
+    let mut bys = Vec::with_capacity(n);
+    let mut bzs = Vec::with_capacity(n);
+    for i in 0..n {
+        let fi = i as f64;
+        xs.push(if i == 3 { 16777216.0 } else if i == 7 { f64::NAN } else { fi * 13.75 - 5000.0 });
+        ys.push(fi * 0.375 - 64.0);
+        zs.push(if i == 3 { -16777216.0 } else { -fi * 7.125 + 2000.0 });
+        bxs.push((i as i32) * 17 - 4096);
+        bys.push((i as i32) - 64);
+        bzs.push(-(i as i32) * 23 + 8192);
+    }
+
+    let mut perlin_out = vec![0.0; n];
+    let mut normal_out = vec![0.0; n];
+    let mut blended_out = vec![0.0; n];
+    a.eval_batch(&xs, &ys, &zs, &mut perlin_out);
+    a.normal_batch(&b, 1.4814814814814814, &xs, &ys, &zs, &mut normal_out);
+    blended.eval_batch(&bxs, &bys, &bzs, &mut blended_out);
+
+    for i in 0..n {
+        let p_ref = a.eval([xs[i], ys[i], zs[i]]);
+        let n_ref = a.normal(&b, 1.4814814814814814, [xs[i], ys[i], zs[i]]);
+        let b_ref = blended.eval([bxs[i], bys[i], bzs[i]]);
+        assert_eq!(perlin_out[i].to_bits(), p_ref.to_bits(), "perlin mismatch at {i}");
+        assert_eq!(normal_out[i].to_bits(), n_ref.to_bits(), "normal mismatch at {i}");
+        assert_eq!(blended_out[i].to_bits(), b_ref.to_bits(), "blended mismatch at {i}");
+    }
+}

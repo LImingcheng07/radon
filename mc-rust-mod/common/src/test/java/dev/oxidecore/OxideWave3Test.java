@@ -1,11 +1,14 @@
 package dev.oxidecore;
 
+import net.minecraft.DetectedVersion;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.StringTag;
+import net.minecraft.server.Bootstrap;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.item.PrimedTnt;
@@ -19,6 +22,7 @@ import net.minecraft.world.level.levelgen.synth.BlendedNoise;
 import net.minecraft.world.level.levelgen.synth.NormalNoise;
 import net.minecraft.world.level.levelgen.synth.PerlinNoise;
 import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -455,6 +459,19 @@ class OxideWave3Test {
         assertTrue(exposures[2] < 0.0F, "Entity ray touching kind=2 cell must return negative fallback sentinel");
     }
 
+    @BeforeAll
+    static void initMinimalMinecraftRegistries() {
+        // DensityFunction.<clinit> touches BuiltInRegistries.DENSITY_FUNCTION_TYPE.
+        // :common:test runs against Mojang-mapped vanilla classes without client lang JSON assets,
+        // so Bootstrap.bootStrap() finishes all BuiltInRegistries setup before CreativeModeTabs.validate().
+        SharedConstants.setVersion(DetectedVersion.BUILT_IN);
+        try {
+            Bootstrap.bootStrap();
+        } catch (Throwable ignored) {
+            // BuiltInRegistries are already initialized; only client lang JSON validation is absent.
+        }
+    }
+
     @Test
     void nativeNoiseZeroUlpParityWhenV02Loaded() {
         Assumptions.assumeTrue(OxideNative.isV02Available(),
@@ -582,6 +599,237 @@ class OxideWave3Test {
             assertEquals(sample.length, infLen);
             assertArrayEquals(sample, Arrays.copyOfRange(outPadded, 3, 3 + infLen));
         }
+    }
+
+    @Test
+    void windowsV02SpeedupBenchmarksWhenV02Loaded() throws Exception {
+        Assumptions.assumeTrue(OxideNative.isV02Available(),
+                "v0.2 native symbols not yet linked in bundled binary; skipping benchmarks");
+
+        // 1. TNT explosion raycast (radius=4, 19x19x19 mixed stone/air crater): Java vanilla loop vs Rust JNI
+        int side = 19;
+        float[] resist = new float[side * side * side];
+        Arrays.fill(resist, Float.NaN);
+        for (int dy = 0; dy < 10; dy++) {
+            for (int dz = 0; dz < side; dz++) {
+                for (int dx = 0; dx < side; dx++) {
+                    resist[(dy * side + dz) * side + dx] = ((dx + dz) % 7 == 0) ? 0.6F : 6.0F;
+                }
+            }
+        }
+        float[] strengths = new float[1352];
+        Random rng = new Random(0x707_10000L);
+        for (int i = 0; i < 1352; i++) {
+            strengths[i] = 4.0F * (0.7F + rng.nextFloat() * 0.6F);
+        }
+        int[] outPacked = new int[side * side * side];
+
+        // Warmup
+        for (int w = 0; w < 20; w++) {
+            runVanillaRaycast(resist, 0, 64, 0, side, 9.5, 73.5, 9.5, strengths);
+            OxideNative.explosionRaycast(resist, 0, 64, 0, side, side, side, -64, 320, 9.5, 73.5, 9.5, strengths, outPacked);
+        }
+        int tntIters = 200;
+        long t0 = System.nanoTime();
+        int javaTotal = 0;
+        for (int it = 0; it < tntIters; it++) {
+            javaTotal += runVanillaRaycast(resist, 0, 64, 0, side, 9.5, 73.5, 9.5, strengths);
+        }
+        long javaTntNs = (System.nanoTime() - t0) / tntIters;
+
+        t0 = System.nanoTime();
+        int nativeTotal = 0;
+        for (int it = 0; it < tntIters; it++) {
+            nativeTotal += OxideNative.explosionRaycast(
+                    resist, 0, 64, 0, side, side, side, -64, 320, 9.5, 73.5, 9.5, strengths, outPacked);
+        }
+        long nativeTntNs = (System.nanoTime() - t0) / tntIters;
+        assertEquals(javaTotal, nativeTotal);
+        System.out.printf("[OxideCore Bench] TNT raycast (1352 rays): Java %.1f us/TNT, Rust JNI %.1f us/TNT, %.2fx (10k TNT: %.1f ms -> %.1f ms)%n",
+                javaTntNs / 1000.0, nativeTntNs / 1000.0, (double) javaTntNs / nativeTntNs,
+                javaTntNs * 10000.0 / 1_000_000.0, nativeTntNs * 10000.0 / 1_000_000.0);
+
+        // 1b. Entity exposure batch (1000 PrimedTnt-sized 0.98^3 AABBs x 27 rays each = 27,000 rays)
+        int eSide = 21;
+        byte[] kinds = new byte[eSide * eSide * eSide];
+        for (int dy = 0; dy < 8; dy++) {
+            for (int dz = 0; dz < eSide; dz++) {
+                for (int dx = 0; dx < eSide; dx++) {
+                    kinds[(dy * eSide + dz) * eSide + dx] = 1;
+                }
+            }
+        }
+        int eCount = 1000;
+        double[] aabbs = new double[eCount * 6];
+        float[] expOut = new float[eCount];
+        for (int e = 0; e < eCount; e++) {
+            double bx = 2.0 + rng.nextDouble() * 15.0;
+            double by = 69.0 + rng.nextDouble() * 10.0;
+            double bz = 2.0 + rng.nextDouble() * 15.0;
+            aabbs[e * 6] = bx; aabbs[e * 6 + 1] = by; aabbs[e * 6 + 2] = bz;
+            aabbs[e * 6 + 3] = bx + 0.98; aabbs[e * 6 + 4] = by + 0.98; aabbs[e * 6 + 5] = bz + 0.98;
+        }
+        for (int w = 0; w < 5; w++) {
+            OxideNative.explosionEntityExposureBatch(kinds, 0, 64, 0, eSide, eSide, eSide, 10.5, 74.5, 10.5, aabbs, eCount, expOut);
+        }
+        int eIters = 20;
+        t0 = System.nanoTime();
+        for (int it = 0; it < eIters; it++) {
+            int rce = OxideNative.explosionEntityExposureBatch(kinds, 0, 64, 0, eSide, eSide, eSide, 10.5, 74.5, 10.5, aabbs, eCount, expOut);
+            assertEquals(eCount, rce);
+        }
+        long nativeExpNs = (System.nanoTime() - t0) / eIters;
+        System.out.printf("[OxideCore Bench] Entity exposure batch (1000 entities x 27 rays = 27,000 rays): Rust JNI %.1f us (%.1f ns/ray)%n",
+                nativeExpNs / 1000.0, nativeExpNs / 27000.0);
+
+        // 2. NormalNoise 4096-point batch: Java NormalNoise.getValue vs Rust JNI
+        NormalNoise normal = NormalNoise.create(new XoroshiroRandomSource(12345L), -7, 1.0, 1.0, 1.0, 1.0, 0.5, 0.5, 0.25, 0.25);
+        OxideNoiseRegistry.NormalHandles nh = OxideNoiseRegistry.getNormalHandles(normal);
+        assertNotNull(nh);
+        int pts = 4096;
+        double[] xs = new double[pts], ys = new double[pts], zs = new double[pts], out = new double[pts];
+        for (int i = 0; i < pts; i++) {
+            xs[i] = (i & 15) * 0.25 + 100.0;
+            ys[i] = ((i >> 8) & 15) * 0.125 + 64.0;
+            zs[i] = ((i >> 4) & 15) * 0.25 - 200.0;
+        }
+        for (int w = 0; w < 10; w++) {
+            for (int i = 0; i < pts; i++) out[i] = normal.getValue(xs[i], ys[i], zs[i]);
+            OxideNative.noiseEvalNormalBatch(nh.first().rawHandle(), nh.second().rawHandle(), nh.valueFactor(), xs, ys, zs, pts, out);
+        }
+        int noiseIters = 40;
+        t0 = System.nanoTime();
+        double sink = 0;
+        for (int it = 0; it < noiseIters; it++) {
+            for (int i = 0; i < pts; i++) out[i] = normal.getValue(xs[i], ys[i], zs[i]);
+            sink += out[0];
+        }
+        long javaNoiseNs = (System.nanoTime() - t0) / noiseIters;
+
+        t0 = System.nanoTime();
+        for (int it = 0; it < noiseIters; it++) {
+            OxideNative.noiseEvalNormalBatch(nh.first().rawHandle(), nh.second().rawHandle(), nh.valueFactor(), xs, ys, zs, pts, out);
+            sink += out[0];
+        }
+        long nativeNoiseNs = (System.nanoTime() - t0) / noiseIters;
+        Reference.reachabilityFence(nh);
+        assertTrue(Double.isFinite(sink));
+        System.out.printf("[OxideCore Bench] NormalNoise 4096 pts (16 octaves): Java %.1f us, Rust JNI %.1f us, %.2fx%n",
+                javaNoiseNs / 1000.0, nativeNoiseNs / 1000.0, (double) javaNoiseNs / nativeNoiseNs);
+
+        // 3. BlendedNoise 1024-point batch (40 octaves): Java BlendedNoise.compute vs Rust JNI
+        BlendedNoise blended = new BlendedNoise(new XoroshiroRandomSource(54321L), 0.25, 0.125, 80.0, 160.0, 8.0);
+        OxideNoiseRegistry.BlendedHandles bh = OxideNoiseRegistry.getBlendedHandles(blended);
+        assertNotNull(bh);
+        int bpts = 1024;
+        int[] bxs = new int[bpts], bys = new int[bpts], bzs = new int[bpts];
+        double[] bout = new double[bpts];
+        for (int i = 0; i < bpts; i++) {
+            bxs[i] = (i & 15) * 4;
+            bys[i] = ((i >> 8) & 15) * 8;
+            bzs[i] = ((i >> 4) & 15) * 4;
+        }
+        for (int w = 0; w < 5; w++) {
+            for (int i = 0; i < bpts; i++) bout[i] = blended.compute(new DensityFunction.SinglePointContext(bxs[i], bys[i], bzs[i]));
+            OxideNative.noiseEvalBlendedBatch(bh.minLimit().rawHandle(), bh.maxLimit().rawHandle(), bh.main().rawHandle(),
+                    bh.xzMultiplier(), bh.yMultiplier(), bh.xzFactor(), bh.yFactor(), bh.smearScaleMultiplier(), bxs, bys, bzs, bpts, bout);
+        }
+        int bIters = 15;
+        t0 = System.nanoTime();
+        for (int it = 0; it < bIters; it++) {
+            for (int i = 0; i < bpts; i++) bout[i] = blended.compute(new DensityFunction.SinglePointContext(bxs[i], bys[i], bzs[i]));
+            sink += bout[0];
+        }
+        long javaBlendedNs = (System.nanoTime() - t0) / bIters;
+        t0 = System.nanoTime();
+        for (int it = 0; it < bIters; it++) {
+            OxideNative.noiseEvalBlendedBatch(bh.minLimit().rawHandle(), bh.maxLimit().rawHandle(), bh.main().rawHandle(),
+                    bh.xzMultiplier(), bh.yMultiplier(), bh.xzFactor(), bh.yFactor(), bh.smearScaleMultiplier(), bxs, bys, bzs, bpts, bout);
+            sink += bout[0];
+        }
+        long nativeBlendedNs = (System.nanoTime() - t0) / bIters;
+        Reference.reachabilityFence(bh);
+        assertTrue(Double.isFinite(sink));
+        System.out.printf("[OxideCore Bench] BlendedNoise 1024 pts (40 octaves): Java %.1f us, Rust JNI %.1f us, %.2fx%n",
+                javaBlendedNs / 1000.0, nativeBlendedNs / 1000.0, (double) javaBlendedNs / nativeBlendedNs);
+
+        // 4. Gzip NBT 64 KiB payload: Java GZIPInputStream/OutputStream vs Rust zlib-rs Gzip
+        byte[] nbtPayload = makePatternBytes(65536);
+        byte[] gzDst = new byte[OxideNative.gzipCompressBound(nbtPayload.length)];
+        byte[] rawDst = new byte[nbtPayload.length];
+        ByteArrayOutputStream jbaos = new ByteArrayOutputStream(16384);
+        for (int w = 0; w < 10; w++) {
+            jbaos.reset();
+            try (GZIPOutputStream g = new GZIPOutputStream(jbaos)) { g.write(nbtPayload); }
+            OxideNative.gzipDeflateArray(nbtPayload, 0, nbtPayload.length, gzDst, 0, gzDst.length, 6);
+        }
+        byte[] sampleGz = jbaos.toByteArray();
+        int gIters = 100;
+        t0 = System.nanoTime();
+        for (int it = 0; it < gIters; it++) {
+            jbaos.reset();
+            try (GZIPOutputStream g = new GZIPOutputStream(jbaos)) { g.write(nbtPayload); }
+        }
+        long javaGzDefNs = (System.nanoTime() - t0) / gIters;
+        t0 = System.nanoTime();
+        int gzLen = 0;
+        for (int it = 0; it < gIters; it++) {
+            gzLen = OxideNative.gzipDeflateArray(nbtPayload, 0, nbtPayload.length, gzDst, 0, gzDst.length, 6);
+        }
+        long nativeGzDefNs = (System.nanoTime() - t0) / gIters;
+        t0 = System.nanoTime();
+        for (int it = 0; it < gIters; it++) {
+            try (GZIPInputStream g = new GZIPInputStream(new ByteArrayInputStream(sampleGz))) {
+                g.readAllBytes();
+            }
+        }
+        long javaGzInfNs = (System.nanoTime() - t0) / gIters;
+        t0 = System.nanoTime();
+        for (int it = 0; it < gIters; it++) {
+            OxideNative.gzipInflateArray(gzDst, 0, gzLen, rawDst, 0, rawDst.length);
+        }
+        long nativeGzInfNs = (System.nanoTime() - t0) / gIters;
+        System.out.printf("[OxideCore Bench] Gzip NBT 64 KiB deflate: Java %.1f us, Rust JNI %.1f us, %.2fx | inflate: Java %.1f us, Rust JNI %.1f us, %.2fx%n",
+                javaGzDefNs / 1000.0, nativeGzDefNs / 1000.0, (double) javaGzDefNs / nativeGzDefNs,
+                javaGzInfNs / 1000.0, nativeGzInfNs / 1000.0, (double) javaGzInfNs / nativeGzInfNs);
+    }
+
+    private static int runVanillaRaycast(float[] resist, int ox, int oy, int oz, int side,
+                                         double ex, double ey, double ez, float[] strengths) {
+        Set<BlockPos> set = new HashSet<>();
+        int rIdx = 0;
+        for (int ix = 0; ix < 16; ix++) {
+            for (int iy = 0; iy < 16; iy++) {
+                for (int iz = 0; iz < 16; iz++) {
+                    if (ix == 0 || ix == 15 || iy == 0 || iy == 15 || iz == 0 || iz == 15) {
+                        double dx = (double) ((float) ix / 15.0F * 2.0F - 1.0F);
+                        double dy = (double) ((float) iy / 15.0F * 2.0F - 1.0F);
+                        double dz = (double) ((float) iz / 15.0F * 2.0F - 1.0F);
+                        double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                        dx /= len;
+                        dy /= len;
+                        dz /= len;
+                        float strength = strengths[rIdx++];
+                        double px = ex, py = ey, pz = ez;
+                        for (; strength > 0.0F; strength -= 0.22500001F) {
+                            BlockPos pos = BlockPos.containing(px, py, pz);
+                            int gx = pos.getX() - ox, gy = pos.getY() - oy, gz = pos.getZ() - oz;
+                            float r = resist[(gy * side + gz) * side + gx];
+                            if (!Float.isNaN(r)) {
+                                strength -= (r + 0.3F) * 0.3F;
+                            }
+                            if (strength > 0.0F) {
+                                set.add(pos);
+                            }
+                            px += dx * 0.30000001192092896D;
+                            py += dy * 0.30000001192092896D;
+                            pz += dz * 0.30000001192092896D;
+                        }
+                    }
+                }
+            }
+        }
+        return set.size();
     }
 
     private static CompoundTag buildSampleLevelTag() {

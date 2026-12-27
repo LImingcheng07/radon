@@ -126,10 +126,11 @@ public final class OxideMixinPlugin implements IMixinConfigPlugin {
                 || mixinClassName.endsWith("PerlinNoiseAccessor")
                 || mixinClassName.endsWith("NormalNoiseAccessor")
                 || mixinClassName.endsWith("BlendedNoiseAccessor")
+                || mixinClassName.endsWith("DensityFunctionsAp2Mixin")
                 || mixinClassName.endsWith("DensityFunctionsNoiseMixin")
                 || mixinClassName.endsWith("DensityFunctionsShiftedNoiseMixin")
                 || mixinClassName.endsWith("NoiseChunkMixin")
-                || mixinClassName.endsWith("NoiseChunkSliceProviderMixin")) {
+                || mixinClassName.endsWith("BlendedNoiseMixin")) {
             return !this.noiseConflictDetected && this.config.enableNoiseAcceleration;
         }
         if (mixinClassName.endsWith("NbtIoMixin")) {
