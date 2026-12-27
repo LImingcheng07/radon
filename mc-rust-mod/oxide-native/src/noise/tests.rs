@@ -189,7 +189,12 @@ fn avx2_blended_mixed_lane_t_boundary_zero_ulp() {
     // while min/max octaves produce large non-zero low/high values of differing magnitudes.
     let mut random = Legacy::new(0xB1E4_DED0);
     let min = random.state(16, true);
-    let max = random.state(16, true);
+    let mut max = random.state(16, true);
+    // Keep only the coarsest octave in max so |a0| >> |b0|, guaranteeing that unmasked
+    // lerp(1.0, a0, b0) = a0 + (b0 - a0) suffers multi-thousand-ULP catastrophic cancellation!
+    for slot in max.octaves.iter_mut().skip(1) {
+        *slot = None;
+    }
     // Construct main with octave 7 (scale = 1/128, so n / scale = 128 * n) using a simple
     // constant gradient permutation: p[i] = 0 -> gradient (+1, +1, 0).
     // At fractional (x, y, z) = (0.5, 0.5, 0.5): dot(+1,+1,0) at all 8 corners averages to
@@ -255,21 +260,47 @@ fn avx2_blended_mixed_lane_t_boundary_zero_ulp() {
     let main = PerlinState { octaves: main_octs };
     let blended = Blended::new(&min, &max, &main, [8.0, 0.0, 1.0, 1.0, 0.0]).unwrap();
 
-    // Confirm lane 0 has exact t == 1.0, lane 1 has exact t == 0.0, lane 2 has 0 < t < 1, lane 3 has t == 1.0
-    let main_sum = |bx: i32| {
-        let mx = bx as f64 * 8.0;
-        let o1 = blended.main.octaves[1].as_ref().unwrap().noise([wrap(mx * 0.5), 0.0, 0.0], 0.0, 0.0) / 0.5;
-        let o3 = blended.main.octaves[3].as_ref().unwrap().noise([wrap(mx * 0.125), 0.0, 0.0], 0.0, 0.0) / 0.125;
-        (o1 + o3) / 10.0 * 0.5 + 0.5
+    // Confirm the EXACT 3D coordinates passed to eval_batch hit t == 1.0, t == 0.0, and 0 < t < 1
+    // in the same 4-lane AVX2 vector, AND that unmasked lerp(1.0, a, b) would have differed from b!
+    let main_t = |block: [i32; 3]| {
+        let x = block[0] as f64 * blended.xz_multiplier;
+        let y = block[1] as f64 * blended.y_multiplier;
+        let z = block[2] as f64 * blended.xz_multiplier;
+        let main = [x / blended.xz_factor, y / blended.y_factor, z / blended.xz_factor];
+        let mut sum = 0.0;
+        let mut scale = 1.0;
+        for slot in &blended.main.octaves {
+            if let Some(oct) = slot {
+                sum += oct.noise(main.map(|d| wrap(d * scale)), 0.0, main[1] * scale) / scale;
+            }
+            scale /= 2.0;
+        }
+        (sum / 10.0 + 1.0) / 2.0
     };
-    assert_eq!(main_sum(0), 1.0, "lane 0 must hit exact t == 1.0");
-    assert_eq!(main_sum(4), 0.0, "lane 1 must hit exact t == 0.0");
-    let t_mid = main_sum(64);
-    assert!(t_mid > 0.0 && t_mid < 1.0, "lane 2 must hit 0 < t < 1, got {t_mid}");
 
     let bxs = [0, 4, 64, 0, 64, 0, 4, 64];
     let bys = [10, 20, 30, 40, -10, -20, -30, -40];
-    let bzs = [3, 7, 11, 15, 19, 23, 27, 31];
+    let bzs = [0, 0, 0, 0, 0, 0, 0, 0];
+    assert_eq!(main_t([bxs[0], bys[0], bzs[0]]), 1.0, "lane 0 must hit exact t == 1.0");
+    assert_eq!(main_t([bxs[1], bys[1], bzs[1]]), 0.0, "lane 1 must hit exact t == 0.0");
+    let t_mid = main_t([bxs[2], bys[2], bzs[2]]);
+    assert!(t_mid > 0.0 && t_mid < 1.0, "lane 2 must hit 0 < t < 1, got {t_mid}");
+
+    // Verify lane 0 genuinely exercises the unmasked lerp(1.0, low/512, high/512) != high/512 rounding hazard
+    let mut low0 = 0.0;
+    let mut high0 = 0.0;
+    let mut scale = 1.0;
+    for (min_o, max_o) in blended.min.octaves.iter().zip(&blended.max.octaves) {
+        let p = [bxs[0] as f64 * 8.0, 0.0, 0.0].map(|d| wrap(d * scale));
+        if let Some(o) = min_o { low0 += o.noise(p, 0.0, 0.0) / scale; }
+        if let Some(o) = max_o { high0 += o.noise(p, 0.0, 0.0) / scale; }
+        scale /= 2.0;
+    }
+    let a0 = low0 / 512.0;
+    let b0 = high0 / 512.0;
+    assert_ne!(a0, 0.0);
+    assert_ne!(lerp(1.0, a0, b0).to_bits(), b0.to_bits(), "fixture must trigger unmasked t==1 rounding hazard");
+
     let mut out = [0.0; 8];
     blended.eval_batch(&bxs, &bys, &bzs, &mut out);
     for i in 0..8 {

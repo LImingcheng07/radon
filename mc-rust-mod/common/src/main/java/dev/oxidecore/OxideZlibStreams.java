@@ -111,10 +111,12 @@ public final class OxideZlibStreams {
                     this.streamingOut.write(b);
                     return;
                 }
-                this.buffer.write(b);
-                if (this.buffer.size() > MAX_BUFFERED_UNCOMPRESSED) {
+                if (this.buffer.size() >= MAX_BUFFERED_UNCOMPRESSED) {
                     spillToStreaming();
+                    this.streamingOut.write(b);
+                    return;
                 }
+                this.buffer.write(b);
             } catch (Throwable t) {
                 markFailed();
                 throw t;
@@ -124,15 +126,23 @@ public final class OxideZlibStreams {
         @Override
         public void write(byte[] b, int off, int len) throws IOException {
             ensureOpen();
+            java.util.Objects.checkFromIndexSize(off, len, b.length);
+            if (len == 0) {
+                return;
+            }
             try {
                 if (this.streamingOut != null) {
                     this.streamingOut.write(b, off, len);
                     return;
                 }
-                this.buffer.write(b, off, len);
-                if (this.buffer.size() > MAX_BUFFERED_UNCOMPRESSED) {
+                // Check overflow BEFORE buffering so large writes (e.g. 20 MiB) spill directly
+                // without an intermediate heap copy exceeding MAX_BUFFERED_UNCOMPRESSED.
+                if (len > MAX_BUFFERED_UNCOMPRESSED - this.buffer.size()) {
                     spillToStreaming();
+                    this.streamingOut.write(b, off, len);
+                    return;
                 }
+                this.buffer.write(b, off, len);
             } catch (Throwable t) {
                 markFailed();
                 throw t;
@@ -156,7 +166,9 @@ public final class OxideZlibStreams {
             Deflater deflater = new Deflater(this.level);
             DeflaterOutputStream dos = new DeflaterOutputStream(this.delegate, deflater);
             try {
-                dos.write(this.buffer.internalBuffer(), 0, this.buffer.size());
+                if (this.buffer.size() > 0) {
+                    dos.write(this.buffer.internalBuffer(), 0, this.buffer.size());
+                }
             } catch (Throwable t) {
                 deflater.end();
                 markFailed();

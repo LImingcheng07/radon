@@ -19,10 +19,10 @@
 
 * **SHA-256 校验**：见 [mc-rattle-mod/dist/SHA256SUMS.txt](mc-rattle-mod/dist/SHA256SUMS.txt) 与 [mc-rust-mod/dist/SHA256SUMS.txt](mc-rust-mod/dist/SHA256SUMS.txt)。
 * **双模组实机与跨平台验证**：
-  * **Windows Fabric 1.21.1 实服（种子 `12345` 新创世 + 3 颗实时 TNT）**：两模组同服加载 **0 Mixin/运行报错**，实测命中 `RattleCore: unpack=34,930, copyFrom=1,552, hm=711`、`OxideCore: region=1,017, exp=3/2, noise=821,004, nbt=71`；
-  * **Windows NeoForge 1.21.1 实服（种子 `12345` 新创世 + RCON 3 颗实时 TNT）**：两模组同服加载 **0 Mixin/运行报错**，实测命中 `RattleCore: unpack=35,199, copyFrom=1,551, hm=719`、`OxideCore: region=1,025, exp=3/2, noise=821,004, nbt=74`（`noise` 命中数与 Fabric 逐点一致！）；
+  * **Windows Fabric 1.21.1 实服（种子 `12345` 新创世 + 3 颗实时 TNT）**：两模组同服加载 **0 Mixin/运行报错**，实测命中 `RattleCore: unpack=34,857, copyFrom=1,548, hm=721`、`OxideCore: region=1,015, exp=3/2, noise=821,004, nbt=71`；
+  * **Windows NeoForge 1.21.1 实服（种子 `12345` 新创世 + RCON 3 颗实时 TNT）**：两模组同服加载 **0 Mixin/运行报错**，实测命中 `RattleCore: unpack=34,864, copyFrom=1,556, hm=715`、`OxideCore: region=1,015, exp=3/0, noise=821,004, nbt=74`（`region` 与 `noise` 命中数与 Fabric 逐点一致，NeoForge 端保守走实时实体暴露度以兼容 `ExplosionKnockbackEvent` 监听器！）；
   * **Linux x86-64（Java 21）**：同 JVM 加载全部 **6 个** Rattle `PROVED` `.so`（含 `unpack` 高度图与 `mc_wire` 线协议）+ Rust `liboxidecore_native.so`（v0.2 全部 22 JNI 导出）实测通过；
-  * **全量单元测试**：RattleCore Java **27 / 27**、OxideCore Java **26 / 26** + Rust **29 / 29** 全绿。
+  * **全量单元测试**：RattleCore Java **27 / 27**、OxideCore Java **27 / 27** + Rust **29 / 29** 全绿。
 
 ### 两模组职责拆分与实测性能
 

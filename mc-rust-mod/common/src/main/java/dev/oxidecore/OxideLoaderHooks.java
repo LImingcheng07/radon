@@ -33,8 +33,11 @@ public final class OxideLoaderHooks {
         float getResistance(Level level, BlockPos pos, BlockState state, FluidState fluid, Explosion explosion);
     }
 
-    private static volatile DetonateHook detonateHook = (level, explosion, entities, diameter) -> {};
-    private static volatile KnockbackHook knockbackHook = (level, explosion, entity, initialVelocity) -> initialVelocity;
+    private static final DetonateHook DEFAULT_DETONATE_HOOK = (level, explosion, entities, diameter) -> {};
+    private static final KnockbackHook DEFAULT_KNOCKBACK_HOOK = (level, explosion, entity, initialVelocity) -> initialVelocity;
+
+    private static volatile DetonateHook detonateHook = DEFAULT_DETONATE_HOOK;
+    private static volatile KnockbackHook knockbackHook = DEFAULT_KNOCKBACK_HOOK;
     private static volatile ResistanceHook resistanceHook = null;
 
     private OxideLoaderHooks() {
@@ -51,6 +54,10 @@ public final class OxideLoaderHooks {
 
     public static boolean hasCustomResistanceHook() {
         return resistanceHook != null;
+    }
+
+    public static boolean hasCustomKnockbackHook() {
+        return knockbackHook != DEFAULT_KNOCKBACK_HOOK;
     }
 
     public static float getResistance(

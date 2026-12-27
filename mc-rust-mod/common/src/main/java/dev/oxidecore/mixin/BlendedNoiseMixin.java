@@ -17,7 +17,7 @@ public abstract class BlendedNoiseMixin implements DensityFunction.SimpleFunctio
     @Override
     public void fillArray(double[] array, DensityFunction.ContextProvider contextProvider) {
         BlendedNoise self = (BlendedNoise) (Object) this;
-        if (contextProvider instanceof NoiseChunk) {
+        if (self.getClass() != BlendedNoise.class || contextProvider instanceof NoiseChunk) {
             contextProvider.fillAllDirectly(array, self);
             return;
         }

@@ -549,6 +549,41 @@ class OxideWave3Test {
             assertEquals(Double.doubleToRawLongBits(expected[i]), Double.doubleToRawLongBits(actual[i]),
                     "RangeChoice pure-leaf 0-ULP mismatch at index " + i);
         }
+
+        // BlendedNoise subclass overriding compute() must NOT be treated as a pure leaf
+        BlendedNoise subclassBlended = new BlendedNoise(new XoroshiroRandomSource(7L), 0.25, 0.125, 80.0, 160.0, 8.0) {
+            @Override
+            public double compute(FunctionContext ctx) {
+                return 721.0;
+            }
+        };
+        assertFalse(OxideNoiseSupport.isPureLeafNoise(subclassBlended),
+                "BlendedNoise subclass must NOT match exact BlendedNoise.class pure-leaf check");
+        assertFalse(OxideNoiseSupport.fillRangeChoicePureLeaf(inputY, -60.0, 51.0, subclassBlended, statefulOut, actual, provider),
+                "fillRangeChoicePureLeaf must yield to vanilla when leaf is a BlendedNoise subclass");
+    }
+
+    @Test
+    void singleLargeWriteAboveCapSpillsWithoutIntermediateBufferCopy() throws Exception {
+        // Single 20 MiB write triggers immediate spill BEFORE buffering into ByteArrayOutputStream
+        byte[] jumbo = new byte[20 << 20];
+        for (int i = 0; i < jumbo.length; i += 4096) {
+            jumbo[i] = (byte) (i >>> 12);
+        }
+        ByteArrayOutputStream gzOut = new ByteArrayOutputStream(1 << 18);
+        try (DataOutputStream out = OxideGzipStreams.wrapOutput(gzOut, 1)) {
+            out.write(jumbo);
+        }
+        try (DataInputStream in = OxideGzipStreams.wrapInput(new ByteArrayInputStream(gzOut.toByteArray()))) {
+            assertArrayEquals(jumbo, in.readAllBytes(), "20 MiB direct-spill Gzip roundtrip must match");
+        }
+        ByteArrayOutputStream zlOut = new ByteArrayOutputStream(1 << 18);
+        try (OutputStream out = OxideZlibStreams.wrapOutput(zlOut, 1)) {
+            out.write(jumbo);
+        }
+        try (java.io.InputStream in = OxideZlibStreams.wrapInput(new ByteArrayInputStream(zlOut.toByteArray()))) {
+            assertArrayEquals(jumbo, in.readAllBytes(), "20 MiB direct-spill Zlib roundtrip must match");
+        }
     }
 
     @Test

@@ -111,10 +111,12 @@ public final class OxideGzipStreams {
                     this.streamingOut.write(b);
                     return;
                 }
-                this.buffer.write(b);
-                if (this.buffer.size() > MAX_BUFFERED_BYTES) {
+                if (this.buffer.size() >= MAX_BUFFERED_BYTES) {
                     spillToStreaming();
+                    this.streamingOut.write(b);
+                    return;
                 }
+                this.buffer.write(b);
             } catch (Throwable t) {
                 markFailed();
                 throw t;
@@ -124,15 +126,23 @@ public final class OxideGzipStreams {
         @Override
         public void write(byte[] b, int off, int len) throws IOException {
             ensureOpen();
+            java.util.Objects.checkFromIndexSize(off, len, b.length);
+            if (len == 0) {
+                return;
+            }
             try {
                 if (this.streamingOut != null) {
                     this.streamingOut.write(b, off, len);
                     return;
                 }
-                this.buffer.write(b, off, len);
-                if (this.buffer.size() > MAX_BUFFERED_BYTES) {
+                // Check overflow BEFORE buffering so large writes (e.g. 20 MiB) spill directly
+                // without an intermediate heap copy exceeding MAX_BUFFERED_BYTES.
+                if (len > MAX_BUFFERED_BYTES - this.buffer.size()) {
                     spillToStreaming();
+                    this.streamingOut.write(b, off, len);
+                    return;
                 }
+                this.buffer.write(b, off, len);
             } catch (Throwable t) {
                 markFailed();
                 throw t;
@@ -155,7 +165,9 @@ public final class OxideGzipStreams {
         private void spillToStreaming() throws IOException {
             NonClosingGzipOutputStream gos = new NonClosingGzipOutputStream(this.delegate);
             try {
-                gos.write(this.buffer.internalBuffer(), 0, this.buffer.size());
+                if (this.buffer.size() > 0) {
+                    gos.write(this.buffer.internalBuffer(), 0, this.buffer.size());
+                }
             } catch (Throwable t) {
                 gos.endDeflater();
                 markFailed();

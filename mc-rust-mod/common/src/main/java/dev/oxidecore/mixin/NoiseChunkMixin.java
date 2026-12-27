@@ -48,11 +48,12 @@ public abstract class NoiseChunkMixin {
 
     @Inject(method = "fillAllDirectly", at = @At("HEAD"), cancellable = true)
     private void oxidecore$fillAllDirectly(double[] values, DensityFunction function, CallbackInfo ci) {
-        if (function instanceof BlendedNoise blended
+        if (function != null
+                && function.getClass() == BlendedNoise.class
                 && this.cellWidth > 0
                 && this.cellHeight > 0
                 && OxideNoiseSupport.fillBlendedNoiseCell(
-                        blended,
+                        (BlendedNoise) function,
                         this.cellStartBlockX,
                         this.cellStartBlockY,
                         this.cellStartBlockZ,

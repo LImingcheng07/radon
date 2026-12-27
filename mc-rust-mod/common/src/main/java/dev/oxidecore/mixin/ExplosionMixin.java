@@ -220,8 +220,12 @@ public abstract class ExplosionMixin {
                                             continue;
                                         }
                                         mutablePos.set(wx, wy, wz);
-                                        resistGrid[rowOff + wx] = OxideLoaderHooks.getResistance(
+                                        float res = OxideLoaderHooks.getResistance(
                                                 this.level, mutablePos, state, fluid, self);
+                                        // Non-air NaN resistance is present (Optional.of(NaN)): vanilla
+                                        // terminates the ray immediately without breaking the block; map
+                                        // to +Inf so NaN remains reserved strictly for Optional.empty().
+                                        resistGrid[rowOff + wx] = Float.isNaN(res) ? Float.POSITIVE_INFINITY : res;
                                     }
                                 } else {
                                     for (int wx = xStart; wx <= xEnd; wx++) {
@@ -230,9 +234,10 @@ public abstract class ExplosionMixin {
                                         if (state.isAir() && fluid.isEmpty()) {
                                             continue;
                                         }
-                                        resistGrid[rowOff + wx] = Math.max(
+                                        float res = Math.max(
                                                 state.getBlock().getExplosionResistance(),
                                                 fluid.getExplosionResistance());
+                                        resistGrid[rowOff + wx] = Float.isNaN(res) ? Float.POSITIVE_INFINITY : res;
                                     }
                                 }
                             }
@@ -295,32 +300,29 @@ public abstract class ExplosionMixin {
 
             if (!entities.isEmpty()) {
                 int entityCount = entities.size();
+                boolean hasKnockbackHook = OxideLoaderHooks.hasCustomKnockbackHook();
                 scratch.candidates.clear();
                 scratch.ensureEntityMappingCapacity(entityCount);
                 int[] entityToBatchSlot = scratch.entityToBatchSlot;
                 int candCount = 0;
-                if (entityCount >= 2) {
+                // Only pre-batch exposures when no external knockback event hook can mutate blocks
+                // between entities, and NEVER invoke entity.ignoreExplosion(self) before the live loop.
+                if (entityCount >= 2 && !hasKnockbackHook) {
+                    double maxDistSq = (double) f2 * (double) f2;
                     for (int idx = 0; idx < entityCount; idx++) {
                         Entity entity = entities.get(idx);
                         entityToBatchSlot[idx] = -1;
-                        if (entity.ignoreExplosion(self)) {
-                            continue;
-                        }
-                        double d11 = Math.sqrt(entity.distanceToSqr(expCenter)) / (double) f2;
-                        if (d11 > 1.0) {
-                            continue;
-                        }
-                        double d5 = entity.getX() - this.x;
-                        double d7 = (entity instanceof PrimedTnt ? entity.getY() : entity.getEyeY()) - this.y;
-                        double d9 = entity.getZ() - this.z;
-                        if (Math.sqrt(d5 * d5 + d7 * d7 + d9 * d9) == 0.0) {
+                        double rx = entity.getX() - this.x;
+                        double ry = entity.getY() - this.y;
+                        double rz = entity.getZ() - this.z;
+                        if (rx * rx + ry * ry + rz * rz > maxDistSq) {
                             continue;
                         }
                         entityToBatchSlot[idx] = candCount++;
                         scratch.candidates.add(entity);
                     }
                 } else {
-                    entityToBatchSlot[0] = -1;
+                    Arrays.fill(entityToBatchSlot, 0, entityCount, -1);
                 }
 
                 boolean batchedExposuresValid = false;
@@ -408,7 +410,8 @@ public abstract class ExplosionMixin {
                     d9 *= d10;
                     Vec3 initialKnockback = new Vec3(d5, d7, d9);
                     Vec3 knockbackVec = OxideLoaderHooks.getExplosionKnockback(this.level, self, entity, initialKnockback);
-                    if (knockbackVec != initialKnockback) {
+                    if (hasKnockbackHook) {
+                        // A NeoForge ExplosionKnockbackEvent listener may mutate blocks even if returning the same vector.
                         worldOrEntitiesMutated = true;
                     }
                     entity.setDeltaMovement(entity.getDeltaMovement().add(knockbackVec));

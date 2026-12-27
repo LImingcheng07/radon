@@ -293,7 +293,7 @@ public final class OxideNoiseSupport {
      * with zero child density functions and zero {@code NoiseChunk} / cache state interaction.
      */
     public static boolean isPureLeafNoise(DensityFunction fn) {
-        return fn instanceof OxideNoiseLeaf || fn instanceof BlendedNoise;
+        return fn instanceof OxideNoiseLeaf || (fn != null && fn.getClass() == BlendedNoise.class);
     }
 
     /**
@@ -346,9 +346,9 @@ public final class OxideNoiseSupport {
             }
             xzScale = leaf.oxidecore$xzScale();
             yScale = leaf.oxidecore$yScale();
-        } else if (leafFn instanceof BlendedNoise bn) {
-            blended = bn;
-            blendedHandles = OxideNoiseRegistry.getBlendedHandles(bn);
+        } else if (leafFn != null && leafFn.getClass() == BlendedNoise.class) {
+            blended = (BlendedNoise) leafFn;
+            blendedHandles = OxideNoiseRegistry.getBlendedHandles(blended);
             if (blendedHandles == null) {
                 return false;
             }
