@@ -5,6 +5,7 @@ plugins {
 
 neoForge {
     neoFormVersion = neo_form_version
+    addModdingDependenciesTo(sourceSets.test)
     def at = file('src/main/resources/META-INF/accesstransformer.cfg')
     if (at.exists()) {
         accessTransformers.from(at.absolutePath)
@@ -22,11 +23,14 @@ dependencies {
     annotationProcessor group: 'io.github.llamalad7', name: 'mixinextras-common', version: '0.3.5'
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.3'
+    testImplementation 'org.spongepowered:mixin:0.8.5'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.named('test', Test) {
     useJUnitPlatform()
+    // Minecraft's log configuration writes relative to the process directory.
+    workingDir = layout.buildDirectory.get().asFile
     testLogging {
         events 'passed', 'skipped', 'failed', 'standardOut', 'standardError'
         showStandardStreams = true

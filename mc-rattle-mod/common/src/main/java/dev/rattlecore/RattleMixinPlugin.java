@@ -26,8 +26,12 @@ public final class RattleMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        if (config == null) {
-            return true;
+        if (config == null) config = RattleConfig.get();
+        if (mixinClassName.endsWith("DataLayerMixin")) {
+            // Probe resources without loading or transforming the lighting engine.
+            return config.enableDataLayerCopy
+                    && !hasLightingReplacement(RattleMixinPlugin.class.getClassLoader())
+                    && !hasLightingReplacement(Thread.currentThread().getContextClassLoader());
         }
         if (mixinClassName.endsWith("SimpleBitStorageMixin")) {
             return config.enableBitStorageUnpack;
@@ -42,6 +46,11 @@ public final class RattleMixinPlugin implements IMixinConfigPlugin {
             return config.enableDebugHud;
         }
         return config.enabled;
+    }
+
+    private static boolean hasLightingReplacement(ClassLoader loader) {
+        return loader != null && (loader.getResource("ca/spottedleaf/starlight/common/light/StarLightEngine.class") != null
+                || loader.getResource("ca/spottedleaf/moonrise/patches/starlight/light/StarLightEngine.class") != null);
     }
 
     @Override

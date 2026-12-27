@@ -22,6 +22,8 @@ public final class RattleNative {
     public static final int BACKEND_WIN64_AVX2 = 1;
     public static final int BACKEND_WIN64_SCALAR = 2;
     public static final int BACKEND_LINUX_RATTLE = 3;
+    public static final int BACKEND_LINUX_AVX2 = 4;
+    public static final int BACKEND_LINUX_SCALAR = 5;
 
     private static volatile boolean loadAttempted = false;
     private static volatile boolean available = false;
@@ -33,6 +35,7 @@ public final class RattleNative {
     public static final AtomicLong STAT_HISTOGRAM_CALLS = new AtomicLong();
     public static final AtomicLong STAT_COPYFROM_CALLS = new AtomicLong();
     public static final AtomicLong STAT_DATALAYER_ZERO_CALLS = new AtomicLong();
+    public static final AtomicLong STAT_DATALAYER_COMPACT_CALLS = new AtomicLong();
     public static final AtomicLong STAT_NIBBLE_MERGE_CALLS = new AtomicLong();
 
     private RattleNative() {
@@ -63,6 +66,8 @@ public final class RattleNative {
     public static String getBackendDisplayName() {
         return switch (getBackendId()) {
             case BACKEND_LINUX_RATTLE -> "Linux x86-64 Rattle PROVED (-O3 ELF)";
+            case BACKEND_LINUX_AVX2 -> "Linux x86-64 C AVX2";
+            case BACKEND_LINUX_SCALAR -> "Linux x86-64 C Scalar";
             case BACKEND_WIN64_AVX2 -> "Windows x86-64 AVX2 (Rattle-Spec Parity Verified)";
             case BACKEND_WIN64_SCALAR -> "Windows x86-64 Scalar (Rattle-Spec Parity Verified)";
             default -> "Java Vanilla Fallback";
@@ -134,6 +139,7 @@ public final class RattleNative {
                     "libhorizon_rattle_pack.so",
                     "libhorizon_rattle_unpack.so",
                     "libhorizon_rattle_light_closest.so",
+                    "libhorizon_rattle_mc_storage.so",
                     "libhorizon_rattle_java_props.so"
             };
             for (String dep : deps) {
@@ -203,6 +209,12 @@ public final class RattleNative {
             }
         }
         return true;
+    }
+
+    public static boolean areBytesAllEqual(byte[] data, byte target) {
+        if (data == null) return false;
+        if (isAvailable()) return nativeBytesAllEq(data, target);
+        return RattleKernels.bytesAllEqReference(data, target);
     }
 
     public static int packU4(int[] src, int srcLen, long[] outWords) {
@@ -283,6 +295,7 @@ public final class RattleNative {
     private static native int nativeMergeNibbleLayers(byte[] sky, byte[] block, byte[] out);
     private static native int nativePackNibblesFromU8Rows(byte[] light, int shift, long[] outRows);
     private static native boolean nativeBytesAllZero(byte[] data);
+    private static native boolean nativeBytesAllEq(byte[] data, byte target);
     private static native int nativeOrByteSlice(byte[] xs, byte mask, byte[] out);
     private static native int nativeClosest4(int[] xs, int[] ys, int[] zs, int x, int y, int z, long[] out4);
 }

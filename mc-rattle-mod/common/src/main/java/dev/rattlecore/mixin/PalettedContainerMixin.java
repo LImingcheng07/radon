@@ -1,6 +1,6 @@
 package dev.rattlecore.mixin;
 
-import dev.rattlecore.RattleNative;
+import dev.rattlecore.PaletteOperations;
 import net.minecraft.util.BitStorage;
 import net.minecraft.util.SimpleBitStorage;
 import net.minecraft.world.level.chunk.Palette;
@@ -32,20 +32,7 @@ public abstract class PalettedContainerMixin<T> {
         if (!(storage instanceof SimpleBitStorage sbs)) {
             return;
         }
-        int bits = sbs.getBits();
-        int size = sbs.getSize();
-        if (bits < 1 || bits > 8 || size < 64) {
-            return;
-        }
-        int valuesPerLong = 64 / bits;
-        int[] bins = new int[1 << bits];
-        if (RattleNative.histogramBitStorage(sbs.getRaw(), bits, valuesPerLong, size, bins)) {
-            for (int id = 0; id < bins.length; id++) {
-                int c = bins[id];
-                if (c != 0) {
-                    countConsumer.accept(palette.valueFor(id), c);
-                }
-            }
+        if (PaletteOperations.count(palette, sbs, countConsumer)) {
             ci.cancel();
         }
     }

@@ -164,6 +164,14 @@ public final class RattleKernels {
         return 0;
     }
 
+    public static boolean bytesAllEqReference(byte[] data, byte target) {
+        if (data == null) return false;
+        for (byte b : data) {
+            if (b != target) return false;
+        }
+        return true;
+    }
+
     public static int orByteSliceReference(byte[] xs, byte mask, byte[] out) {
         if (xs == null || out == null || out.length < xs.length) return -1;
         for (int i = 0; i < xs.length; i++) {

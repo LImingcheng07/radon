@@ -3,17 +3,17 @@
  *
  * Dynamically loads the Rattle PROVED (Axioms: none) -O3 shared libraries from the
  * same extraction directory as librattlecore_native.so, gates them behind runtime
- * CPUID+XGETBV AVX2 detection (since Rattle -O3 emits x86-64-v3/AVX2 instructions),
+ * CPUID+XGETBV (AVX, AVX2, BMI1 and BMI2, including MULX/SHRX),
  * verifies every library's *_is_proved() flag, and falls back to bit-exact portable
  * C / AVX2 routines for kernels not yet present or on pre-AVX2 CPUs.
  */
 
 #define _GNU_SOURCE
 #include "../native-win/rattlecore_kernels.h"
+#include "../native-win/rattlecore_simd.h"
 
 #include <cpuid.h>
 #include <dlfcn.h>
-#include <immintrin.h>
 #include <limits.h>
 #include <pthread.h>
 #include <stdbool.h>
@@ -42,6 +42,11 @@ typedef rl_closest4_t   (*fn_closest4_t)(const uint32_t *, size_t, const uint32_
 
 typedef rl_status_len_t (*fn_unpack_u4_u32_t)(const uint64_t *, size_t, size_t, uint32_t *, size_t);
 typedef rl_status_len_t (*fn_unpack_u8_u32_t)(const uint64_t *, size_t, size_t, uint32_t *, size_t);
+typedef rl_status_len_t (*fn_hist_t)(const uint64_t *, size_t, size_t, uint32_t *, size_t);
+typedef bool (*fn_bytes_zero_t)(const uint8_t *, size_t);
+typedef bool (*fn_bytes_eq_t)(const uint8_t *, size_t, uint8_t);
+typedef rl_status_len_t (*fn_unpack_bits_t)(const uint64_t *, size_t, uint32_t, size_t, size_t, uint32_t *, size_t);
+typedef rl_status_len_t (*fn_pack_bits_t)(const uint32_t *, size_t, uint32_t, size_t, uint64_t *, size_t);
 
 static pthread_once_t g_init_once = PTHREAD_ONCE_INIT;
 static int32_t g_avx2 = 0;
@@ -59,6 +64,12 @@ static fn_horiz_sq12_t    g_rl_horiz_sq12 = NULL;
 static fn_closest4_t      g_rl_closest4 = NULL;
 static fn_unpack_u4_u32_t g_rl_unpack_u4 = NULL;
 static fn_unpack_u8_u32_t g_rl_unpack_u8 = NULL;
+static fn_hist_t          g_rl_hist_u4 = NULL;
+static fn_hist_t          g_rl_hist_u8 = NULL;
+static fn_bytes_zero_t    g_rl_bytes_all_zero = NULL;
+static fn_bytes_eq_t      g_rl_bytes_all_eq = NULL;
+static fn_unpack_bits_t   g_rl_unpack_bits = NULL;
+static fn_pack_bits_t     g_rl_pack_bits = NULL;
 
 static uint64_t rc_xgetbv0(void) {
     uint32_t eax = 0, edx = 0;
@@ -74,7 +85,8 @@ static int32_t detect_avx2(void) {
     if ((ecx & need) != need) return 0;
     if ((rc_xgetbv0() & 0x6ULL) != 0x6ULL) return 0;
     __cpuid_count(7, 0, eax, ebx, ecx, edx);
-    return (ebx & (1u << 5)) ? 1 : 0;
+    const unsigned int need_ebx7 = (1u << 3) | (1u << 5) | (1u << 8); /* BMI1 | AVX2 | BMI2 */
+    return (ebx & need_ebx7) == need_ebx7;
 }
 
 static void *open_sibling(const char *dir, const char *filename, const char *proved_sym) {
@@ -94,7 +106,7 @@ static void *open_sibling(const char *dir, const char *filename, const char *pro
 static void init_linux_backend(void) {
     g_avx2 = detect_avx2();
     if (!g_avx2) {
-        /* Rattle -O3 emits x86-64-v3 (AVX2); never load it on pre-AVX2 CPUs. */
+        /* A VM may expose AVX2 while masking BMI2. Do not even dlopen the ELFs. */
         return;
     }
 
@@ -144,6 +156,18 @@ static void init_linux_backend(void) {
         if (g_rl_unpack_u4) loaded_any = 1;
     }
 
+    void *h_storage = open_sibling(dir, "libhorizon_rattle_mc_storage.so", "horizon_rattle_mc_storage_is_proved");
+    if (h_storage) {
+        g_rl_hist_u4 = (fn_hist_t)dlsym(h_storage, "horizon_rattle_mc_storage_histogram_u4");
+        g_rl_hist_u8 = (fn_hist_t)dlsym(h_storage, "horizon_rattle_mc_storage_histogram_u8");
+        g_rl_bytes_all_zero = (fn_bytes_zero_t)dlsym(h_storage, "horizon_rattle_mc_storage_bytes_all_zero");
+        g_rl_bytes_all_eq = (fn_bytes_eq_t)dlsym(h_storage, "horizon_rattle_mc_storage_bytes_all_eq");
+        g_rl_unpack_bits = (fn_unpack_bits_t)dlsym(h_storage, "horizon_rattle_mc_storage_unpack_bits_to_u32");
+        g_rl_pack_bits = (fn_pack_bits_t)dlsym(h_storage, "horizon_rattle_mc_storage_pack_u32_to_bits");
+        if (g_rl_hist_u4 || g_rl_hist_u8 || g_rl_bytes_all_zero || g_rl_bytes_all_eq ||
+            g_rl_unpack_bits || g_rl_pack_bits) loaded_any = 1;
+    }
+
     g_rattle_active = loaded_any;
 }
 
@@ -159,7 +183,7 @@ int32_t rc_cpu_has_avx2(void) {
 int32_t rc_backend_id(void) {
     ensure_init();
     if (g_rattle_active) return RATTLECORE_BACKEND_LINUX_RATTLE;
-    return g_avx2 ? RATTLECORE_BACKEND_WIN64_AVX2 : RATTLECORE_BACKEND_WIN64_SCALAR;
+    return g_avx2 ? RATTLECORE_BACKEND_LINUX_AVX2 : RATTLECORE_BACKEND_LINUX_SCALAR;
 }
 
 /* ---- Portable AVX2 helpers for kernels not delegated to Rattle .so ---- */
@@ -277,14 +301,25 @@ int32_t rc_unpack_generic_to_i32(const uint64_t *words, size_t word_len, int32_t
                                  int32_t values_per_long, int32_t *out, size_t out_len) {
     if (out_len == 0) return 0;
     if (!words || !out || bits <= 0 || bits > 32 || values_per_long <= 0) return -1;
-    if (bits == 4 && values_per_long == 16) return rc_unpack_u4_to_i32(words, word_len, out, out_len);
-    if (bits == 8 && values_per_long == 8)  return rc_unpack_u8_to_i32(words, word_len, out, out_len);
     size_t vpl = (size_t)values_per_long;
     size_t needed = (out_len + vpl - 1) / vpl;
     if (word_len < needed) return -1;
+    ensure_init();
+    if (bits <= 16 && g_rl_unpack_bits) {
+        rl_status_len_t r = g_rl_unpack_bits(words, word_len, (uint32_t)bits, vpl, out_len,
+                                            (uint32_t *)out, out_len);
+        if (r.status == 0 && r.value_len == out_len) return 0;
+    }
+    if (bits == 4 && values_per_long == 16) return rc_unpack_u4_to_i32(words, word_len, out, out_len);
+    if (bits == 8 && values_per_long == 8)  return rc_unpack_u8_to_i32(words, word_len, out, out_len);
     uint64_t mask = (bits == 32) ? 0xFFFFFFFFULL : ((1ULL << bits) - 1ULL);
-    size_t idx = 0;
-    for (size_t w_idx = 0; w_idx < needed; w_idx++) {
+    size_t first = 0;
+    if (bits <= 8 && values_per_long == 64 / bits && g_avx2) {
+        first = out_len / vpl;
+        unpack_narrow_avx2(words, first, bits, vpl, out);
+    }
+    size_t idx = first * vpl;
+    for (size_t w_idx = first; w_idx < needed; w_idx++) {
         uint64_t w = words[w_idx];
         size_t count = out_len - idx;
         if (count > vpl) count = vpl;
@@ -304,7 +339,7 @@ int32_t rc_pack_i32_to_u4(const int32_t *src, size_t src_len, uint64_t *words, s
     if (word_len < needed) return -1;
     if (g_rl_pack_u4) {
         rl_status_len_t r = g_rl_pack_u4((const uint32_t *)src, src_len, words, word_len);
-        return (r.status == 0 && r.value_len == needed) ? 0 : -1;
+        if (r.status == 0 && r.value_len == needed) return 0;
     }
     for (size_t i = 0; i < needed; i++) {
         uint64_t w = 0;
@@ -324,7 +359,7 @@ int32_t rc_pack_i32_to_u8(const int32_t *src, size_t src_len, uint64_t *words, s
     if (word_len < needed) return -1;
     if (g_rl_pack_u8) {
         rl_status_len_t r = g_rl_pack_u8((const uint32_t *)src, src_len, words, word_len);
-        return (r.status == 0 && r.value_len == needed) ? 0 : -1;
+        if (r.status == 0 && r.value_len == needed) return 0;
     }
     for (size_t i = 0; i < needed; i++) {
         uint64_t w = 0;
@@ -340,11 +375,16 @@ int32_t rc_pack_generic_from_i32(const int32_t *src, size_t src_len, int32_t bit
                                  int32_t values_per_long, uint64_t *words, size_t word_len) {
     if (src_len == 0) return 0;
     if (!src || !words || bits <= 0 || bits > 32 || values_per_long <= 0) return -1;
-    if (bits == 4 && values_per_long == 16) return rc_pack_i32_to_u4(src, src_len, words, word_len);
-    if (bits == 8 && values_per_long == 8)  return rc_pack_i32_to_u8(src, src_len, words, word_len);
     size_t vpl = (size_t)values_per_long;
     size_t needed = (src_len + vpl - 1) / vpl;
     if (word_len < needed) return -1;
+    ensure_init();
+    if (bits <= 16 && g_rl_pack_bits) {
+        rl_status_len_t r = g_rl_pack_bits((const uint32_t *)src, src_len, (uint32_t)bits, vpl, words, needed);
+        if (r.status == 0 && r.value_len == needed) return 0;
+    }
+    if (bits == 4 && values_per_long == 16) return rc_pack_i32_to_u4(src, src_len, words, word_len);
+    if (bits == 8 && values_per_long == 8)  return rc_pack_i32_to_u8(src, src_len, words, word_len);
     uint64_t mask = (bits == 32) ? 0xFFFFFFFFULL : ((1ULL << bits) - 1ULL);
     size_t idx = 0;
     for (size_t w_idx = 0; w_idx < needed; w_idx++) {
@@ -403,6 +443,17 @@ int32_t rc_histogram_bits(const uint64_t *words, size_t word_len, int32_t bits,
     size_t vpl = (size_t)values_per_long;
     size_t needed = (count + vpl - 1) / vpl;
     if (word_len < needed) return -1;
+
+    ensure_init();
+    fn_hist_t hist = NULL;
+    if (bits == 4 && values_per_long == 16) hist = g_rl_hist_u4;
+    if (bits == 8 && values_per_long == 8) hist = g_rl_hist_u8;
+    if (hist) {
+        rl_status_len_t r = hist(words, word_len, count, (uint32_t *)bins, num_bins);
+        if (r.status == 0 && r.value_len == num_bins) return 0;
+        /* A failed kernel may already have written part of the output. */
+        memset(bins, 0, num_bins * sizeof(*bins));
+    }
 
     if (bits == 4 && values_per_long == 16) {
         int32_t b0[16] = {0}, b1[16] = {0}, b2[16] = {0}, b3[16] = {0};
@@ -506,9 +557,19 @@ int32_t rc_unpack_nibble_rows_to_u8(const uint64_t *rows, size_t rows_len,
 int32_t rc_bytes_all_zero(const uint8_t *data, size_t len) {
     ensure_init();
     if (len == 0 || !data) return 1;
+    if (g_rl_bytes_all_zero) return g_rl_bytes_all_zero(data, len);
     if (g_avx2) return bytes_all_zero_avx2(data, len);
     for (size_t i = 0; i < len; i++) if (data[i] != 0) return 0;
     return 1;
+}
+
+int32_t rc_bytes_all_eq(const uint8_t *data, size_t len, uint8_t target) {
+    if (len == 0) return 1;
+    if (!data) return 0;
+    ensure_init();
+    if (g_rl_bytes_all_eq) return g_rl_bytes_all_eq(data, len, target);
+    if (g_avx2) return bytes_all_eq_avx2(data, len, target);
+    return bytes_all_eq_scalar(data, len, target);
 }
 
 int32_t rc_or_byte_slice(const uint8_t *xs, size_t len, uint8_t mask, uint8_t *out) {

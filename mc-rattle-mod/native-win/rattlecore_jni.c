@@ -274,6 +274,20 @@ JNIEXPORT jboolean JNICALL Java_dev_rattlecore_RattleNative_nativeBytesAllZero(
     return zero ? JNI_TRUE : JNI_FALSE;
 }
 
+JNIEXPORT jboolean JNICALL Java_dev_rattlecore_RattleNative_nativeBytesAllEq(
+        JNIEnv *env, jclass cls, jbyteArray dataArr, jbyte target) {
+    (void)cls;
+    if (!dataArr) return JNI_FALSE;
+    jsize len = (*env)->GetArrayLength(env, dataArr);
+    if (len == 0) return JNI_TRUE;
+
+    jbyte *data = (*env)->GetPrimitiveArrayCritical(env, dataArr, NULL);
+    if (!data) return JNI_FALSE;
+    int32_t equal = rc_bytes_all_eq((const uint8_t *)data, (size_t)len, (uint8_t)target);
+    (*env)->ReleasePrimitiveArrayCritical(env, dataArr, data, JNI_ABORT);
+    return equal ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT jint JNICALL Java_dev_rattlecore_RattleNative_nativeOrByteSlice(
         JNIEnv *env, jclass cls, jbyteArray xsArr, jbyte mask, jbyteArray outArr) {
     (void)cls;

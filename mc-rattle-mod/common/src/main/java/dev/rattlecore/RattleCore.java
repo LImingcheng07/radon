@@ -18,16 +18,17 @@ public final class RattleCore {
             return;
         }
         initialized = true;
-        LOGGER.info("{} initializing on {} (Minecraft 1.21.1, vanilla-exact formally verified kernels)",
+        LOGGER.info("{} initializing on {} (Minecraft 1.21.1)",
                 MOD_NAME, loaderName);
         RattleNative.ensureLoaded();
         Runtime.getRuntime().addShutdownHook(new Thread(() ->
-                LOGGER.info("{} stats on exit [{}]: unpack={}, count={}, copyFrom={}",
+                LOGGER.info("{} stats on exit [{}]: unpack={}, count={}, copyFrom={}, dlCompact={}",
                         MOD_NAME,
                         RattleNative.getStatusSummary(),
                         RattleNative.STAT_UNPACK_CALLS.get(),
                         RattleNative.STAT_HISTOGRAM_CALLS.get(),
-                        RattleNative.STAT_COPYFROM_CALLS.get()),
+                        RattleNative.STAT_COPYFROM_CALLS.get(),
+                        RattleNative.STAT_DATALAYER_COMPACT_CALLS.get()),
                 "RattleCore-ShutdownStats"));
     }
 }

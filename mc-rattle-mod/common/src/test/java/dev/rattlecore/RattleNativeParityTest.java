@@ -1,9 +1,12 @@
 package dev.rattlecore;
 
+import net.minecraft.world.level.chunk.DataLayer;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.Random;
+import java.util.function.IntUnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -24,10 +27,9 @@ class RattleNativeParityTest {
     @Test
     void unpackGenericParityAcrossAllMinecraftBitWidthsAndLengths() {
         Random rng = new Random(0x524154544C4501L);
-        int[] bitWidths = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 16, 20, 32 };
-        int[] lengths = { 0, 1, 7, 15, 16, 17, 31, 32, 33, 63, 64, 65, 255, 256, 257, 4096 };
+        int[] lengths = { 0, 1, 7, 15, 16, 17, 31, 32, 33, 63, 64, 65, 255, 256, 257, 4095, 4096, 4097 };
 
-        for (int bits : bitWidths) {
+        for (int bits = 1; bits <= 32; bits++) {
             int valuesPerLong = 64 / bits;
             for (int len : lengths) {
                 int wordLen = (len + valuesPerLong - 1) / valuesPerLong;
@@ -36,8 +38,9 @@ class RattleNativeParityTest {
                     words[i] = rng.nextLong();
                 }
 
-                int[] expected = new int[len];
-                int[] actual = new int[len];
+                int[] expected = new int[len + 1];
+                int[] actual = new int[len + 1];
+                Arrays.fill(expected, 0xDEADBEEF);
                 Arrays.fill(actual, 0xDEADBEEF);
 
                 assertEquals(0, RattleKernels.unpackGenericReference(words, bits, valuesPerLong, expected, len));
@@ -45,7 +48,26 @@ class RattleNativeParityTest {
                     assertTrue(RattleNative.unpackBitStorage(words, bits, valuesPerLong, actual, len),
                             "Native unpack failed for bits=" + bits + " len=" + len);
                     assertArrayEquals(expected, actual, "Mismatch for bits=" + bits + " len=" + len);
+                } else {
+                    assertFalse(RattleNative.unpackBitStorage(words, bits, valuesPerLong, actual, len));
                 }
+            }
+        }
+    }
+
+    @Test
+    void packGenericParityAcrossAllMinecraftBitWidthsAndLengths() {
+        Random rng = new Random(0x524154544C4507L);
+        for (int bits = 1; bits <= 32; bits++) {
+            int vpl = 64 / bits;
+            for (int len : new int[] { 0, 1, vpl - 1, vpl, vpl + 1, 63, 64, 65, 4095, 4096, 4097 }) {
+                int[] src = rng.ints(len + 1).toArray();
+                long[] expected = new long[(len + vpl - 1) / vpl + 1];
+                Arrays.fill(expected, -1L);
+                long[] actual = expected.clone();
+                assertEquals(0, RattleKernels.packGenericReference(src, len, bits, vpl, expected));
+                assertEquals(0, RattleNative.packGeneric(src, len, bits, vpl, actual));
+                assertArrayEquals(expected, actual, "packGeneric mismatch bits=" + bits + " len=" + len);
             }
         }
     }
@@ -140,6 +162,44 @@ class RattleNativeParityTest {
     }
 
     @Test
+    void bytesAllEqualMatchesEveryTargetAndDetectsEveryMismatch() {
+        assertFalse(RattleNative.areBytesAllEqual(null, (byte) 0));
+        for (int len : new int[] { 0, 1, 31, 32, 33, 2048, 4096 }) {
+            byte[] data = new byte[len];
+            for (int value = 0; value < 256; value++) {
+                byte target = (byte) value;
+                Arrays.fill(data, target);
+                assertTrue(RattleNative.areBytesAllEqual(data, target));
+                if (len > 0) {
+                    data[len - 1] ^= 1;
+                    assertFalse(RattleNative.areBytesAllEqual(data, target));
+                }
+            }
+        }
+        byte target = (byte) 0xAA;
+        byte[] layer = new byte[2048];
+        Arrays.fill(layer, target);
+        for (int i = 0; i < layer.length; i++) {
+            layer[i] ^= 0x40;
+            assertFalse(RattleNative.areBytesAllEqual(layer, target), "Missed mismatch at " + i);
+            layer[i] = target;
+        }
+    }
+
+    @Test
+    void compactDataLayerMaterializesTheSameBytesForEveryNibble() {
+        for (int nibble = 0; nibble < 16; nibble++) {
+            byte[] bytes = new byte[2048];
+            Arrays.fill(bytes, (byte) (nibble | (nibble << 4)));
+            DataLayer compact = new DataLayer(nibble);
+            assertTrue(compact.isDefinitelyHomogenous());
+            assertEquals(nibble, compact.get(15, 15, 15));
+            assertArrayEquals(bytes, compact.getData());
+            assertArrayEquals(new DataLayer(bytes).copy().getData(), compact.getData());
+        }
+    }
+
+    @Test
     void orByteSliceAndClosest4Parity() {
         Random rng = new Random(0x524154544C4505L);
         for (int len : new int[] { 0, 1, 15, 31, 32, 33, 63, 64, 2048, 4096 }) {
@@ -181,13 +241,85 @@ class RattleNativeParityTest {
                 long[] words = new long[wordLen];
                 for (int i = 0; i < wordLen; i++) words[i] = rng.nextLong();
 
-                int[] refBins = new int[numBins];
-                int[] natBins = new int[numBins];
+                int[] refBins = new int[256];
+                int[] natBins = new int[256];
+                Arrays.fill(refBins, 999);
                 Arrays.fill(natBins, 999);
                 assertEquals(0, RattleKernels.histogramBitsReference(words, bits, vpl, len, refBins));
                 assertTrue(RattleNative.histogramBitStorage(words, bits, vpl, len, natBins));
                 assertArrayEquals(refBins, natBins, "histogram mismatch bits=" + bits + " len=" + len);
+                assertEquals(len, Arrays.stream(natBins, 0, numBins).sum());
             }
         }
+    }
+
+    @Test
+    void windowsAvx2Microbenchmarks() {
+        if (RattleNative.getBackendId() != RattleNative.BACKEND_WIN64_AVX2) return;
+        Random rng = new Random(0x524154544C4508L);
+        for (int bits : new int[] { 4, 5, 6, 8 }) {
+            int vpl = 64 / bits;
+            long[] words = rng.longs((4096 + vpl - 1) / vpl).toArray();
+            int[] reference = new int[4096];
+            int[] actual = new int[4096];
+            benchmark("unpack " + bits + "b", i -> {
+                RattleKernels.unpackGenericReference(words, bits, vpl, reference, 4096);
+                return reference[i & 4095];
+            }, i -> {
+                if (!RattleNative.unpackBitStorage(words, bits, vpl, actual, 4096)) fail();
+                return actual[i & 4095];
+            });
+            if (bits == 4 || bits == 8) {
+                int[] refBins = new int[256];
+                int[] bins = new int[256];
+                int mask = (1 << bits) - 1;
+                benchmark("histogram " + bits + "b", i -> {
+                    RattleKernels.histogramBitsReference(words, bits, vpl, 4096, refBins);
+                    return refBins[i & mask];
+                }, i -> {
+                    if (!RattleNative.histogramBitStorage(words, bits, vpl, 4096, bins)) fail();
+                    return bins[i & mask];
+                });
+            }
+        }
+        byte[][] layers = new byte[4][2048];
+        for (int i = 0; i < layers.length; i++) Arrays.fill(layers[i], (byte) (0x55 * i));
+        benchmark("bytes_all_eq 2048B",
+                i -> RattleKernels.bytesAllEqReference(layers[i & 3], layers[i & 3][0]) ? 1 : 0,
+                i -> RattleNative.areBytesAllEqual(layers[i & 3], layers[i & 3][0]) ? 1 : 0);
+    }
+
+    // Diagnostic only. Alternate order, consume results and report medians without timing assertions.
+    private static void benchmark(String label, IntUnaryOperator reference, IntUnaryOperator nativeCall) {
+        int iterations = 10_000;
+        time(reference, iterations * 2);
+        time(nativeCall, iterations * 2);
+        long[] javaNs = new long[7];
+        long[] nativeNs = new long[7];
+        for (int i = 0; i < javaNs.length; i++) {
+            if ((i & 1) == 0) {
+                javaNs[i] = time(reference, iterations);
+                nativeNs[i] = time(nativeCall, iterations);
+            } else {
+                nativeNs[i] = time(nativeCall, iterations);
+                javaNs[i] = time(reference, iterations);
+            }
+        }
+        Arrays.sort(javaNs);
+        Arrays.sort(nativeNs);
+        System.out.printf(Locale.ROOT, "[RattleCore Bench] %s Java %.1f ns/op, JNI %.1f ns/op, %.2fx%n",
+                label, (double) javaNs[3] / iterations, (double) nativeNs[3] / iterations,
+                (double) javaNs[3] / nativeNs[3]);
+    }
+
+    private static volatile int benchmarkSink;
+
+    private static long time(IntUnaryOperator operation, int iterations) {
+        int sum = 0;
+        long start = System.nanoTime();
+        for (int i = 0; i < iterations; i++) sum += operation.applyAsInt(i);
+        long elapsed = System.nanoTime() - start;
+        benchmarkSink = sum;
+        return elapsed;
     }
 }
