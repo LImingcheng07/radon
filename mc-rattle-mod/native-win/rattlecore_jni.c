@@ -336,3 +336,330 @@ JNIEXPORT jint JNICALL Java_dev_rattlecore_RattleNative_nativeClosest4(
     (*env)->SetLongArrayRegion(env, out4Arr, 0, 4, (const jlong *)out4);
     return 0;
 }
+
+/* ---- Heightmap priming JNI bindings ---- */
+
+JNIEXPORT jint JNICALL Java_dev_rattlecore_RattleNative_nativeScanU4SectionHeights(
+        JNIEnv *env, jclass cls,
+        jlongArray wordsArr, jbyteArray lutArr, jint base, jint count,
+        jbyteArray remArr, jshortArray heightsArr, jshortArray leftArr) {
+    (void)cls;
+    if (!wordsArr || !lutArr || !remArr || !heightsArr || !leftArr) return -1;
+    if (base < 0 || base > 65535 || count < 0 || count > 7) return -1;
+    if ((*env)->GetArrayLength(env, wordsArr) != 256 ||
+        (*env)->GetArrayLength(env, lutArr) != 16 ||
+        (*env)->GetArrayLength(env, remArr) != 256 ||
+        (*env)->GetArrayLength(env, heightsArr) != 1792 ||
+        (*env)->GetArrayLength(env, leftArr) != 7) {
+        return -1;
+    }
+
+    uint8_t lut16[16];
+    (*env)->GetByteArrayRegion(env, lutArr, 0, 16, (jbyte *)lut16);
+
+    jlong *words = (*env)->GetPrimitiveArrayCritical(env, wordsArr, NULL);
+    if (!words) return -2;
+    jbyte *rem = (*env)->GetPrimitiveArrayCritical(env, remArr, NULL);
+    if (!rem) {
+        (*env)->ReleasePrimitiveArrayCritical(env, wordsArr, words, JNI_ABORT);
+        return -2;
+    }
+    jshort *heights = (*env)->GetPrimitiveArrayCritical(env, heightsArr, NULL);
+    if (!heights) {
+        (*env)->ReleasePrimitiveArrayCritical(env, remArr, rem, JNI_ABORT);
+        (*env)->ReleasePrimitiveArrayCritical(env, wordsArr, words, JNI_ABORT);
+        return -2;
+    }
+    jshort *left = (*env)->GetPrimitiveArrayCritical(env, leftArr, NULL);
+    if (!left) {
+        (*env)->ReleasePrimitiveArrayCritical(env, heightsArr, heights, JNI_ABORT);
+        (*env)->ReleasePrimitiveArrayCritical(env, remArr, rem, JNI_ABORT);
+        (*env)->ReleasePrimitiveArrayCritical(env, wordsArr, words, JNI_ABORT);
+        return -2;
+    }
+
+    int32_t rc = rc_scan_u4_section_heights(
+            (const uint64_t *)words, 256,
+            lut16, 16,
+            (uint16_t)base, (size_t)count,
+            (uint8_t *)rem, 256,
+            (uint16_t *)heights, 1792,
+            (uint16_t *)left, 7);
+
+    jint mode = (rc == 0) ? 0 : JNI_ABORT;
+    (*env)->ReleasePrimitiveArrayCritical(env, leftArr, left, mode);
+    (*env)->ReleasePrimitiveArrayCritical(env, heightsArr, heights, mode);
+    (*env)->ReleasePrimitiveArrayCritical(env, remArr, rem, mode);
+    (*env)->ReleasePrimitiveArrayCritical(env, wordsArr, words, JNI_ABORT);
+    return (jint)rc;
+}
+
+JNIEXPORT jint JNICALL Java_dev_rattlecore_RattleNative_nativeScanBitsSectionHeights(
+        JNIEnv *env, jclass cls,
+        jlongArray wordsArr, jint bits, jint valuesPerLong,
+        jbyteArray lutArr, jint lutLen, jint base, jint count,
+        jbyteArray remArr, jshortArray heightsArr, jshortArray leftArr) {
+    (void)cls;
+    if (!wordsArr || !lutArr || !remArr || !heightsArr || !leftArr) return -1;
+    if (bits < 1 || bits > 8 || lutLen <= 0 || lutLen > 256 ||
+        base < 0 || base > 65535 || count < 0 || count > 7) {
+        return -1;
+    }
+    jsize wordsLen = (*env)->GetArrayLength(env, wordsArr);
+    if ((*env)->GetArrayLength(env, lutArr) < lutLen ||
+        (*env)->GetArrayLength(env, remArr) != 256 ||
+        (*env)->GetArrayLength(env, heightsArr) != 1792 ||
+        (*env)->GetArrayLength(env, leftArr) != 7) {
+        return -1;
+    }
+
+    uint8_t lutBuf[256];
+    (*env)->GetByteArrayRegion(env, lutArr, 0, lutLen, (jbyte *)lutBuf);
+
+    jlong *words = (*env)->GetPrimitiveArrayCritical(env, wordsArr, NULL);
+    if (!words) return -2;
+    jbyte *rem = (*env)->GetPrimitiveArrayCritical(env, remArr, NULL);
+    if (!rem) {
+        (*env)->ReleasePrimitiveArrayCritical(env, wordsArr, words, JNI_ABORT);
+        return -2;
+    }
+    jshort *heights = (*env)->GetPrimitiveArrayCritical(env, heightsArr, NULL);
+    if (!heights) {
+        (*env)->ReleasePrimitiveArrayCritical(env, remArr, rem, JNI_ABORT);
+        (*env)->ReleasePrimitiveArrayCritical(env, wordsArr, words, JNI_ABORT);
+        return -2;
+    }
+    jshort *left = (*env)->GetPrimitiveArrayCritical(env, leftArr, NULL);
+    if (!left) {
+        (*env)->ReleasePrimitiveArrayCritical(env, heightsArr, heights, JNI_ABORT);
+        (*env)->ReleasePrimitiveArrayCritical(env, remArr, rem, JNI_ABORT);
+        (*env)->ReleasePrimitiveArrayCritical(env, wordsArr, words, JNI_ABORT);
+        return -2;
+    }
+
+    int32_t rc = rc_scan_bits_section_heights(
+            (const uint64_t *)words, (size_t)wordsLen,
+            (int32_t)bits, (int32_t)valuesPerLong,
+            lutBuf, (size_t)lutLen,
+            (uint16_t)base, (size_t)count,
+            (uint8_t *)rem, 256,
+            (uint16_t *)heights, 1792,
+            (uint16_t *)left, 7);
+
+    jint mode = (rc == 0) ? 0 : JNI_ABORT;
+    (*env)->ReleasePrimitiveArrayCritical(env, leftArr, left, mode);
+    (*env)->ReleasePrimitiveArrayCritical(env, heightsArr, heights, mode);
+    (*env)->ReleasePrimitiveArrayCritical(env, remArr, rem, mode);
+    (*env)->ReleasePrimitiveArrayCritical(env, wordsArr, words, JNI_ABORT);
+    return (jint)rc;
+}
+
+/* ---- Bulk Wire Codec JNI bindings ---- */
+
+JNIEXPORT jint JNICALL Java_dev_rattlecore_RattleNative_nativeBswapLongsToBytes(
+        JNIEnv *env, jclass cls,
+        jlongArray srcArr, jint srcOff, jint count,
+        jbyteArray dstArr, jint dstOff) {
+    (void)cls;
+    if (!srcArr || !dstArr || srcOff < 0 || count < 0 || dstOff < 0) return -1;
+    jsize srcLen = (*env)->GetArrayLength(env, srcArr);
+    jsize dstLen = (*env)->GetArrayLength(env, dstArr);
+    if ((int64_t)srcOff + (int64_t)count > (int64_t)srcLen) return -1;
+    if ((int64_t)dstOff + (int64_t)count * 8 > (int64_t)dstLen) return -1;
+    if (count == 0) return 0;
+
+    jlong *src = (*env)->GetPrimitiveArrayCritical(env, srcArr, NULL);
+    if (!src) return -2;
+    jbyte *dst = (*env)->GetPrimitiveArrayCritical(env, dstArr, NULL);
+    if (!dst) {
+        (*env)->ReleasePrimitiveArrayCritical(env, srcArr, src, JNI_ABORT);
+        return -2;
+    }
+
+    int32_t rc = rc_bswap_longs_to_bytes(
+            (const uint64_t *)(src + srcOff), (size_t)count, (uint8_t *)(dst + dstOff));
+
+    (*env)->ReleasePrimitiveArrayCritical(env, dstArr, dst, rc == 0 ? 0 : JNI_ABORT);
+    (*env)->ReleasePrimitiveArrayCritical(env, srcArr, src, JNI_ABORT);
+    return (jint)rc;
+}
+
+JNIEXPORT jint JNICALL Java_dev_rattlecore_RattleNative_nativeBswapLongsToDirectBytes(
+        JNIEnv *env, jclass cls,
+        jlongArray srcArr, jint srcOff, jint count,
+        jobject dstBuf, jint dstOff) {
+    (void)cls;
+    if (!srcArr || !dstBuf || srcOff < 0 || count < 0 || dstOff < 0) return -1;
+    jsize srcLen = (*env)->GetArrayLength(env, srcArr);
+    if ((int64_t)srcOff + (int64_t)count > (int64_t)srcLen) return -1;
+    uint8_t *dstBase = (uint8_t *)(*env)->GetDirectBufferAddress(env, dstBuf);
+    jlong dstCap = (*env)->GetDirectBufferCapacity(env, dstBuf);
+    if (!dstBase || dstCap < 0 || (int64_t)dstOff + (int64_t)count * 8 > (int64_t)dstCap) return -1;
+    if (count == 0) return 0;
+
+    jlong *src = (*env)->GetPrimitiveArrayCritical(env, srcArr, NULL);
+    if (!src) return -2;
+
+    int32_t rc = rc_bswap_longs_to_bytes(
+            (const uint64_t *)(src + srcOff), (size_t)count, dstBase + dstOff);
+
+    (*env)->ReleasePrimitiveArrayCritical(env, srcArr, src, JNI_ABORT);
+    return (jint)rc;
+}
+
+JNIEXPORT jint JNICALL Java_dev_rattlecore_RattleNative_nativeBswapBytesToLongs(
+        JNIEnv *env, jclass cls,
+        jbyteArray srcArr, jint srcOff,
+        jlongArray dstArr, jint dstOff, jint count) {
+    (void)cls;
+    if (!srcArr || !dstArr || srcOff < 0 || dstOff < 0 || count < 0) return -1;
+    jsize srcLen = (*env)->GetArrayLength(env, srcArr);
+    jsize dstLen = (*env)->GetArrayLength(env, dstArr);
+    if ((int64_t)srcOff + (int64_t)count * 8 > (int64_t)srcLen) return -1;
+    if ((int64_t)dstOff + (int64_t)count > (int64_t)dstLen) return -1;
+    if (count == 0) return 0;
+
+    jbyte *src = (*env)->GetPrimitiveArrayCritical(env, srcArr, NULL);
+    if (!src) return -2;
+    jlong *dst = (*env)->GetPrimitiveArrayCritical(env, dstArr, NULL);
+    if (!dst) {
+        (*env)->ReleasePrimitiveArrayCritical(env, srcArr, src, JNI_ABORT);
+        return -2;
+    }
+
+    int32_t rc = rc_bswap_bytes_to_longs(
+            (const uint8_t *)(src + srcOff), (size_t)count, (uint64_t *)(dst + dstOff));
+
+    (*env)->ReleasePrimitiveArrayCritical(env, dstArr, dst, rc == 0 ? 0 : JNI_ABORT);
+    (*env)->ReleasePrimitiveArrayCritical(env, srcArr, src, JNI_ABORT);
+    return (jint)rc;
+}
+
+JNIEXPORT jint JNICALL Java_dev_rattlecore_RattleNative_nativeBswapDirectBytesToLongs(
+        JNIEnv *env, jclass cls,
+        jobject srcBuf, jint srcOff,
+        jlongArray dstArr, jint dstOff, jint count) {
+    (void)cls;
+    if (!srcBuf || !dstArr || srcOff < 0 || dstOff < 0 || count < 0) return -1;
+    jsize dstLen = (*env)->GetArrayLength(env, dstArr);
+    if ((int64_t)dstOff + (int64_t)count > (int64_t)dstLen) return -1;
+    const uint8_t *srcBase = (const uint8_t *)(*env)->GetDirectBufferAddress(env, srcBuf);
+    jlong srcCap = (*env)->GetDirectBufferCapacity(env, srcBuf);
+    if (!srcBase || srcCap < 0 || (int64_t)srcOff + (int64_t)count * 8 > (int64_t)srcCap) return -1;
+    if (count == 0) return 0;
+
+    jlong *dst = (*env)->GetPrimitiveArrayCritical(env, dstArr, NULL);
+    if (!dst) return -2;
+
+    int32_t rc = rc_bswap_bytes_to_longs(
+            srcBase + srcOff, (size_t)count, (uint64_t *)(dst + dstOff));
+
+    (*env)->ReleasePrimitiveArrayCritical(env, dstArr, dst, rc == 0 ? 0 : JNI_ABORT);
+    return (jint)rc;
+}
+
+JNIEXPORT jint JNICALL Java_dev_rattlecore_RattleNative_nativeEncodeVarIntSlice(
+        JNIEnv *env, jclass cls,
+        jintArray srcArr, jint srcOff, jint count,
+        jbyteArray dstArr, jint dstOff, jint dstLen) {
+    (void)cls;
+    if (!srcArr || !dstArr || srcOff < 0 || count < 0 || dstOff < 0 || dstLen < 0) return -1;
+    jsize srcCap = (*env)->GetArrayLength(env, srcArr);
+    jsize dstArrLen = (*env)->GetArrayLength(env, dstArr);
+    if ((int64_t)srcOff + (int64_t)count > (int64_t)srcCap) return -1;
+    if ((int64_t)dstOff + (int64_t)dstLen > (int64_t)dstArrLen) return -1;
+    if (count == 0) return 0;
+
+    jint *src = (*env)->GetPrimitiveArrayCritical(env, srcArr, NULL);
+    if (!src) return -2;
+    jbyte *dst = (*env)->GetPrimitiveArrayCritical(env, dstArr, NULL);
+    if (!dst) {
+        (*env)->ReleasePrimitiveArrayCritical(env, srcArr, src, JNI_ABORT);
+        return -2;
+    }
+
+    int64_t written = rc_encode_varint_slice(
+            (const int32_t *)(src + srcOff), (size_t)count,
+            (uint8_t *)(dst + dstOff), (size_t)dstLen);
+
+    (*env)->ReleasePrimitiveArrayCritical(env, dstArr, dst, written >= 0 ? 0 : JNI_ABORT);
+    (*env)->ReleasePrimitiveArrayCritical(env, srcArr, src, JNI_ABORT);
+    return (written < 0 || written > INT32_MAX) ? -1 : (jint)written;
+}
+
+JNIEXPORT jint JNICALL Java_dev_rattlecore_RattleNative_nativeEncodeVarIntSliceDirect(
+        JNIEnv *env, jclass cls,
+        jintArray srcArr, jint srcOff, jint count,
+        jobject dstBuf, jint dstOff, jint dstLen) {
+    (void)cls;
+    if (!srcArr || !dstBuf || srcOff < 0 || count < 0 || dstOff < 0 || dstLen < 0) return -1;
+    jsize srcCap = (*env)->GetArrayLength(env, srcArr);
+    if ((int64_t)srcOff + (int64_t)count > (int64_t)srcCap) return -1;
+    uint8_t *dstBase = (uint8_t *)(*env)->GetDirectBufferAddress(env, dstBuf);
+    jlong dstCap = (*env)->GetDirectBufferCapacity(env, dstBuf);
+    if (!dstBase || dstCap < 0 || (int64_t)dstOff + (int64_t)dstLen > (int64_t)dstCap) return -1;
+    if (count == 0) return 0;
+
+    jint *src = (*env)->GetPrimitiveArrayCritical(env, srcArr, NULL);
+    if (!src) return -2;
+
+    int64_t written = rc_encode_varint_slice(
+            (const int32_t *)(src + srcOff), (size_t)count,
+            dstBase + dstOff, (size_t)dstLen);
+
+    (*env)->ReleasePrimitiveArrayCritical(env, srcArr, src, JNI_ABORT);
+    return (written < 0 || written > INT32_MAX) ? -1 : (jint)written;
+}
+
+JNIEXPORT jint JNICALL Java_dev_rattlecore_RattleNative_nativeDecodeVarIntSlice(
+        JNIEnv *env, jclass cls,
+        jbyteArray srcArr, jint srcOff, jint srcLen,
+        jintArray dstArr, jint dstOff, jint count) {
+    (void)cls;
+    if (!srcArr || !dstArr || srcOff < 0 || srcLen < 0 || dstOff < 0 || count < 0) return -1;
+    jsize srcArrLen = (*env)->GetArrayLength(env, srcArr);
+    jsize dstArrLen = (*env)->GetArrayLength(env, dstArr);
+    if ((int64_t)srcOff + (int64_t)srcLen > (int64_t)srcArrLen) return -1;
+    if ((int64_t)dstOff + (int64_t)count > (int64_t)dstArrLen) return -1;
+    if (count == 0) return 0;
+
+    jbyte *src = (*env)->GetPrimitiveArrayCritical(env, srcArr, NULL);
+    if (!src) return -2;
+    jint *dst = (*env)->GetPrimitiveArrayCritical(env, dstArr, NULL);
+    if (!dst) {
+        (*env)->ReleasePrimitiveArrayCritical(env, srcArr, src, JNI_ABORT);
+        return -2;
+    }
+
+    int64_t consumed = rc_decode_varint_slice(
+            (const uint8_t *)(src + srcOff), (size_t)srcLen,
+            (int32_t *)(dst + dstOff), (size_t)count);
+
+    (*env)->ReleasePrimitiveArrayCritical(env, dstArr, dst, consumed >= 0 ? 0 : JNI_ABORT);
+    (*env)->ReleasePrimitiveArrayCritical(env, srcArr, src, JNI_ABORT);
+    return (consumed < 0 || consumed > INT32_MAX) ? -1 : (jint)consumed;
+}
+
+JNIEXPORT jint JNICALL Java_dev_rattlecore_RattleNative_nativeDecodeVarIntSliceDirect(
+        JNIEnv *env, jclass cls,
+        jobject srcBuf, jint srcOff, jint srcLen,
+        jintArray dstArr, jint dstOff, jint count) {
+    (void)cls;
+    if (!srcBuf || !dstArr || srcOff < 0 || srcLen < 0 || dstOff < 0 || count < 0) return -1;
+    jsize dstArrLen = (*env)->GetArrayLength(env, dstArr);
+    if ((int64_t)dstOff + (int64_t)count > (int64_t)dstArrLen) return -1;
+    const uint8_t *srcBase = (const uint8_t *)(*env)->GetDirectBufferAddress(env, srcBuf);
+    jlong srcCap = (*env)->GetDirectBufferCapacity(env, srcBuf);
+    if (!srcBase || srcCap < 0 || (int64_t)srcOff + (int64_t)srcLen > (int64_t)srcCap) return -1;
+    if (count == 0) return 0;
+
+    jint *dst = (*env)->GetPrimitiveArrayCritical(env, dstArr, NULL);
+    if (!dst) return -2;
+
+    int64_t consumed = rc_decode_varint_slice(
+            srcBase + srcOff, (size_t)srcLen,
+            (int32_t *)(dst + dstOff), (size_t)count);
+
+    (*env)->ReleasePrimitiveArrayCritical(env, dstArr, dst, consumed >= 0 ? 0 : JNI_ABORT);
+    return (consumed < 0 || consumed > INT32_MAX) ? -1 : (jint)consumed;
+}

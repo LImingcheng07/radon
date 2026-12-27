@@ -42,6 +42,17 @@ public final class RattleMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith("PalettedContainerDataMixin")) {
             return config.enablePalettedCopyFrom;
         }
+        if (mixinClassName.endsWith("HeightmapMixin")) {
+            return config.enableHeightmapPrime
+                    && !hasHeightmapReplacement(RattleMixinPlugin.class.getClassLoader())
+                    && !hasHeightmapReplacement(Thread.currentThread().getContextClassLoader());
+        }
+        if (mixinClassName.endsWith("HeightmapAccessor") || mixinClassName.endsWith("PalettedContainerAccessor")) {
+            return config.enableHeightmapPrime;
+        }
+        if (mixinClassName.endsWith("FriendlyByteBufMixin")) {
+            return config.enableWireCodec;
+        }
         if (mixinClassName.endsWith("DebugScreenOverlayMixin")) {
             return config.enableDebugHud;
         }
@@ -51,6 +62,16 @@ public final class RattleMixinPlugin implements IMixinConfigPlugin {
     private static boolean hasLightingReplacement(ClassLoader loader) {
         return loader != null && (loader.getResource("ca/spottedleaf/starlight/common/light/StarLightEngine.class") != null
                 || loader.getResource("ca/spottedleaf/moonrise/patches/starlight/light/StarLightEngine.class") != null);
+    }
+
+    private static boolean hasHeightmapReplacement(ClassLoader loader) {
+        if (loader == null) {
+            return false;
+        }
+        return loader.getResource("net/caffeinemc/mods/lithium/mixin/world/chunk_heightmap/HeightmapMixin.class") != null
+                || loader.getResource("me/jellysquid/mods/lithium/mixin/world/chunk_heightmap/HeightmapMixin.class") != null
+                || loader.getResource("com/ishland/c2me/opts/worldgen/general/mixin/heightmap/MixinHeightmap.class") != null
+                || loader.getResource("com/ishland/c2me/opts/chunk_access/mixin/heightmap/MixinHeightmap.class") != null;
     }
 
     @Override

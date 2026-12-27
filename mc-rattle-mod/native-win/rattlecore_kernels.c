@@ -694,3 +694,102 @@ int32_t rc_closest4_12_i32(const uint32_t *ys, const uint32_t *hs, uint32_t y, u
     out4[3] = best[3];
     return 0;
 }
+
+/* ---- Heightmap priming kernels (rattle-unpack::scan_u4_section_heights parity) ---- */
+
+int32_t rc_scan_u4_section_heights(
+        const uint64_t *words, size_t words_len,
+        const uint8_t *lut, size_t lut_len,
+        uint16_t base, size_t count,
+        uint8_t *rem, size_t rem_len,
+        uint16_t *heights, size_t heights_len,
+        uint16_t *left, size_t left_len) {
+    if (!words || !lut || !rem || !heights || !left) return -1;
+    if (words_len != 256 || lut_len != 16 || count > 7 ||
+        rem_len != 256 || heights_len != 1792 || left_len != 7) {
+        return -1;
+    }
+    if (count == 0) return 0;
+    if (base > 65520) return -1;
+
+    if (rc_cpu_has_avx2()) {
+        return scan_u4_section_heights_avx2(words, lut, base, count, rem, heights, left);
+    }
+    return scan_u4_section_heights_scalar(words, lut, base, count, rem, heights, left);
+}
+
+int32_t rc_scan_bits_section_heights(
+        const uint64_t *words, size_t words_len,
+        int32_t bits, int32_t values_per_long,
+        const uint8_t *lut, size_t lut_len,
+        uint16_t base, size_t count,
+        uint8_t *rem, size_t rem_len,
+        uint16_t *heights, size_t heights_len,
+        uint16_t *left, size_t left_len) {
+    if (!words || !lut || !rem || !heights || !left) return -1;
+    if (bits < 1 || bits > 8 || values_per_long != 64 / bits) return -1;
+    if (lut_len != ((size_t)1u << bits) || count > 7 ||
+        rem_len != 256 || heights_len != 1792 || left_len != 7) {
+        return -1;
+    }
+    size_t vpl = (size_t)values_per_long;
+    size_t needed = (4096 + vpl - 1) / vpl;
+    if (words_len < needed) return -1;
+    if (count == 0) return 0;
+    if (base > 65520) return -1;
+
+    if (bits == 4 && words_len == 256) {
+        return rc_scan_u4_section_heights(words, words_len, lut, lut_len, base, count,
+                                          rem, rem_len, heights, heights_len, left, left_len);
+    }
+    if (bits == 8) {
+        return scan_u8_section_heights((const uint8_t *)words, lut, base, count, rem, heights, left);
+    }
+    int32_t unpacked[4096];
+    if (rc_unpack_generic_to_i32(words, words_len, bits, values_per_long, unpacked, 4096) != 0) {
+        return -1;
+    }
+    return scan_unpacked_section_heights(unpacked, lut, base, count, rem, heights, left);
+}
+
+/* ---- Bulk Minecraft Wire Codec kernels ---- */
+
+int32_t rc_bswap_longs_to_bytes(const uint64_t *src, size_t count, uint8_t *dst) {
+    if (count == 0) return 0;
+    if (!src || !dst) return -1;
+    if (rc_cpu_has_avx2()) {
+        bswap64_bytes_avx2((const uint8_t *)src, dst, count);
+    } else {
+        bswap64_bytes_scalar((const uint8_t *)src, dst, count);
+    }
+    return 0;
+}
+
+int32_t rc_bswap_bytes_to_longs(const uint8_t *src, size_t count, uint64_t *dst) {
+    if (count == 0) return 0;
+    if (!src || !dst) return -1;
+    if (rc_cpu_has_avx2()) {
+        bswap64_bytes_avx2(src, (uint8_t *)dst, count);
+    } else {
+        bswap64_bytes_scalar(src, (uint8_t *)dst, count);
+    }
+    return 0;
+}
+
+int64_t rc_encode_varint_slice(const int32_t *src, size_t count, uint8_t *dst, size_t dst_cap) {
+    if (count == 0) return 0;
+    if (!src || !dst || dst_cap < count) return -1;
+    if (rc_cpu_has_avx2()) {
+        return encode_varint_slice_avx2(src, count, dst, dst_cap);
+    }
+    return encode_varint_slice_scalar(src, count, dst, dst_cap);
+}
+
+int64_t rc_decode_varint_slice(const uint8_t *src, size_t src_len, int32_t *dst, size_t count) {
+    if (count == 0) return 0;
+    if (!src || !dst || src_len < count) return -1;
+    if (rc_cpu_has_avx2()) {
+        return decode_varint_slice_avx2(src, src_len, dst, count);
+    }
+    return decode_varint_slice_scalar(src, src_len, dst, count);
+}

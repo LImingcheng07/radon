@@ -22,13 +22,15 @@ public final class RattleCore {
                 MOD_NAME, loaderName);
         RattleNative.ensureLoaded();
         Runtime.getRuntime().addShutdownHook(new Thread(() ->
-                LOGGER.info("{} stats on exit [{}]: unpack={}, count={}, copyFrom={}, dlCompact={}",
+                LOGGER.info("{} stats on exit [{}]: unpack={}, count={}, copyFrom={}, dlCompact={}, hm={}, wire={}",
                         MOD_NAME,
                         RattleNative.getStatusSummary(),
                         RattleNative.STAT_UNPACK_CALLS.get(),
                         RattleNative.STAT_HISTOGRAM_CALLS.get(),
                         RattleNative.STAT_COPYFROM_CALLS.get(),
-                        RattleNative.STAT_DATALAYER_COMPACT_CALLS.get()),
+                        RattleNative.STAT_DATALAYER_COMPACT_CALLS.get(),
+                        RattleNative.STAT_HEIGHTMAP_SECTIONS.get(),
+                        RattleNative.STAT_WIRE_OPS.get()),
                 "RattleCore-ShutdownStats"));
     }
 }
