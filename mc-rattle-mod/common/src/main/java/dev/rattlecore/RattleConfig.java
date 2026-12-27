@@ -21,6 +21,8 @@ public final class RattleConfig {
             enable_paletted_count=true
             enable_paletted_copy_from=true
             enable_data_layer_copy=true
+            enable_heightmap_prime=true
+            enable_wire_codec=true
             enable_debug_hud=true
             """;
 
@@ -29,6 +31,8 @@ public final class RattleConfig {
     public final boolean enablePalettedCount;
     public final boolean enablePalettedCopyFrom;
     public final boolean enableDataLayerCopy;
+    public final boolean enableHeightmapPrime;
+    public final boolean enableWireCodec;
     public final boolean enableDebugHud;
 
     private static volatile RattleConfig instance;
@@ -39,6 +43,8 @@ public final class RattleConfig {
         this.enablePalettedCount = this.enabled && parseBool(props, "enable_paletted_count", true);
         this.enablePalettedCopyFrom = this.enabled && parseBool(props, "enable_paletted_copy_from", true);
         this.enableDataLayerCopy = this.enabled && parseBool(props, "enable_data_layer_copy", true);
+        this.enableHeightmapPrime = this.enabled && parseBool(props, "enable_heightmap_prime", true);
+        this.enableWireCodec = this.enabled && parseBool(props, "enable_wire_codec", true);
         this.enableDebugHud = parseBool(props, "enable_debug_hud", true);
     }
 

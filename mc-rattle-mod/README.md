@@ -1,6 +1,6 @@
-# RattleCore 0.2.0
+# RattleCore 0.3.0
 
-RattleCore accelerates packed block and biome storage in Minecraft Java Edition 1.21.1. It can also copy a uniformly lit section without cloning its 2,048-byte light array. The mod adds no network messages or registry entries.
+RattleCore accelerates packed block and biome storage, chunk heightmap priming, bulk `FriendlyByteBuf` array codecs, and uniform light layer copies in Minecraft Java Edition 1.21.1. The mod adds no network messages or registry entries.
 
 ## Install
 
@@ -8,10 +8,16 @@ Use Java 21. Put one JAR from [dist](dist/) in the client or dedicated server's 
 
 | Loader | Release |
 | --- | --- |
-| Fabric Loader 0.16.9 or newer | [rattlecore-fabric-1.21.1-0.2.0.jar](dist/rattlecore-fabric-1.21.1-0.2.0.jar) |
-| NeoForge 21.1.80 or newer | [rattlecore-neoforge-1.21.1-0.2.0.jar](dist/rattlecore-neoforge-1.21.1-0.2.0.jar) |
+| Fabric Loader 0.16.9 or newer | [rattlecore-fabric-1.21.1-0.3.0.jar](dist/rattlecore-fabric-1.21.1-0.3.0.jar) |
+| NeoForge 21.1.80 or newer | [rattlecore-neoforge-1.21.1-0.3.0.jar](dist/rattlecore-neoforge-1.21.1-0.3.0.jar) |
 
-Fabric API is optional. On clients, press F3 to see the selected backend and the `unpack`, `count`, `copy` and `dlCompact` counters. Shutdown logs include the same statistics.
+Fabric API is optional. On clients, press F3 to see the selected backend and the `unpack`, `count`, `copy`, `dlCompact`, `hm`, and `wire` counters. Shutdown logs include the same statistics.
+
+## Changes in 0.3.0
+
+- `Heightmap.primeHeightmaps` scans non-air chunk sections top-down with a per-section opaque-mask LUT, using the Rattle PROVED `horizon_rattle_unpack_scan_u4_section_heights` kernel on Linux x86-64 and an AVX2 `vpshufb` + zero-plane fast-skip parity kernel on Windows/fallback (plus 1–8-bit generic native scan and zero-bit single-value fast path). Automatically yields to Lithium and C2ME heightmap mixins.
+- `FriendlyByteBuf` bulk `writeLongArray`, `readLongArray`, `writeVarIntArray`, and `readVarIntArray` (length >= 16) use native AVX2 `vpshufb` 64-bit byte-swapping and bulk Minecraft VarInt codecs across heap, direct `ByteBuffer`, and composite buffers, with optional `libhorizon_rattle_mc_wire.so` dispatch on Linux. All limit, overflow, and truncation paths preserve `readerIndex` and fall back to vanilla for exact exception parity.
+- `SimpleBitStorage.getAll(IntConsumer)` unpacks 1–8-bit storages (`size >= 64`) into a re-entrant-safe per-thread scratch buffer; nested `getAll` calls safely yield to vanilla without clobbering outer state.
 
 ## Changes in 0.2.0
 
@@ -23,7 +29,7 @@ Fabric API is optional. On clients, press F3 to see the selected backend and the
 
 ## Configuration
 
-The mod creates `config/rattlecore.properties` on first launch. Existing files keep their settings and default to `enable_data_layer_copy=true` if the key is missing. Restart after editing.
+The mod creates `config/rattlecore.properties` on first launch. Existing files keep their settings and default new flags to `true` if missing. Restart after editing.
 
 ```properties
 enabled=true
@@ -31,16 +37,18 @@ enable_bit_storage_unpack=true
 enable_paletted_count=true
 enable_paletted_copy_from=true
 enable_data_layer_copy=true
+enable_heightmap_prime=true
+enable_wire_codec=true
 enable_debug_hud=true
 ```
 
-`enabled=false` disables the storage and light hooks. The debug HUD has a separate switch. To preserve vanilla's materialized light array representation for a mod that checks it directly, set `enable_data_layer_copy=false`.
+`enabled=false` disables all acceleration hooks. The debug HUD has a separate switch.
 
 ## Native backends
 
 Both JARs contain the Windows x86-64 DLL and Linux x86-64 JNI library. The SIMD paths require AVX, AVX2, BMI1, BMI2, OSXSAVE and enabled XMM/YMM state. The Linux shim checks these before loading any Rattle libraries. A VM masking either BMI extension uses scalar C. If JNI cannot load, the hooks use their Java or vanilla paths.
 
-On Linux, the shim checks the exported `*_is_proved()` flag for each Rattle library. All five proved libraries are bundled under `common/src/main/resources/natives/linux-x86_64/`: `libhorizon_rattle_nibble.so`, `libhorizon_rattle_pack.so`, `libhorizon_rattle_unpack.so`, `libhorizon_rattle_light_closest.so`, and `libhorizon_rattle_mc_storage.so` (covering 4- and 8-bit histograms, byte equality and zero checks, and 1–16-bit pack/unpack). Proofs apply to the Rattle sources and generated C wrappers (`Axioms: none`). The JNI shim, C fallback implementations and Java integration are tested separately.
+On Linux, the shim checks the exported `*_is_proved()` flag for each Rattle library. All five proved libraries are bundled under `common/src/main/resources/natives/linux-x86_64/`: `libhorizon_rattle_nibble.so`, `libhorizon_rattle_pack.so`, `libhorizon_rattle_unpack.so` (including `scan_u4_section_heights`), `libhorizon_rattle_light_closest.so`, and `libhorizon_rattle_mc_storage.so`, with optional `libhorizon_rattle_mc_wire.so` dispatch when bundled. Proofs apply to the Rattle sources and generated C wrappers (`Axioms: none`). The JNI shim, C fallback implementations and Java integration are tested separately.
 
 ## Build and test
 
@@ -54,20 +62,27 @@ From this directory on Windows, run
 
 On Linux use `./gradlew` with the same tasks. The Gradle daemon uses Java 21's `COMPAT` encoding so the worker classpath also works on Windows hosts with GBK and Chinese checkout paths. Java sources are compiled as UTF-8.
 
-Take the release JARs from `fabric/build/libs/` and `neoforge/build/libs/`. The common suite checks native parity, nested palette operations, invalid IDs, the light copy callback, configuration defaults and both lighting-engine resource paths.
+Take the release JARs from `fabric/build/libs/` and `neoforge/build/libs/`.
 
 ## Windows microbenchmarks
 
-This sample used an Intel Core i9-13900K, Temurin 21.0.12.1 and the Windows AVX2 DLL. Each time is the median of seven batches of 10,000 calls after warm-up. The Java baseline is `RattleKernels`. The JNI measurements include the Java wrapper. Storage calls process 4,096 entries and the equality check scans a uniform layer.
+Sampled with JDK 21 and the Windows AVX2 DLL (median of 7 batches of 10,000 calls after warm-up; Java baseline is `RattleKernels`; JNI timings include the Java wrapper):
 
 | Operation | Java ns/call | JNI ns/call | Speedup |
 | --- | ---: | ---: | ---: |
-| Unpack 4-bit | 2,476.3 | 297.2 | 8.33× |
-| Unpack 5-bit | 2,948.7 | 473.3 | 6.23× |
-| Unpack 6-bit | 3,104.9 | 563.3 | 5.51× |
-| Unpack 8-bit | 3,377.8 | 401.2 | 8.42× |
-| Histogram 4-bit | 3,826.8 | 1,223.4 | 3.13× |
-| Histogram 8-bit | 4,176.7 | 1,059.6 | 3.94× |
-| All bytes equal, 2,048 B | 458.2 | 64.4 | 7.11× |
+| Unpack 4-bit (4,096 entries) | 1,373.2 | 211.8 | 6.48× |
+| Unpack 5-bit (4,096 entries) | 1,471.2 | 411.7 | 3.57× |
+| Unpack 6-bit (4,096 entries) | 1,547.5 | 344.7 | 4.49× |
+| Unpack 8-bit (4,096 entries) | 1,880.8 | 141.5 | 13.29× |
+| Histogram 4-bit (4,096 entries) | 1,712.5 | 876.8 | 1.95× |
+| Histogram 8-bit (4,096 entries) | 2,040.7 | 821.9 | 2.48× |
+| All bytes equal, 2,048 B | 224.6 | 48.4 | 4.64× |
+| Heightmap `scanU4` (4 maps, 4,096 blocks) | 2,830.9 | 879.7 | 3.22× |
+| Bulk `bswapLongsToBytes` (4,096 longs / 32 KB) | 5,875.3 | 518.7 | 11.33× |
+| Bulk `bswapBytesToLongs` (4,096 longs / 32 KB) | 5,459.7 | 519.9 | 10.50× |
+| Bulk `encodeVarInt` (4,096 ints, small) | 702.2 | 415.9 | 1.69× |
+| Bulk `decodeVarInt` (4,096 ints, small) | 867.9 | 244.9 | 3.54× |
+| Bulk `encodeVarInt` (4,096 ints, mixed) | 5,739.6 | 3,742.4 | 1.53× |
+| Bulk `decodeVarInt` (4,096 ints, mixed) | 11,628.6 | 4,544.0 | 2.56× |
 
 These kernel timings vary with CPU scheduling and load. Measure actual frame or tick times with your own world and mod set.

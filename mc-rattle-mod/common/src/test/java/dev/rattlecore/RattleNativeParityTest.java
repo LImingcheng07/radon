@@ -1,8 +1,12 @@
 package dev.rattlecore;
 
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.VarInt;
 import net.minecraft.world.level.chunk.DataLayer;
 import org.junit.jupiter.api.Test;
 
+import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Random;
@@ -287,6 +291,311 @@ class RattleNativeParityTest {
         benchmark("bytes_all_eq 2048B",
                 i -> RattleKernels.bytesAllEqReference(layers[i & 3], layers[i & 3][0]) ? 1 : 0,
                 i -> RattleNative.areBytesAllEqual(layers[i & 3], layers[i & 3][0]) ? 1 : 0);
+
+        // Heightmap section scan benchmark (4-bit realistic surface section, 4 heightmaps)
+        long[] hmWords = new long[256];
+        for (int y = 0; y < 8; y++) {
+            for (int w = 0; w < 16; w++) {
+                hmWords[y * 16 + w] = 0x1111111111111111L;
+            }
+        }
+        // Scatter some surface trees/blocks in upper half
+        for (int i = 128; i < 256; i++) {
+            hmWords[i] = (i % 7 == 0) ? 0x0020000030000000L : 0L;
+        }
+        byte[] hmLut = new byte[16];
+        hmLut[1] = 0x0F;
+        hmLut[2] = 0x05;
+        hmLut[3] = 0x0A;
+        byte[] remRef = new byte[256], remNat = new byte[256];
+        short[] hRef = new short[1792], hNat = new short[1792];
+        short[] lRef = new short[7], lNat = new short[7];
+        benchmark("heightmap scanU4 (4 maps)", i -> {
+            Arrays.fill(remRef, (byte) 0x0F);
+            Arrays.fill(lRef, 0, 4, (short) 256);
+            RattleKernels.scanU4SectionHeightsReference(hmWords, hmLut, 65, 4, remRef, hRef, lRef);
+            return hRef[i & 255];
+        }, i -> {
+            Arrays.fill(remNat, (byte) 0x0F);
+            Arrays.fill(lNat, 0, 4, (short) 256);
+            if (RattleNative.scanU4SectionHeights(hmWords, hmLut, 65, 4, remNat, hNat, lNat) != 0) fail();
+            return hNat[i & 255];
+        });
+
+        // Bulk bswap 4096 longs (32 KB)
+        long[] longsIn = rng.longs(4096).toArray();
+        long[] longsOutRef = new long[4096];
+        long[] longsOutNat = new long[4096];
+        byte[] bytesRef = new byte[4096 * 8];
+        byte[] bytesNat = new byte[4096 * 8];
+        benchmark("bswapLongsToBytes 4096L", i -> {
+            RattleKernels.bswapLongsToBytesReference(longsIn, 0, 4096, bytesRef, 0);
+            return bytesRef[i & 32767];
+        }, i -> {
+            if (RattleNative.bswapLongsToBytes(longsIn, 0, 4096, bytesNat, 0) != 0) fail();
+            return bytesNat[i & 32767];
+        });
+        benchmark("bswapBytesToLongs 4096L", i -> {
+            RattleKernels.bswapBytesToLongsReference(bytesNat, 0, longsOutRef, 0, 4096);
+            return (int) longsOutRef[i & 4095];
+        }, i -> {
+            if (RattleNative.bswapBytesToLongs(bytesNat, 0, longsOutNat, 0, 4096) != 0) fail();
+            return (int) longsOutNat[i & 4095];
+        });
+
+        // Bulk VarInt encode/decode 4096 ints (both 1-byte palette IDs and mixed 1..5 byte values)
+        int[] viSmall = rng.ints(4096, 0, 128).toArray();
+        int[] viMixed = new int[4096];
+        for (int i = 0; i < 4096; i++) {
+            viMixed[i] = switch (i & 3) {
+                case 0 -> rng.nextInt(128);
+                case 1 -> rng.nextInt(16384);
+                case 2 -> rng.nextInt(2_000_000);
+                default -> rng.nextInt();
+            };
+        }
+        byte[] encRef = new byte[4096 * 5];
+        byte[] encNat = new byte[4096 * 5];
+        int[] decRef = new int[4096];
+        int[] decNat = new int[4096];
+
+        int smallLen = RattleKernels.encodeVarIntSliceReference(viSmall, 0, 4096, encNat, 0, encNat.length);
+        benchmark("encodeVarInt 4096i (small)", i ->
+                RattleKernels.encodeVarIntSliceReference(viSmall, 0, 4096, encRef, 0, encRef.length),
+                i -> RattleNative.encodeVarIntSlice(viSmall, 0, 4096, encNat, 0, encNat.length));
+        benchmark("decodeVarInt 4096i (small)", i -> {
+            RattleKernels.decodeVarIntSliceReference(encNat, 0, smallLen, decRef, 0, 4096);
+            return decRef[i & 4095];
+        }, i -> {
+            if (RattleNative.decodeVarIntSlice(encNat, 0, smallLen, decNat, 0, 4096) != smallLen) fail();
+            return decNat[i & 4095];
+        });
+
+        int mixedLen = RattleKernels.encodeVarIntSliceReference(viMixed, 0, 4096, encNat, 0, encNat.length);
+        benchmark("encodeVarInt 4096i (mixed)", i ->
+                RattleKernels.encodeVarIntSliceReference(viMixed, 0, 4096, encRef, 0, encRef.length),
+                i -> RattleNative.encodeVarIntSlice(viMixed, 0, 4096, encNat, 0, encNat.length));
+        benchmark("decodeVarInt 4096i (mixed)", i -> {
+            RattleKernels.decodeVarIntSliceReference(encNat, 0, mixedLen, decRef, 0, 4096);
+            return decRef[i & 4095];
+        }, i -> {
+            if (RattleNative.decodeVarIntSlice(encNat, 0, mixedLen, decNat, 0, 4096) != mixedLen) fail();
+            return decNat[i & 4095];
+        });
+    }
+
+    @Test
+    void scanU4SectionHeightsBitExactParityAndEdgeCases() {
+        Random rng = new Random(0x524154544C4509L);
+        for (int count = 0; count <= 7; count++) {
+            for (int trial = 0; trial < 20; trial++) {
+                long[] words = rng.longs(256).toArray();
+                byte[] lut = new byte[16];
+                for (int p = 0; p < 16; p++) {
+                    // Occasionally set bits >= count (including bit 7) to test exact bitmask parity
+                    lut[p] = (trial % 5 == 0) ? (byte) rng.nextInt(256)
+                            : (byte) (rng.nextInt(1 << Math.max(count, 1)) & ((1 << count) - 1));
+                }
+                int base = switch (trial % 4) {
+                    case 0 -> 1;
+                    case 1 -> 65;
+                    case 2 -> 320;
+                    default -> 65520;
+                };
+                byte[] remRef = new byte[256];
+                short[] heightsRef = new short[1792];
+                short[] leftRef = new short[7];
+                byte initMask = (byte) ((1 << count) - 1);
+                for (int col = 0; col < 256; col++) {
+                    remRef[col] = (trial % 3 == 0) ? (byte) (rng.nextInt(256) & initMask) : initMask;
+                }
+                for (int m = 0; m < count; m++) {
+                    int remaining = 0;
+                    for (int col = 0; col < 256; col++) {
+                        if ((remRef[col] & (1 << m)) != 0) remaining++;
+                    }
+                    leftRef[m] = (short) remaining;
+                }
+                for (int i = 0; i < 1792; i++) {
+                    heightsRef[i] = (short) (rng.nextInt(1000));
+                }
+
+                byte[] remNat = remRef.clone();
+                short[] heightsNat = heightsRef.clone();
+                short[] leftNat = leftRef.clone();
+
+                int refRc = RattleKernels.scanU4SectionHeightsReference(words, lut, base, count, remRef, heightsRef, leftRef);
+                int natRc = RattleNative.scanU4SectionHeights(words, lut, base, count, remNat, heightsNat, leftNat);
+                assertEquals(refRc, natRc, "rc mismatch count=" + count + " trial=" + trial);
+                assertArrayEquals(remRef, remNat, "rem mismatch count=" + count + " trial=" + trial);
+                assertArrayEquals(heightsRef, heightsNat, "heights mismatch count=" + count + " trial=" + trial);
+                assertArrayEquals(leftRef, leftNat, "left mismatch count=" + count + " trial=" + trial);
+            }
+        }
+
+        // Error cases must return -1 and never mutate caller buffers
+        long[] words = new long[256];
+        Arrays.fill(words, 0x1111111111111111L);
+        byte[] lut = new byte[16];
+        lut[1] = 0x03;
+        byte[] rem = new byte[256];
+        Arrays.fill(rem, (byte) 0x03);
+        short[] heights = new short[1792];
+        Arrays.fill(heights, (short) 42);
+        short[] left = { 256, 0, 0, 0, 0, 0, 0 }; // map 1 has left=0 -> underflow!
+
+        byte[] remSnap = rem.clone();
+        short[] heightsSnap = heights.clone();
+        short[] leftSnap = left.clone();
+        assertEquals(-1, RattleNative.scanU4SectionHeights(words, lut, 1, 2, rem, heights, left));
+        assertArrayEquals(remSnap, rem);
+        assertArrayEquals(heightsSnap, heights);
+        assertArrayEquals(leftSnap, left);
+
+        // base > 65520 rejected when count > 0, accepted when count == 0
+        left[1] = 256;
+        assertEquals(-1, RattleNative.scanU4SectionHeights(words, lut, 65521, 2, rem, heights, left));
+        assertEquals(0, RattleNative.scanU4SectionHeights(words, lut, 65521, 0, rem, heights, left));
+    }
+
+    @Test
+    void scanBitsSectionHeightsParityAcross1To8Bits() {
+        Random rng = new Random(0x524154544C450AL);
+        for (int bits = 1; bits <= 8; bits++) {
+            int vpl = 64 / bits;
+            int wordLen = (4096 + vpl - 1) / vpl;
+            int lutLen = 1 << bits;
+            long[] words = rng.longs(wordLen).toArray();
+            byte[] lut = new byte[lutLen];
+            for (int p = 0; p < lutLen; p++) {
+                lut[p] = (byte) (rng.nextInt(8) == 0 ? rng.nextInt(1 << 5) : 0);
+            }
+
+            byte[] remRef = new byte[256];
+            Arrays.fill(remRef, (byte) 0x1F);
+            short[] heightsRef = new short[1792];
+            short[] leftRef = { 256, 256, 256, 256, 256, 0, 0 };
+
+            byte[] remNat = remRef.clone();
+            short[] heightsNat = heightsRef.clone();
+            short[] leftNat = leftRef.clone();
+
+            assertEquals(0, RattleKernels.scanBitsSectionHeightsReference(
+                    words, bits, vpl, lut, lutLen, 129, 5, remRef, heightsRef, leftRef));
+            assertEquals(0, RattleNative.scanBitsSectionHeights(
+                    words, bits, vpl, lut, lutLen, 129, 5, remNat, heightsNat, leftNat));
+            assertArrayEquals(remRef, remNat, "scanBits rem mismatch bits=" + bits);
+            assertArrayEquals(heightsRef, heightsNat, "scanBits heights mismatch bits=" + bits);
+            assertArrayEquals(leftRef, leftNat, "scanBits left mismatch bits=" + bits);
+        }
+    }
+
+    @Test
+    void bswapLongsArrayAndDirectBufferParity() {
+        Random rng = new Random(0x524154544C450BL);
+        int[] counts = { 0, 1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 256, 513, 4096 };
+        for (int count : counts) {
+            int srcOff = 3;
+            int byteOff = 5; // intentionally unaligned offset
+            long[] src = new long[srcOff + count + 2];
+            for (int i = 0; i < src.length; i++) src[i] = rng.nextLong();
+
+            byte[] refBytes = new byte[byteOff + count * 8 + 7];
+            byte[] natBytes = new byte[byteOff + count * 8 + 7];
+            Arrays.fill(refBytes, (byte) 0x5A);
+            Arrays.fill(natBytes, (byte) 0x5A);
+
+            assertEquals(0, RattleKernels.bswapLongsToBytesReference(src, srcOff, count, refBytes, byteOff));
+            assertEquals(0, RattleNative.bswapLongsToBytes(src, srcOff, count, natBytes, byteOff));
+            assertArrayEquals(refBytes, natBytes, "bswapLongsToBytes mismatch count=" + count);
+
+            // Direct ByteBuffer write & read with non-zero offset
+            ByteBuffer direct = ByteBuffer.allocateDirect(natBytes.length);
+            for (int i = 0; i < natBytes.length; i++) direct.put(i, (byte) 0x5A);
+            assertEquals(0, RattleNative.bswapLongsToDirectBytes(src, srcOff, count, direct, byteOff));
+            byte[] directCopy = new byte[natBytes.length];
+            direct.position(0);
+            direct.get(directCopy);
+            assertArrayEquals(refBytes, directCopy, "bswapLongsToDirectBytes mismatch count=" + count);
+
+            long[] outArr = new long[srcOff + count + 2];
+            long[] outDirect = new long[srcOff + count + 2];
+            Arrays.fill(outArr, -1L);
+            Arrays.fill(outDirect, -1L);
+            assertEquals(0, RattleNative.bswapBytesToLongs(natBytes, byteOff, outArr, srcOff, count));
+            assertEquals(0, RattleNative.bswapDirectBytesToLongs(direct, byteOff, outDirect, srcOff, count));
+            for (int i = 0; i < count; i++) {
+                assertEquals(src[srcOff + i], outArr[srcOff + i], "array roundtrip mismatch i=" + i);
+                assertEquals(src[srcOff + i], outDirect[srcOff + i], "direct roundtrip mismatch i=" + i);
+            }
+            assertEquals(-1L, outArr[srcOff - 1]);
+            assertEquals(-1L, outArr[srcOff + count]);
+        }
+    }
+
+    @Test
+    void varIntSliceEncodeDecodeParityAndEdgeCases() {
+        int[] boundaries = {
+                0, 1, 2, 63, 126, 127, 128, 129,
+                16383, 16384, 2097151, 2097152,
+                268435455, 268435456, Integer.MAX_VALUE,
+                -1, -2, -127, -128, -16384, Integer.MIN_VALUE
+        };
+        Random rng = new Random(0x524154544C450CL);
+        int[] mixed = new int[512];
+        System.arraycopy(boundaries, 0, mixed, 0, boundaries.length);
+        for (int i = boundaries.length; i < 256; i++) mixed[i] = rng.nextInt(128); // AVX2 1-byte run
+        for (int i = 256; i < mixed.length; i++) mixed[i] = rng.nextInt();
+
+        // Compare against vanilla Minecraft VarInt.write & VarInt.read
+        ByteBuf vanillaBuf = Unpooled.buffer(mixed.length * 5);
+        for (int v : mixed) VarInt.write(vanillaBuf, v);
+        byte[] vanillaBytes = new byte[vanillaBuf.readableBytes()];
+        vanillaBuf.readBytes(vanillaBytes);
+        vanillaBuf.release();
+
+        int off = 3;
+        byte[] natBytes = new byte[off + mixed.length * 5 + 4];
+        int written = RattleNative.encodeVarIntSlice(mixed, 0, mixed.length, natBytes, off, natBytes.length - off);
+        assertEquals(vanillaBytes.length, written);
+        assertArrayEquals(vanillaBytes, Arrays.copyOfRange(natBytes, off, off + written));
+
+        int[] decoded = new int[mixed.length + 2];
+        Arrays.fill(decoded, 0xCAFEBABE);
+        int consumed = RattleNative.decodeVarIntSlice(natBytes, off, written, decoded, 1, mixed.length);
+        assertEquals(written, consumed);
+        assertArrayEquals(mixed, Arrays.copyOfRange(decoded, 1, 1 + mixed.length));
+        assertEquals(0xCAFEBABE, decoded[0]);
+        assertEquals(0xCAFEBABE, decoded[mixed.length + 1]);
+
+        // Direct ByteBuffer parity
+        ByteBuffer direct = ByteBuffer.allocateDirect(natBytes.length);
+        int directWritten = RattleNative.encodeVarIntSliceDirect(mixed, 0, mixed.length, direct, off, natBytes.length - off);
+        assertEquals(written, directWritten);
+        int[] directDecoded = new int[mixed.length];
+        int directConsumed = RattleNative.decodeVarIntSliceDirect(direct, off, directWritten, directDecoded, 0, mixed.length);
+        assertEquals(directWritten, directConsumed);
+        assertArrayEquals(mixed, directDecoded);
+
+        // 6-byte VarInt overflow must return -1
+        byte[] sixByteOverflow = { (byte) 0x80, (byte) 0x80, (byte) 0x80, (byte) 0x80, (byte) 0x80, 0x01 };
+        int[] out1 = new int[1];
+        assertEquals(-1, RattleNative.decodeVarIntSlice(sixByteOverflow, 0, sixByteOverflow.length, out1, 0, 1));
+
+        // Truncated VarInt must return -1
+        byte[] truncated = { (byte) 0x81, (byte) 0x82 };
+        assertEquals(-1, RattleNative.decodeVarIntSlice(truncated, 0, truncated.length, out1, 0, 1));
+
+        // 5th byte with high bits (0x7F) matches vanilla VarInt.read (discards bits 4..6)
+        byte[] nonCanonical5 = { (byte) 0x81, (byte) 0x82, (byte) 0x83, (byte) 0x84, 0x7F };
+        ByteBuf nb = Unpooled.wrappedBuffer(nonCanonical5);
+        int vanillaVal = VarInt.read(nb);
+        assertEquals(5, RattleNative.decodeVarIntSlice(nonCanonical5, 0, 5, out1, 0, 1));
+        assertEquals(vanillaVal, out1[0]);
+
+        // Insufficient dst capacity on encode returns -1
+        byte[] tiny = new byte[2];
+        assertEquals(-1, RattleNative.encodeVarIntSlice(new int[] { -1 }, 0, 1, tiny, 0, 2));
     }
 
     // Diagnostic only. Alternate order, consume results and report medians without timing assertions.

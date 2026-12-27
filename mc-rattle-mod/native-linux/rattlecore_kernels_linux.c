@@ -25,6 +25,17 @@
 typedef struct { uint32_t status; size_t value_len; } rl_status_len_t;
 typedef struct { uint32_t status; uint32_t value; } rl_status_u32_t;
 typedef struct { uint32_t status; uint64_t a; uint64_t b; uint64_t c; uint64_t d; } rl_closest4_t;
+typedef struct {
+    uint32_t status;
+    size_t value_rem_len;
+    size_t value_heights_len;
+    size_t value_left_len;
+} rl_scan_section_heights_t;
+typedef struct {
+    uint32_t status;
+    size_t value_values_len;
+    size_t value_consumed;
+} rl_decode_varint_t;
 
 typedef bool (*fn_is_proved_t)(void);
 typedef rl_status_len_t (*fn_merge_layers_t)(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t);
@@ -42,11 +53,18 @@ typedef rl_closest4_t   (*fn_closest4_t)(const uint32_t *, size_t, const uint32_
 
 typedef rl_status_len_t (*fn_unpack_u4_u32_t)(const uint64_t *, size_t, size_t, uint32_t *, size_t);
 typedef rl_status_len_t (*fn_unpack_u8_u32_t)(const uint64_t *, size_t, size_t, uint32_t *, size_t);
+typedef rl_scan_section_heights_t (*fn_scan_u4_section_heights_t)(
+        const uint64_t *, size_t, const uint8_t *, size_t, uint16_t, size_t,
+        const uint8_t *, size_t, const uint16_t *, size_t, const uint16_t *, size_t,
+        uint8_t *, size_t, uint16_t *, size_t, uint16_t *, size_t);
 typedef rl_status_len_t (*fn_hist_t)(const uint64_t *, size_t, size_t, uint32_t *, size_t);
 typedef bool (*fn_bytes_zero_t)(const uint8_t *, size_t);
 typedef bool (*fn_bytes_eq_t)(const uint8_t *, size_t, uint8_t);
 typedef rl_status_len_t (*fn_unpack_bits_t)(const uint64_t *, size_t, uint32_t, size_t, size_t, uint32_t *, size_t);
 typedef rl_status_len_t (*fn_pack_bits_t)(const uint32_t *, size_t, uint32_t, size_t, uint64_t *, size_t);
+typedef rl_status_len_t (*fn_bswap_u64_slice_t)(const uint64_t *, size_t, uint64_t *, size_t);
+typedef rl_status_len_t (*fn_encode_varint_slice_t)(const uint32_t *, size_t, uint8_t *, size_t);
+typedef rl_decode_varint_t (*fn_decode_varint_slice_t)(const uint8_t *, size_t, size_t, uint32_t *, size_t);
 
 static pthread_once_t g_init_once = PTHREAD_ONCE_INIT;
 static int32_t g_avx2 = 0;
@@ -64,12 +82,16 @@ static fn_horiz_sq12_t    g_rl_horiz_sq12 = NULL;
 static fn_closest4_t      g_rl_closest4 = NULL;
 static fn_unpack_u4_u32_t g_rl_unpack_u4 = NULL;
 static fn_unpack_u8_u32_t g_rl_unpack_u8 = NULL;
+static fn_scan_u4_section_heights_t g_rl_scan_u4_section_heights = NULL;
 static fn_hist_t          g_rl_hist_u4 = NULL;
 static fn_hist_t          g_rl_hist_u8 = NULL;
 static fn_bytes_zero_t    g_rl_bytes_all_zero = NULL;
 static fn_bytes_eq_t      g_rl_bytes_all_eq = NULL;
 static fn_unpack_bits_t   g_rl_unpack_bits = NULL;
 static fn_pack_bits_t     g_rl_pack_bits = NULL;
+static fn_bswap_u64_slice_t g_rl_bswap_u64_slice = NULL;
+static fn_encode_varint_slice_t g_rl_encode_varint_slice = NULL;
+static fn_decode_varint_slice_t g_rl_decode_varint_slice = NULL;
 
 static uint64_t rc_xgetbv0(void) {
     uint32_t eax = 0, edx = 0;
@@ -153,7 +175,9 @@ static void init_linux_backend(void) {
     if (h_unpack) {
         g_rl_unpack_u4 = (fn_unpack_u4_u32_t)dlsym(h_unpack, "horizon_rattle_unpack_unpack_u4_to_u32");
         g_rl_unpack_u8 = (fn_unpack_u8_u32_t)dlsym(h_unpack, "horizon_rattle_unpack_unpack_u8_to_u32");
-        if (g_rl_unpack_u4) loaded_any = 1;
+        g_rl_scan_u4_section_heights = (fn_scan_u4_section_heights_t)dlsym(
+                h_unpack, "horizon_rattle_unpack_scan_u4_section_heights");
+        if (g_rl_unpack_u4 || g_rl_scan_u4_section_heights) loaded_any = 1;
     }
 
     void *h_storage = open_sibling(dir, "libhorizon_rattle_mc_storage.so", "horizon_rattle_mc_storage_is_proved");
@@ -166,6 +190,14 @@ static void init_linux_backend(void) {
         g_rl_pack_bits = (fn_pack_bits_t)dlsym(h_storage, "horizon_rattle_mc_storage_pack_u32_to_bits");
         if (g_rl_hist_u4 || g_rl_hist_u8 || g_rl_bytes_all_zero || g_rl_bytes_all_eq ||
             g_rl_unpack_bits || g_rl_pack_bits) loaded_any = 1;
+    }
+
+    void *h_wire = open_sibling(dir, "libhorizon_rattle_mc_wire.so", "horizon_rattle_mc_wire_is_proved");
+    if (h_wire) {
+        g_rl_bswap_u64_slice = (fn_bswap_u64_slice_t)dlsym(h_wire, "horizon_rattle_mc_wire_bswap_u64_slice");
+        g_rl_encode_varint_slice = (fn_encode_varint_slice_t)dlsym(h_wire, "horizon_rattle_mc_wire_encode_varint_slice");
+        g_rl_decode_varint_slice = (fn_decode_varint_slice_t)dlsym(h_wire, "horizon_rattle_mc_wire_decode_varint_slice");
+        if (g_rl_bswap_u64_slice || g_rl_encode_varint_slice || g_rl_decode_varint_slice) loaded_any = 1;
     }
 
     g_rattle_active = loaded_any;
@@ -623,4 +655,147 @@ int32_t rc_closest4_12_i32(const uint32_t *ys, const uint32_t *hs, uint32_t y, u
     }
     memcpy(out4, best, sizeof(best));
     return 0;
+}
+
+/* ---- Heightmap priming kernels (Rattle PROVED scan_u4_section_heights + AVX2/scalar fallback) ---- */
+
+int32_t rc_scan_u4_section_heights(
+        const uint64_t *words, size_t words_len,
+        const uint8_t *lut, size_t lut_len,
+        uint16_t base, size_t count,
+        uint8_t *rem, size_t rem_len,
+        uint16_t *heights, size_t heights_len,
+        uint16_t *left, size_t left_len) {
+    if (!words || !lut || !rem || !heights || !left) return -1;
+    if (words_len != 256 || lut_len != 16 || count > 7 ||
+        rem_len != 256 || heights_len != 1792 || left_len != 7) {
+        return -1;
+    }
+    if (count == 0) return 0;
+    if (base > 65520) return -1;
+
+    ensure_init();
+    if (g_rl_scan_u4_section_heights) {
+        uint8_t out_rem[256];
+        uint16_t out_heights[1792];
+        uint16_t out_left[7];
+        rl_scan_section_heights_t r = g_rl_scan_u4_section_heights(
+                words, words_len, lut, lut_len, base, count,
+                rem, rem_len, heights, heights_len, left, left_len,
+                out_rem, 256, out_heights, 1792, out_left, 7);
+        if (r.status == 0 && r.value_rem_len == 256 &&
+            r.value_heights_len == 1792 && r.value_left_len == 7) {
+            memcpy(rem, out_rem, sizeof(out_rem));
+            memcpy(heights, out_heights, sizeof(out_heights));
+            memcpy(left, out_left, sizeof(out_left));
+            return 0;
+        }
+        if (r.status == 1) {
+            return -1;
+        }
+    }
+
+    if (g_avx2) {
+        return scan_u4_section_heights_avx2(words, lut, base, count, rem, heights, left);
+    }
+    return scan_u4_section_heights_scalar(words, lut, base, count, rem, heights, left);
+}
+
+int32_t rc_scan_bits_section_heights(
+        const uint64_t *words, size_t words_len,
+        int32_t bits, int32_t values_per_long,
+        const uint8_t *lut, size_t lut_len,
+        uint16_t base, size_t count,
+        uint8_t *rem, size_t rem_len,
+        uint16_t *heights, size_t heights_len,
+        uint16_t *left, size_t left_len) {
+    if (!words || !lut || !rem || !heights || !left) return -1;
+    if (bits < 1 || bits > 8 || values_per_long != 64 / bits) return -1;
+    if (lut_len != ((size_t)1u << bits) || count > 7 ||
+        rem_len != 256 || heights_len != 1792 || left_len != 7) {
+        return -1;
+    }
+    size_t vpl = (size_t)values_per_long;
+    size_t needed = (4096 + vpl - 1) / vpl;
+    if (words_len < needed) return -1;
+    if (count == 0) return 0;
+    if (base > 65520) return -1;
+
+    if (bits == 4 && words_len == 256) {
+        return rc_scan_u4_section_heights(words, words_len, lut, lut_len, base, count,
+                                          rem, rem_len, heights, heights_len, left, left_len);
+    }
+    if (bits == 8) {
+        return scan_u8_section_heights((const uint8_t *)words, lut, base, count, rem, heights, left);
+    }
+    int32_t unpacked[4096];
+    if (rc_unpack_generic_to_i32(words, words_len, bits, values_per_long, unpacked, 4096) != 0) {
+        return -1;
+    }
+    return scan_unpacked_section_heights(unpacked, lut, base, count, rem, heights, left);
+}
+
+/* ---- Bulk Minecraft Wire Codec kernels ---- */
+
+int32_t rc_bswap_longs_to_bytes(const uint64_t *src, size_t count, uint8_t *dst) {
+    if (count == 0) return 0;
+    if (!src || !dst) return -1;
+    ensure_init();
+    if (g_rl_bswap_u64_slice && (((uintptr_t)dst & 7u) == 0)) {
+        rl_status_len_t r = g_rl_bswap_u64_slice(src, count, (uint64_t *)dst, count);
+        if (r.status == 0 && r.value_len == count) return 0;
+    }
+    if (g_avx2) {
+        bswap64_bytes_avx2((const uint8_t *)src, dst, count);
+    } else {
+        bswap64_bytes_scalar((const uint8_t *)src, dst, count);
+    }
+    return 0;
+}
+
+int32_t rc_bswap_bytes_to_longs(const uint8_t *src, size_t count, uint64_t *dst) {
+    if (count == 0) return 0;
+    if (!src || !dst) return -1;
+    ensure_init();
+    if (g_rl_bswap_u64_slice && (((uintptr_t)src & 7u) == 0)) {
+        rl_status_len_t r = g_rl_bswap_u64_slice((const uint64_t *)src, count, dst, count);
+        if (r.status == 0 && r.value_len == count) return 0;
+    }
+    if (g_avx2) {
+        bswap64_bytes_avx2(src, (uint8_t *)dst, count);
+    } else {
+        bswap64_bytes_scalar(src, (uint8_t *)dst, count);
+    }
+    return 0;
+}
+
+int64_t rc_encode_varint_slice(const int32_t *src, size_t count, uint8_t *dst, size_t dst_cap) {
+    if (count == 0) return 0;
+    if (!src || !dst || dst_cap < count) return -1;
+    ensure_init();
+    if (g_rl_encode_varint_slice) {
+        rl_status_len_t r = g_rl_encode_varint_slice((const uint32_t *)src, count, dst, dst_cap);
+        if (r.status == 0 && r.value_len <= dst_cap) return (int64_t)r.value_len;
+        if (r.status == 3) return -1;
+    }
+    if (g_avx2) {
+        return encode_varint_slice_avx2(src, count, dst, dst_cap);
+    }
+    return encode_varint_slice_scalar(src, count, dst, dst_cap);
+}
+
+int64_t rc_decode_varint_slice(const uint8_t *src, size_t src_len, int32_t *dst, size_t count) {
+    if (count == 0) return 0;
+    if (!src || !dst || src_len < count) return -1;
+    ensure_init();
+    if (g_rl_decode_varint_slice) {
+        rl_decode_varint_t r = g_rl_decode_varint_slice(src, src_len, count, (uint32_t *)dst, count);
+        if (r.status == 0 && r.value_values_len == count && r.value_consumed <= src_len) {
+            return (int64_t)r.value_consumed;
+        }
+    }
+    if (g_avx2) {
+        return decode_varint_slice_avx2(src, src_len, dst, count);
+    }
+    return decode_varint_slice_scalar(src, src_len, dst, count);
 }

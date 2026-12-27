@@ -8,7 +8,11 @@
     "SimpleBitStorageMixin",
     "PalettedContainerMixin",
     "PalettedContainerDataMixin",
-    "DataLayerMixin"
+    "DataLayerMixin",
+    "HeightmapAccessor",
+    "PalettedContainerAccessor",
+    "HeightmapMixin",
+    "FriendlyByteBufMixin"
   ],
   "client": [
     "DebugScreenOverlayMixin"

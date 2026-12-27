@@ -87,6 +87,45 @@ int32_t rc_horizontal_sq_12_i32(const uint32_t *xs, const uint32_t *zs, uint32_t
 /* Computes top 4 closest keys ((dist << 4) | idx) among 12 candidates. */
 int32_t rc_closest4_12_i32(const uint32_t *ys, const uint32_t *hs, uint32_t y, uint64_t *out4);
 
+/* ---- Heightmap priming kernels (rattle-unpack::scan_u4_section_heights spec) ---- */
+
+/* Scans a 4-bit 16x16x16 chunk section top-down (Y=15..0) across up to 7 heightmaps.
+ * Matches rattle-unpack::scan_u4_section_heights bit-for-bit. Never modifies caller
+ * buffers on error/underflow (returns -1). */
+int32_t rc_scan_u4_section_heights(
+        const uint64_t *words, size_t words_len,
+        const uint8_t *lut, size_t lut_len,
+        uint16_t base, size_t count,
+        uint8_t *rem, size_t rem_len,
+        uint16_t *heights, size_t heights_len,
+        uint16_t *left, size_t left_len);
+
+/* Scans a 1..8-bit SimpleBitStorage 16x16x16 chunk section top-down (Y=15..0). */
+int32_t rc_scan_bits_section_heights(
+        const uint64_t *words, size_t words_len,
+        int32_t bits, int32_t values_per_long,
+        const uint8_t *lut, size_t lut_len,
+        uint16_t base, size_t count,
+        uint8_t *rem, size_t rem_len,
+        uint16_t *heights, size_t heights_len,
+        uint16_t *left, size_t left_len);
+
+/* ---- Bulk Minecraft Wire Codec kernels (FriendlyByteBuf long[] and VarInt[]) ---- */
+
+/* Byte-swaps count host u64 words into count*8 big-endian wire bytes. Returns 0 on success. */
+int32_t rc_bswap_longs_to_bytes(const uint64_t *src, size_t count, uint8_t *dst);
+
+/* Byte-swaps count*8 big-endian wire bytes into count host u64 words. Returns 0 on success. */
+int32_t rc_bswap_bytes_to_longs(const uint8_t *src, size_t count, uint64_t *dst);
+
+/* Encodes count 32-bit ints as Minecraft VarInts into dst[0..dst_cap).
+ * Returns total bytes written (>= 0) on success, or -1 on invalid args / insufficient dst_cap. */
+int64_t rc_encode_varint_slice(const int32_t *src, size_t count, uint8_t *dst, size_t dst_cap);
+
+/* Decodes count Minecraft VarInts from src[0..src_len) into dst[0..count).
+ * Returns total bytes consumed (>= 0) on success, or -1 on truncated input / >5-byte overflow. */
+int64_t rc_decode_varint_slice(const uint8_t *src, size_t src_len, int32_t *dst, size_t count);
+
 #ifdef __cplusplus
 }
 #endif

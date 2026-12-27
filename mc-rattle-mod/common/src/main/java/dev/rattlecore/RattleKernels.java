@@ -203,4 +203,197 @@ public final class RattleKernels {
         System.arraycopy(best, 0, out4, 0, 4);
         return 0;
     }
+
+    /** Pure-Java oracle matching rattle-unpack::scan_u4_section_heights bit-for-bit. */
+    public static int scanU4SectionHeightsReference(
+            long[] words, byte[] lut, int base, int count,
+            byte[] rem, short[] heights, short[] left) {
+        if (words == null || lut == null || rem == null || heights == null || left == null) return -1;
+        if (words.length != 256 || lut.length != 16 || count < 0 || count > 7
+                || rem.length != 256 || heights.length != 1792 || left.length != 7) {
+            return -1;
+        }
+        if (count == 0) return 0;
+        if (base < 0 || base > 65520) return -1;
+
+        byte[] tmpRem = rem.clone();
+        short[] tmpHeights = heights.clone();
+        short[] tmpLeft = left.clone();
+
+        for (int y = 15; y >= 0; y--) {
+            short height = (short) (base + y);
+            boolean any = false;
+            int planeBase = y * 16;
+            for (int col = 0; col < 256; col++) {
+                int idx = (int) ((words[planeBase + (col >>> 4)] >>> ((col & 15) * 4)) & 0xFL);
+                int h = (lut[idx] & 0xFF) & (tmpRem[col] & 0xFF);
+                if (h != 0) {
+                    any = true;
+                    tmpRem[col] = (byte) ((tmpRem[col] & 0xFF) ^ h);
+                    for (int m = 0; m < count; m++) {
+                        if ((h & (1 << m)) != 0) {
+                            int remLeft = tmpLeft[m] & 0xFFFF;
+                            if (remLeft == 0) {
+                                return -1;
+                            }
+                            tmpHeights[m * 256 + col] = height;
+                            tmpLeft[m] = (short) (remLeft - 1);
+                        }
+                    }
+                }
+            }
+            if (any) {
+                boolean done = true;
+                for (int m = 0; m < count; m++) {
+                    if (tmpLeft[m] != 0) {
+                        done = false;
+                        break;
+                    }
+                }
+                if (done) break;
+            }
+        }
+
+        System.arraycopy(tmpRem, 0, rem, 0, 256);
+        System.arraycopy(tmpHeights, 0, heights, 0, 1792);
+        System.arraycopy(tmpLeft, 0, left, 0, 7);
+        return 0;
+    }
+
+    /** Pure-Java oracle for 1..8-bit SimpleBitStorage section top-down heightmap scan. */
+    public static int scanBitsSectionHeightsReference(
+            long[] words, int bits, int valuesPerLong, byte[] lut, int lutLen, int base, int count,
+            byte[] rem, short[] heights, short[] left) {
+        if (words == null || lut == null || rem == null || heights == null || left == null) return -1;
+        if (bits < 1 || bits > 8 || valuesPerLong != 64 / bits) return -1;
+        int expectedLut = 1 << bits;
+        if (lutLen != expectedLut || lut.length < lutLen || count < 0 || count > 7
+                || rem.length != 256 || heights.length != 1792 || left.length != 7) {
+            return -1;
+        }
+        int needed = (4096 + valuesPerLong - 1) / valuesPerLong;
+        if (words.length < needed) return -1;
+        if (count == 0) return 0;
+        if (base < 0 || base > 65520) return -1;
+
+        int[] unpacked = new int[4096];
+        if (unpackGenericReference(words, bits, valuesPerLong, unpacked, 4096) != 0) {
+            return -1;
+        }
+
+        byte[] tmpRem = rem.clone();
+        short[] tmpHeights = heights.clone();
+        short[] tmpLeft = left.clone();
+
+        for (int y = 15; y >= 0; y--) {
+            short height = (short) (base + y);
+            boolean any = false;
+            int planeBase = y * 256;
+            for (int col = 0; col < 256; col++) {
+                int r = tmpRem[col] & 0xFF;
+                if (r == 0) continue;
+                int h = (lut[unpacked[planeBase + col]] & 0xFF) & r;
+                if (h != 0) {
+                    any = true;
+                    tmpRem[col] = (byte) (r ^ h);
+                    for (int m = 0; m < count; m++) {
+                        if ((h & (1 << m)) != 0) {
+                            int remLeft = tmpLeft[m] & 0xFFFF;
+                            if (remLeft == 0) {
+                                return -1;
+                            }
+                            tmpHeights[m * 256 + col] = height;
+                            tmpLeft[m] = (short) (remLeft - 1);
+                        }
+                    }
+                }
+            }
+            if (any) {
+                boolean done = true;
+                for (int m = 0; m < count; m++) {
+                    if (tmpLeft[m] != 0) {
+                        done = false;
+                        break;
+                    }
+                }
+                if (done) break;
+            }
+        }
+
+        System.arraycopy(tmpRem, 0, rem, 0, 256);
+        System.arraycopy(tmpHeights, 0, heights, 0, 1792);
+        System.arraycopy(tmpLeft, 0, left, 0, 7);
+        return 0;
+    }
+
+    public static int bswapLongsToBytesReference(long[] src, int srcOff, int count, byte[] dst, int dstOff) {
+        if (src == null || dst == null || srcOff < 0 || count < 0 || dstOff < 0) return -1;
+        if ((long) srcOff + count > src.length || (long) dstOff + (long) count * 8L > dst.length) return -1;
+        for (int i = 0; i < count; i++) {
+            long v = src[srcOff + i];
+            int p = dstOff + i * 8;
+            dst[p + 0] = (byte) (v >>> 56);
+            dst[p + 1] = (byte) (v >>> 48);
+            dst[p + 2] = (byte) (v >>> 40);
+            dst[p + 3] = (byte) (v >>> 32);
+            dst[p + 4] = (byte) (v >>> 24);
+            dst[p + 5] = (byte) (v >>> 16);
+            dst[p + 6] = (byte) (v >>> 8);
+            dst[p + 7] = (byte) v;
+        }
+        return 0;
+    }
+
+    public static int bswapBytesToLongsReference(byte[] src, int srcOff, long[] dst, int dstOff, int count) {
+        if (src == null || dst == null || srcOff < 0 || dstOff < 0 || count < 0) return -1;
+        if ((long) srcOff + (long) count * 8L > src.length || (long) dstOff + count > dst.length) return -1;
+        for (int i = 0; i < count; i++) {
+            int p = srcOff + i * 8;
+            dst[dstOff + i] = ((long) (src[p + 0] & 0xFF) << 56)
+                    | ((long) (src[p + 1] & 0xFF) << 48)
+                    | ((long) (src[p + 2] & 0xFF) << 40)
+                    | ((long) (src[p + 3] & 0xFF) << 32)
+                    | ((long) (src[p + 4] & 0xFF) << 24)
+                    | ((long) (src[p + 5] & 0xFF) << 16)
+                    | ((long) (src[p + 6] & 0xFF) << 8)
+                    | ((long) (src[p + 7] & 0xFF));
+        }
+        return 0;
+    }
+
+    public static int encodeVarIntSliceReference(int[] src, int srcOff, int count, byte[] dst, int dstOff, int dstLen) {
+        if (src == null || dst == null || srcOff < 0 || count < 0 || dstOff < 0 || dstLen < 0) return -1;
+        if ((long) srcOff + count > src.length || (long) dstOff + dstLen > dst.length) return -1;
+        int pos = 0;
+        for (int i = 0; i < count; i++) {
+            int v = src[srcOff + i];
+            while ((v & ~0x7F) != 0) {
+                if (pos >= dstLen) return -1;
+                dst[dstOff + pos++] = (byte) ((v & 0x7F) | 0x80);
+                v >>>= 7;
+            }
+            if (pos >= dstLen) return -1;
+            dst[dstOff + pos++] = (byte) v;
+        }
+        return pos;
+    }
+
+    public static int decodeVarIntSliceReference(byte[] src, int srcOff, int srcLen, int[] dst, int dstOff, int count) {
+        if (src == null || dst == null || srcOff < 0 || srcLen < 0 || dstOff < 0 || count < 0) return -1;
+        if ((long) srcOff + srcLen > src.length || (long) dstOff + count > dst.length) return -1;
+        int pos = 0;
+        for (int i = 0; i < count; i++) {
+            int val = 0;
+            int bytes = 0;
+            byte b;
+            do {
+                if (pos >= srcLen) return -1;
+                b = src[srcOff + pos++];
+                val |= (b & 0x7F) << (bytes++ * 7);
+                if (bytes > 5) return -1;
+            } while ((b & 0x80) != 0);
+            dst[dstOff + i] = val;
+        }
+        return pos;
+    }
 }

@@ -2,6 +2,7 @@ package dev.rattlecore;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -37,6 +38,8 @@ public final class RattleNative {
     public static final AtomicLong STAT_DATALAYER_ZERO_CALLS = new AtomicLong();
     public static final AtomicLong STAT_DATALAYER_COMPACT_CALLS = new AtomicLong();
     public static final AtomicLong STAT_NIBBLE_MERGE_CALLS = new AtomicLong();
+    public static final AtomicLong STAT_HEIGHTMAP_SECTIONS = new AtomicLong();
+    public static final AtomicLong STAT_WIRE_OPS = new AtomicLong();
 
     private RattleNative() {
     }
@@ -140,6 +143,7 @@ public final class RattleNative {
                     "libhorizon_rattle_unpack.so",
                     "libhorizon_rattle_light_closest.so",
                     "libhorizon_rattle_mc_storage.so",
+                    "libhorizon_rattle_mc_wire.so",
                     "libhorizon_rattle_java_props.so"
             };
             for (String dep : deps) {
@@ -281,6 +285,79 @@ public final class RattleNative {
         return RattleKernels.closest4Reference(xs12, ys12, zs12, x, y, z, out4);
     }
 
+    public static int scanU4SectionHeights(long[] words, byte[] lut, int base, int count,
+                                           byte[] rem, short[] heights, short[] left) {
+        if (isAvailable()) {
+            return nativeScanU4SectionHeights(words, lut, base, count, rem, heights, left);
+        }
+        return RattleKernels.scanU4SectionHeightsReference(words, lut, base, count, rem, heights, left);
+    }
+
+    public static int scanBitsSectionHeights(long[] words, int bits, int valuesPerLong,
+                                             byte[] lut, int lutLen, int base, int count,
+                                             byte[] rem, short[] heights, short[] left) {
+        if (isAvailable()) {
+            return nativeScanBitsSectionHeights(words, bits, valuesPerLong, lut, lutLen, base, count, rem, heights, left);
+        }
+        return RattleKernels.scanBitsSectionHeightsReference(words, bits, valuesPerLong, lut, lutLen, base, count, rem, heights, left);
+    }
+
+    public static int bswapLongsToBytes(long[] src, int srcOff, int count, byte[] dst, int dstOff) {
+        if (isAvailable()) {
+            return nativeBswapLongsToBytes(src, srcOff, count, dst, dstOff);
+        }
+        return RattleKernels.bswapLongsToBytesReference(src, srcOff, count, dst, dstOff);
+    }
+
+    public static int bswapLongsToDirectBytes(long[] src, int srcOff, int count, ByteBuffer dst, int dstOff) {
+        if (isAvailable() && dst != null && dst.isDirect()) {
+            return nativeBswapLongsToDirectBytes(src, srcOff, count, dst, dstOff);
+        }
+        return -1;
+    }
+
+    public static int bswapBytesToLongs(byte[] src, int srcOff, long[] dst, int dstOff, int count) {
+        if (isAvailable()) {
+            return nativeBswapBytesToLongs(src, srcOff, dst, dstOff, count);
+        }
+        return RattleKernels.bswapBytesToLongsReference(src, srcOff, dst, dstOff, count);
+    }
+
+    public static int bswapDirectBytesToLongs(ByteBuffer src, int srcOff, long[] dst, int dstOff, int count) {
+        if (isAvailable() && src != null && src.isDirect()) {
+            return nativeBswapDirectBytesToLongs(src, srcOff, dst, dstOff, count);
+        }
+        return -1;
+    }
+
+    public static int encodeVarIntSlice(int[] src, int srcOff, int count, byte[] dst, int dstOff, int dstLen) {
+        if (isAvailable()) {
+            return nativeEncodeVarIntSlice(src, srcOff, count, dst, dstOff, dstLen);
+        }
+        return RattleKernels.encodeVarIntSliceReference(src, srcOff, count, dst, dstOff, dstLen);
+    }
+
+    public static int encodeVarIntSliceDirect(int[] src, int srcOff, int count, ByteBuffer dst, int dstOff, int dstLen) {
+        if (isAvailable() && dst != null && dst.isDirect()) {
+            return nativeEncodeVarIntSliceDirect(src, srcOff, count, dst, dstOff, dstLen);
+        }
+        return -1;
+    }
+
+    public static int decodeVarIntSlice(byte[] src, int srcOff, int srcLen, int[] dst, int dstOff, int count) {
+        if (isAvailable()) {
+            return nativeDecodeVarIntSlice(src, srcOff, srcLen, dst, dstOff, count);
+        }
+        return RattleKernels.decodeVarIntSliceReference(src, srcOff, srcLen, dst, dstOff, count);
+    }
+
+    public static int decodeVarIntSliceDirect(ByteBuffer src, int srcOff, int srcLen, int[] dst, int dstOff, int count) {
+        if (isAvailable() && src != null && src.isDirect()) {
+            return nativeDecodeVarIntSliceDirect(src, srcOff, srcLen, dst, dstOff, count);
+        }
+        return -1;
+    }
+
     /* ---- Native JNI declarations ---- */
 
     private static native int nativeBackendId();
@@ -298,4 +375,17 @@ public final class RattleNative {
     private static native boolean nativeBytesAllEq(byte[] data, byte target);
     private static native int nativeOrByteSlice(byte[] xs, byte mask, byte[] out);
     private static native int nativeClosest4(int[] xs, int[] ys, int[] zs, int x, int y, int z, long[] out4);
+    private static native int nativeScanU4SectionHeights(long[] words, byte[] lut, int base, int count,
+                                                         byte[] rem, short[] heights, short[] left);
+    private static native int nativeScanBitsSectionHeights(long[] words, int bits, int valuesPerLong,
+                                                           byte[] lut, int lutLen, int base, int count,
+                                                           byte[] rem, short[] heights, short[] left);
+    private static native int nativeBswapLongsToBytes(long[] src, int srcOff, int count, byte[] dst, int dstOff);
+    private static native int nativeBswapLongsToDirectBytes(long[] src, int srcOff, int count, ByteBuffer dst, int dstOff);
+    private static native int nativeBswapBytesToLongs(byte[] src, int srcOff, long[] dst, int dstOff, int count);
+    private static native int nativeBswapDirectBytesToLongs(ByteBuffer src, int srcOff, long[] dst, int dstOff, int count);
+    private static native int nativeEncodeVarIntSlice(int[] src, int srcOff, int count, byte[] dst, int dstOff, int dstLen);
+    private static native int nativeEncodeVarIntSliceDirect(int[] src, int srcOff, int count, ByteBuffer dst, int dstOff, int dstLen);
+    private static native int nativeDecodeVarIntSlice(byte[] src, int srcOff, int srcLen, int[] dst, int dstOff, int count);
+    private static native int nativeDecodeVarIntSliceDirect(ByteBuffer src, int srcOff, int srcLen, int[] dst, int dstOff, int count);
 }
