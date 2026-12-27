@@ -1,0 +1,230 @@
+{
+  "made_by": "rattle-litewait export",
+  "format": 1,
+  "crate": "horizon_rattle_mc_storage",
+  "proof": "PROVED",
+  "proved": true,
+  "covers": "Rattle checked the source of the crate and of the C wrapper around it: every contract that is listed here, of the very functions that the library has, and that they have no undefined behaviour for any argument of their types. An empty program that has the whole library also got a verdict, which it can't if anything in it calls foreign code.",
+  "does_not_cover": [
+    "the machine code: no theorem covers the compiler's output in a library",
+    "the four lines that give the library the standard heap, which a program has by default",
+    "the step that joins that code to a shared object, and the system's linker and C library",
+    "the glue for Node.js and Java, and the package for each language",
+    "that a caller in C passes pointers to memory of the length it says, and leaves it alone during the call",
+    "running out of stack or memory, which ends the process"
+  ],
+  "axioms": [],
+  "trusts": "The standard library's proofs came checked in the bundle, so a PROVED here trusts whoever made that.",
+  "functions": [
+    {
+      "name": "bytes_all_eq",
+      "symbol": "horizon_rattle_mc_storage_bytes_all_eq",
+      "signature": "pub fn bytes_all_eq(data: &[u8], target: u8) -> bool",
+      "c_prototype": "bool horizon_rattle_mc_storage_bytes_all_eq(const uint8_t *data, size_t data_len, uint8_t target)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "result ≡ specs.uniform data.now target (length data.now)"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result ≡ author_specs.uniform data.now target (length data.now)"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:6"
+    },
+    {
+      "name": "bytes_all_zero",
+      "symbol": "horizon_rattle_mc_storage_bytes_all_zero",
+      "signature": "pub fn bytes_all_zero(data: &[u8]) -> bool",
+      "c_prototype": "bool horizon_rattle_mc_storage_bytes_all_zero(const uint8_t *data, size_t data_len)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "result ≡ specs.uniform data.now 0 (length data.now)"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result ≡ author_specs.uniform data.now 0 (length data.now)"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:21"
+    },
+    {
+      "name": "histogram_u4",
+      "symbol": "horizon_rattle_mc_storage_histogram_u4",
+      "signature": "pub fn histogram_u4(words: &[u64], count: usize) -> Option<Vec<u32>>",
+      "c_prototype": "horizon_rattle_mc_storage_histogram_u4_result horizon_rattle_mc_storage_histogram_u4(const uint64_t *words, size_t words_len, size_t count, uint32_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some bins ↦ (count ≤ 4294967295) × ((count + 15) / 16 ≤ length words.now) × (length bins ≡ 16) × (bins ≡ specs.hist words.now 4 count) | None ↦ (4294967295 < count) ⊎ (length words.now < (count + 15) / 16) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some bins ↦ (count ≤ 4294967295) × ((count + 15) / 16 ≤ length words.now) × (length bins ≡ 16) × (bins ≡ author_specs.hist words.now 4 count) | None ↦ (4294967295 < count) ⊎ (length words.now < (count + 15) / 16) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some bins ↦ (count ≤ 4294967295) × ((count + 15) / 16 ≤ length words.now) × (length bins ≡ 16) × (bins ≡ author_specs.hist words.now 4 count) | None ↦ (4294967295 < count) ⊎ (length words.now < (count + 15) / 16) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:30"
+    },
+    {
+      "name": "histogram_u8",
+      "symbol": "horizon_rattle_mc_storage_histogram_u8",
+      "signature": "pub fn histogram_u8(words: &[u64], count: usize) -> Option<Vec<u32>>",
+      "c_prototype": "horizon_rattle_mc_storage_histogram_u8_result horizon_rattle_mc_storage_histogram_u8(const uint64_t *words, size_t words_len, size_t count, uint32_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some bins ↦ (count ≤ 4294967295) × ((count + 7) / 8 ≤ length words.now) × (length bins ≡ 256) × (bins ≡ specs.hist words.now 8 count) | None ↦ (4294967295 < count) ⊎ (length words.now < (count + 7) / 8) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some bins ↦ (count ≤ 4294967295) × ((count + 7) / 8 ≤ length words.now) × (length bins ≡ 256) × (bins ≡ author_specs.hist words.now 8 count) | None ↦ (4294967295 < count) ⊎ (length words.now < (count + 7) / 8) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some bins ↦ (count ≤ 4294967295) × ((count + 7) / 8 ≤ length words.now) × (length bins ≡ 256) × (bins ≡ author_specs.hist words.now 8 count) | None ↦ (4294967295 < count) ⊎ (length words.now < (count + 7) / 8) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:69"
+    },
+    {
+      "name": "unpack_bits_to_u32",
+      "symbol": "horizon_rattle_mc_storage_unpack_bits_to_u32",
+      "signature": "pub fn unpack_bits_to_u32(words: &[u64], bits: u32, vpl: usize, out_len: usize) -> Option<Vec<u32>>",
+      "c_prototype": "horizon_rattle_mc_storage_unpack_bits_to_u32_result horizon_rattle_mc_storage_unpack_bits_to_u32(const uint64_t *words, size_t words_len, uint32_t bits, size_t vpl, size_t out_len, uint32_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some out ↦ (0 < bits) × (bits ≤ 16) × (0 < vpl) × (vpl ≡ 64 / bits) × (specs.needed out_len vpl ≤ length words.now) × (length out ≡ out_len) × (out ≡ specs.unpacked words.now bits out_len) | None ↦ (bits ≡ 0) ⊎ (16 < bits) ⊎ (vpl ≡ 0) ⊎ (vpl ≢ 64 / bits) ⊎ (length words.now < specs.needed out_len vpl) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (0 < bits) × (bits ≤ 16) × (0 < vpl) × (vpl ≡ 64 / bits) × (author_specs.needed out_len vpl ≤ length words.now) × (length out ≡ out_len) × (out ≡ author_specs.unpacked words.now bits out_len) | None ↦ (bits ≡ 0) ⊎ (16 < bits) ⊎ (vpl ≡ 0) ⊎ (vpl ≢ 64 / bits) ⊎ (length words.now < author_specs.needed out_len vpl) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (0 < bits) × (bits ≤ 16) × (0 < vpl) × (vpl ≡ 64 / bits) × (author_specs.needed out_len vpl ≤ length words.now) × (length out ≡ out_len) × (out ≡ author_specs.unpacked words.now bits out_len) | None ↦ (bits ≡ 0) ⊎ (16 < bits) ⊎ (vpl ≡ 0) ⊎ (vpl ≢ 64 / bits) ⊎ (length words.now < author_specs.needed out_len vpl) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:133"
+    },
+    {
+      "name": "pack_u32_to_bits",
+      "symbol": "horizon_rattle_mc_storage_pack_u32_to_bits",
+      "signature": "pub fn pack_u32_to_bits(src: &[u32], bits: u32, vpl: usize) -> Option<Vec<u64>>",
+      "c_prototype": "horizon_rattle_mc_storage_pack_u32_to_bits_result horizon_rattle_mc_storage_pack_u32_to_bits(const uint32_t *src, size_t src_len, uint32_t bits, size_t vpl, uint64_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some words ↦ (0 < bits) × (bits ≤ 16) × (0 < vpl) × (vpl ≡ 64 / bits) × (length words ≡ specs.needed (length src.now) vpl) × (words ≡ specs.packed src.now bits vpl (length words)) | None ↦ (bits ≡ 0) ⊎ (16 < bits) ⊎ (vpl ≡ 0) ⊎ (vpl ≢ 64 / bits) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some words ↦ (0 < bits) × (bits ≤ 16) × (0 < vpl) × (vpl ≡ 64 / bits) × (length words ≡ author_specs.needed (length src.now) vpl) × (words ≡ author_specs.packed src.now bits vpl (length words)) | None ↦ (bits ≡ 0) ⊎ (16 < bits) ⊎ (vpl ≡ 0) ⊎ (vpl ≢ 64 / bits) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some words ↦ (0 < bits) × (bits ≤ 16) × (0 < vpl) × (vpl ≡ 64 / bits) × (length words ≡ author_specs.needed (length src.now) vpl) × (words ≡ author_specs.packed src.now bits vpl (length words)) | None ↦ (bits ≡ 0) ⊎ (16 < bits) ⊎ (vpl ≡ 0) ⊎ (vpl ≢ 64 / bits) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:173"
+    }
+  ],
+  "languages": [
+    "rust"
+  ],
+  "optimized": "O3",
+  "platform": {
+    "os": "linux",
+    "arch": "x86-64",
+    "glibc": "2.34 or later"
+  },
+  "upstream": {
+    "repository": "https://github.com/anthropics/rattle",
+    "commit": "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+  },
+  "compiler_sha256": "f5f6452a01e1d6d631bf33719774c6e4e755175ffd7ebe7e048e336e353f92f1",
+  "gcc": "13.3.0",
+  "date": "2026-12-27",
+  "source_sha256": {
+    "horizon_rattle_mc_storage": {
+      "proofs/Invariants.antt": "5c4ef238444f939c996adf737a5a10e6b2304945a094a114ebcf66c8c1ca1f32",
+      "proofs/Lib.antt": "8874ec38fed006eb1fb4e0e208b274c6fa88cf15d11b914b8324fc4bfa273404",
+      "rattle-litewait.conf": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "specs/Lib.antt": "40074eaced324a35647702da956b4bc11af331d524f1f57380f0973f91498d94",
+      "src/lib.rt": "8c25bd7b36b29bb1686107338f09780f5288d87e87738addc4e249e716d8918e"
+    }
+  },
+  "files_sha256": {
+    "README.md": "de184e0d71d555c30586d17bcb98b0c51ec8d6804f160380cf5e3e45c00dcd60",
+    "rust/Cargo.toml": "2ccd95326caa1c56f8dc777b1d1f2f653ab7c4983acd89faa463b78b10ccae9a",
+    "rust/libhorizon_rattle_mc_storage.so": "b6c39a4ab15549437b5033140b23991c87237d12be56e1bc25c64debacfc0c2d",
+    "rust/src/lib.rs": "163a1f367e3d181c814752727deab354bd0065a1cd41f5d4c9999135d73eb6e2",
+    "wrapper/heap/lib.rt": "0554bb4c5ba02f5b90140192b471efe4254bc28d0450bf5daf6b4241ddc0e236",
+    "wrapper/proofs/Lib.antt": "99fa53c995ce42a1b13dddafff5ef709117b5587b0f991d7d5fbcefed44ea14c",
+    "wrapper/src/lib.rt": "440822b0188cc5f779d2c7b585c3df252af1768cdd7bbf97dad8099db9a75b5e"
+  }
+}

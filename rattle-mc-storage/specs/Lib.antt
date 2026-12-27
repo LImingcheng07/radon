@@ -1,0 +1,57 @@
+from Prim.Native.Nat use bit_and, bit_or, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, ltb
+from native.List use get_or, length, replicate, set
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+
+abbrev pub at : List ℕ → ℕ → ℕ
+at xs i = get_or xs i 0
+
+abbrev pub uniform : List ℕ → ℕ → ℕ → Bool
+uniform xs t zero = true
+uniform xs t (suc i) = cond (eqb (at xs i) t) (uniform xs t i) false
+
+abbrev pub shorter : ℕ → ℕ → ℕ
+shorter n m = cond (ltb n m) n m
+
+-- Division by a power of two followed by a remainder extracts exactly one lane.
+abbrev pub lane : List ℕ → ℕ → ℕ → ℕ
+lane ws b i = (at ws (i / (64 / b)) / (2 ^ ((i % (64 / b)) * b))) % (2 ^ b)
+
+abbrev pub increment : List ℕ → ℕ → List ℕ
+increment bins j = set bins j (at bins j + 1)
+
+-- Start every bin at zero. Each index contributes one to its lane's bin.
+abbrev pub hist : List ℕ → ℕ → ℕ → List ℕ
+hist ws b zero = replicate (2 ^ b) 0
+hist ws b (suc i) = increment (hist ws b i) (lane ws b i)
+
+-- Scalar count for one bin, independent of the vector representation.
+abbrev pub occurrences : List ℕ → ℕ → ℕ → ℕ → ℕ
+occurrences ws b j zero = 0
+occurrences ws b j (suc i) =
+    occurrences ws b j i + cond (eqb (lane ws b i) j) 1 0
+
+-- Ceiling division for a positive lane count, without an overflowing sum.
+abbrev pub needed : ℕ → ℕ → ℕ
+needed n v = cond (eqb n 0) 0 ((n - 1) / v + 1)
+
+abbrev pub mask : ℕ → ℕ
+mask b = 2 ^ b - 1
+
+-- High remainder bits in each word are skipped, even between full groups.
+abbrev pub unpacked : List ℕ → ℕ → ℕ → List ℕ
+unpacked ws b zero = []
+unpacked ws b (suc i) = unpacked ws b i ++ [ lane ws b i ]
+
+-- A word is the OR of just the occupied lanes, starting with all bits clear.
+abbrev pub part : List ℕ → ℕ → ℕ → ℕ → ℕ
+part xs b start zero = 0
+part xs b start (suc k) =
+    bit_or (part xs b start k) ((at xs (start + k) % (2 ^ b)) * (2 ^ (k * b)))
+
+abbrev pub packed : List ℕ → ℕ → ℕ → ℕ → List ℕ
+packed xs b v zero = []
+packed xs b v (suc w) =
+    let start = w * v in
+    packed xs b v w ++ [ part xs b start (shorter (length xs - start) v) ]

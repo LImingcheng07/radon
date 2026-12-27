@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>PROVED: horizon_rattle_mc_storage, a proof report</title><style>
+:root{--paper:#fff;--ink:#1a2027;--soft:#55606c;--rule:#cfd5dc;--tint:#f4f6f8;--state:#1c6338;--gap:#8a4b00}
+.bad{--state:#a11d1d}.old{--state:#8a4b00}.part{--state:#8a4b00}
+@media (prefers-color-scheme:dark){
+:root{--paper:#14181d;--ink:#e4e8ec;--soft:#a3adb8;--rule:#38414b;--tint:#1c2229;--state:#7fcf9c;--gap:#e5b36a}
+.bad{--state:#ff9b93}.old{--state:#e5b36a}.part{--state:#e5b36a}}
+*{box-sizing:border-box}
+html{color-scheme:light dark;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:1.0625rem/1.55 Charter,"Bitstream Charter","Sitka Text",Cambria,serif}
+.page{max-width:66rem;margin:0 auto;padding:2.5rem 1.5rem 4rem}
+code,pre{font-family:ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;font-size:.86em}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+code{overflow-wrap:anywhere}
+a{color:inherit}
+a:focus-visible{outline:3px solid var(--state);outline-offset:2px}
+.skip{position:absolute;left:-99rem}.skip:focus{left:1rem;top:1rem;background:var(--paper);padding:.5rem}
+h1{font-size:1.25rem;font-weight:400;margin:0}
+h2{font-size:1.6rem;line-height:1.25;margin:3.5rem 0 .6rem;font-weight:600}
+h3{font-size:1.15rem;margin:2.2rem 0 .4rem;font-weight:600}
+h4{font-size:1rem;margin:1.1rem 0 .2rem;font-weight:600}
+p,ul{margin:.5rem 0;max-width:44rem}ul{padding-left:1.2rem}li{margin:.25rem 0}
+.state{border-left:.6rem solid var(--state);padding:.2rem 0 .3rem 1.4rem;margin:1.2rem 0 1.6rem}
+.word{color:var(--state);font-size:clamp(2.6rem,9vw,5rem);line-height:1.02;font-weight:700;letter-spacing:-.02em;margin:0}
+.state p:last-child{margin-bottom:0;font-size:1.15rem}
+.soft{color:var(--soft)}.small{font-size:.92rem}
+nav ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.2rem 1.6rem;max-width:none}
+.fn{border-top:1px solid var(--rule);padding-top:.2rem}
+.fn>pre,.block{background:var(--tint);padding:.7rem .9rem;margin:.5rem 0}
+table{border-collapse:collapse;width:100%;margin:.8rem 0}
+th,td{text-align:left;vertical-align:top;padding:.6rem 1.2rem .6rem 0;border-top:1px solid var(--rule)}
+th{font-weight:600}thead th{border-top:0;padding-bottom:.3rem}
+.hash{overflow-wrap:anywhere}.hash code{font-size:.8rem}
+.facing{table-layout:fixed}.facing td:first-child,.facing th:first-child{width:46%}
+.facing p{margin:0 0 .3rem}.facing ul{margin:0}
+.gap{color:var(--gap);font-weight:600}
+@media (max-width:42rem){.facing,.facing tbody,.facing tr,.facing td,.facing thead,.facing th{display:block;width:auto!important}
+.facing thead{position:absolute;left:-99rem}.facing td{padding-right:0}.facing td+td{border-top:0;padding-top:0}.page{padding:1.5rem 1rem 3rem}}
+@media print{:root{--paper:#fff;--ink:#000;--soft:#333;--rule:#999;--tint:#fff}.page{max-width:none;padding:0}nav,.skip{display:none}
+body{font-size:10.5pt}h2,h3,h4{break-after:avoid}tr,.state{break-inside:avoid}.fn>pre,.block{border:1px solid var(--rule)}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{margin:18mm}}
+</style></head>
+<body class=""><a class="skip" href="#promises">Go to the contracts</a><div class="page">
+<header><h1>Proof report for the library <strong>horizon_rattle_mc_storage</strong></h1>
+<div class="state"><p class="word">PROVED</p><p>Rattle checked the proofs of this library. The contracts below hold for every input that they allow, given the assumptions below. Some checks only run on a whole program, so rely on them only through a program that verifies.</p></div>
+<p class="small soft"><code>rattle-litewait verify</code> ran for this page on 2026-12-27 at 07:45 (UTC).
+rattle-litewait 0.2.0. This page is about the files whose hashes are at its end, and says nothing of later ones.</p>
+<nav aria-label="On this page"><ul><li><a href="#promises">The contracts</a></li><li><a href="#limits">What is not claimed</a></li>
+<li><a href="#rests">What this rests on</a></li><li><a href="#words">Definitions</a></li><li><a href="#hashes">Versions and hashes</a></li></ul></nav></header><main>
+<section aria-labelledby="promises"><h2 id="promises">What each public function promises</h2><p>On the left is the contract as the author wrote it. On the right is our reading of it, made by fixed rules. If they seem to differ, the left one counts.</p>
+<section class="fn" aria-labelledby="f0"><h3 id="f0"><code>bytes_all_eq</code></h3>
+<p class="small soft">src/lib.rt, line 6</p>
+<pre>pub fn bytes_all_eq(data: &amp;[u8], target: u8) -&gt; bool</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { result ≡ specs.uniform data.now target (length data.now) }</pre></td><td><p class="small soft">When it returns, this holds:</p><p>The result equals (<code>specs.uniform</code> of <code>data</code>, <code>target</code> and the length of <code>data</code>).</p><p class="small soft">Uses <a href="#words"><code>specs.uniform</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul>
+<h4>How much the contract pins down</h4><p>We changed the code in small ways and proved it again. The proof rejected 100% of the changes that count. None slipped through.</p></section>
+<section class="fn" aria-labelledby="f1"><h3 id="f1"><code>bytes_all_zero</code></h3>
+<p class="small soft">src/lib.rt, line 21</p>
+<pre>pub fn bytes_all_zero(data: &amp;[u8]) -&gt; bool</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { result ≡ specs.uniform data.now 0 (length data.now) }</pre></td><td><p class="small soft">When it returns, this holds:</p><p>The result equals (<code>specs.uniform</code> of <code>data</code>, 0 and the length of <code>data</code>).</p><p class="small soft">Uses <a href="#words"><code>specs.uniform</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<section class="fn" aria-labelledby="f2"><h3 id="f2"><code>histogram_u4</code></h3>
+<p class="small soft">src/lib.rt, line 30</p>
+<pre>pub fn histogram_u4(words: &amp;[u64], count: usize) -&gt; Option&lt;Vec&lt;u32&gt;&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
+  | Some bins ↦ (count ≤ 4294967295) × ((count + 15) / 16 ≤ length words.now)
+      × (length bins ≡ 16) × (bins ≡ specs.hist words.now 4 count)
+  | None ↦ (4294967295 &lt; count) ⊎ (length words.now &lt; (count + 15) / 16)
+] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.hist</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<section class="fn" aria-labelledby="f3"><h3 id="f3"><code>histogram_u8</code></h3>
+<p class="small soft">src/lib.rt, line 69</p>
+<pre>pub fn histogram_u8(words: &amp;[u64], count: usize) -&gt; Option&lt;Vec&lt;u32&gt;&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
+  | Some bins ↦ (count ≤ 4294967295) × ((count + 7) / 8 ≤ length words.now)
+      × (length bins ≡ 256) × (bins ≡ specs.hist words.now 8 count)
+  | None ↦ (4294967295 &lt; count) ⊎ (length words.now &lt; (count + 7) / 8)
+] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.hist</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<section class="fn" aria-labelledby="f4"><h3 id="f4"><code>unpack_bits_to_u32</code></h3>
+<p class="small soft">src/lib.rt, line 133</p>
+<pre>pub fn unpack_bits_to_u32(words: &amp;[u64], bits: u32, vpl: usize, out_len: usize) -&gt; Option&lt;Vec&lt;u32&gt;&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
+  | Some out ↦ (0 &lt; bits) × (bits ≤ 16) × (0 &lt; vpl) × (vpl ≡ 64 / bits)
+      × (specs.needed out_len vpl ≤ length words.now)
+      × (length out ≡ out_len) × (out ≡ specs.unpacked words.now bits out_len)
+  | None ↦ (bits ≡ 0) ⊎ (16 &lt; bits) ⊎ (vpl ≡ 0) ⊎ (vpl ≢ 64 / bits)
+      ⊎ (length words.now &lt; specs.needed out_len vpl)
+] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.needed</code></a>, <a href="#words"><code>specs.unpacked</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<section class="fn" aria-labelledby="f5"><h3 id="f5"><code>pack_u32_to_bits</code></h3>
+<p class="small soft">src/lib.rt, line 173</p>
+<pre>pub fn pack_u32_to_bits(src: &amp;[u32], bits: u32, vpl: usize) -&gt; Option&lt;Vec&lt;u64&gt;&gt;</pre>
+<table class="facing"><thead><tr><th scope="col">Contract, as written</th><th scope="col">In plain English</th></tr></thead><tbody><tr><td><pre>ensures { elim result [
+  | Some words ↦ (0 &lt; bits) × (bits ≤ 16) × (0 &lt; vpl) × (vpl ≡ 64 / bits)
+      × (length words ≡ specs.needed (length src.now) vpl)
+      × (words ≡ specs.packed src.now bits vpl (length words))
+  | None ↦ (bits ≡ 0) ⊎ (16 &lt; bits) ⊎ (vpl ≡ 0) ⊎ (vpl ≢ 64 / bits)
+] }</pre></td><td><p class="small soft">When it returns, this holds:</p><p class="gap">Not put in English. Read it as written.</p><p class="small">Why: these rules don&#x27;t have &#x27;elim&#x27;</p><p class="small soft">Uses <a href="#words"><code>specs.needed</code></a>, <a href="#words"><code>specs.packed</code></a></p></td></tr></tbody></table>
+<h4>Also proved</h4><ul><li>It ends, if no thread is starved.</li><li>It never panics.</li></ul></section>
+<h3>Inside the crate</h3><p>These functions aren't public. Their contracts help to prove the ones above.</p>
+<div class="block"><pre>fn word_count(n: usize, vpl: usize) -&gt; usize
+    requires { 0 &lt; vpl }
+    ensures { (result ≡ specs.needed n vpl) × (result ≤ n) }</pre></div><div class="block"><pre>fn lane_mask(bits: u32) -&gt; u64
+    requires { (0 &lt; bits) × (bits ≤ 16) }
+    ensures { (result ≡ specs.mask bits) × (result &lt; 65536) }</pre></div><div class="block"><pre>fn lane_shift(k: usize, bits: u32) -&gt; u32
+    requires { (0 &lt; bits) × (k &lt; 64 / bits) }
+    ensures { (result ≡ k * bits) × (result &lt; 64) }</pre></div>
+</section>
+<section aria-labelledby="limits"><h2 id="limits">What is not claimed</h2><ul><li>That the contracts say what you want. The proof shows that the code does what they say, and only that.</li><li>That it won&#x27;t run out of stack or memory. That can stop it at any call, whatever a contract says.</li><li>Anything about its speed, how much memory it takes, or what leaks through timing.</li><li>Anything from tests. It has none, and <code>verify</code> wouldn&#x27;t run them.</li><li>Safety, if code that isn&#x27;t proved calls it. Only proved callers are known to meet each <code>requires</code>.</li><li>All that <code>rattle-litewait doubt</code> might find. Its last run was limited to some of the functions or changes.</li></ul></section>
+<section aria-labelledby="rests"><h2 id="rests">What this rests on</h2><h3>Axioms</h3>
+<p>None. The run listed no axiom.</p>
+<h3>Parts with no proof</h3>
+<p>The project's settings leave out no module, and this report found no foreign code.</p>
+<h3>Other crates of this project</h3><p>The same run proved <code>rattle_litewait_whole</code>. This page doesn't show their contracts. For those, run <code>rattle-litewait report</code> in each one's folder.</p>
+<h3>The standard library</h3><p>Its proofs weren't checked by this run. They came already checked in the bundle, so this trusts whoever made that. The hashes below name the bundle's list of its files. This page didn't compare the files with it; <code>rattle-litewait doctor</code> does.</p>
+<h3>The tools and the machine</h3><ul><li>AnTT, the proof checker, and the logic that says what a program does</li><li>Rattle&#x27;s front end, which turns the source and its contracts into what is proved. Its authors know of bugs there.</li><li>The compiler that ran. Its bytes aren&#x27;t themselves proved.</li><li>A model of the processor (x86-64-v3) and of Linux, and that nothing else changes the program&#x27;s memory</li></ul><p>Upstream's <code>rattle/docs/THREAT_MODEL.md</code> has the whole list, with the known holes.</p></section>
+<section aria-labelledby="words"><h2 id="words">Definitions</h2><p>A contract that says <code>specs.name</code> means what these files define. They are part of what you have to read, as a wrong definition makes a wrong promise. They are written in AnTT, Rattle's proof language.</p>
+<h3><code>specs/Lib.antt</code></h3><div class="block"><pre>from Prim.Native.Nat use bit_and, bit_or, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌&lt;◌, ◌≤◌
+from native.Bool use eqb, ltb
+from native.List use get_or, length, replicate, set
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+
+abbrev pub at : List ℕ → ℕ → ℕ
+at xs i = get_or xs i 0
+
+abbrev pub uniform : List ℕ → ℕ → ℕ → Bool
+uniform xs t zero = true
+uniform xs t (suc i) = cond (eqb (at xs i) t) (uniform xs t i) false
+
+abbrev pub shorter : ℕ → ℕ → ℕ
+shorter n m = cond (ltb n m) n m
+
+-- Division by a power of two followed by a remainder extracts exactly one lane.
+abbrev pub lane : List ℕ → ℕ → ℕ → ℕ
+lane ws b i = (at ws (i / (64 / b)) / (2 ^ ((i % (64 / b)) * b))) % (2 ^ b)
+
+abbrev pub increment : List ℕ → ℕ → List ℕ
+increment bins j = set bins j (at bins j + 1)
+
+-- Start every bin at zero. Each index contributes one to its lane&#x27;s bin.
+abbrev pub hist : List ℕ → ℕ → ℕ → List ℕ
+hist ws b zero = replicate (2 ^ b) 0
+hist ws b (suc i) = increment (hist ws b i) (lane ws b i)
+
+-- Scalar count for one bin, independent of the vector representation.
+abbrev pub occurrences : List ℕ → ℕ → ℕ → ℕ → ℕ
+occurrences ws b j zero = 0
+occurrences ws b j (suc i) =
+    occurrences ws b j i + cond (eqb (lane ws b i) j) 1 0
+
+-- Ceiling division for a positive lane count, without an overflowing sum.
+abbrev pub needed : ℕ → ℕ → ℕ
+needed n v = cond (eqb n 0) 0 ((n - 1) / v + 1)
+
+abbrev pub mask : ℕ → ℕ
+mask b = 2 ^ b - 1
+
+-- High remainder bits in each word are skipped, even between full groups.
+abbrev pub unpacked : List ℕ → ℕ → ℕ → List ℕ
+unpacked ws b zero = []
+unpacked ws b (suc i) = unpacked ws b i ++ [ lane ws b i ]
+
+-- A word is the OR of just the occupied lanes, starting with all bits clear.
+abbrev pub part : List ℕ → ℕ → ℕ → ℕ → ℕ
+part xs b start zero = 0
+part xs b start (suc k) =
+    bit_or (part xs b start k) ((at xs (start + k) % (2 ^ b)) * (2 ^ (k * b)))
+
+abbrev pub packed : List ℕ → ℕ → ℕ → ℕ → List ℕ
+packed xs b v zero = []
+packed xs b v (suc w) =
+    let start = w * v in
+    packed xs b v w ++ [ part xs b start (shorter (length xs - start) v) ]</pre></div>
+</section>
+<section aria-labelledby="hashes"><h2 id="hashes">Versions and hashes</h2>
+<table><tbody><tr><th scope="row">Compiler (SHA-256)</th><td class="hash"><code>f5f6452a01e1d6d631bf33719774c6e4e755175ffd7ebe7e048e336e353f92f1</code></td></tr><tr><th scope="row">Bundle</th><td class="hash"><code>rattle-litewait-3237c1496bb7-x86_64-linux</code></td></tr><tr><th scope="row">Upstream commit</th><td class="hash"><code>3237c1496bb7566637d2bacf51c67d8c984d4e56</code></td></tr><tr><th scope="row">Bundle&#x27;s manifest (SHA-256)</th><td class="hash"><code>3e98723681cfb6c5e3f2e87910132cceba2b87ff25cce0ed4e3ada6a50a13c87</code></td></tr><tr><th scope="row">List of the logic&#x27;s hashes (SHA-256)</th><td class="hash"><code>594b7a278027d0b69d339ed250c1ccbd0c09dc88aaf6ab6019e3d89fc8e5963f</code></td></tr><tr><th scope="row">All the sources together (SHA-256)</th><td class="hash"><code>43f07802816c8ed9ba1d7081accbf1293ca4b196e5c4723fdc50e4dff7455a12</code></td></tr></tbody></table><h3>Source files</h3><p>The hash of all of them is that of this list as <code>sha256sum</code> would print it, sorted by name.</p><table><thead><tr><th scope="col">File</th><th scope="col">SHA-256</th></tr></thead><tbody><tr><td><code>proofs/Invariants.antt</code></td><td class="hash"><code>5c4ef238444f939c996adf737a5a10e6b2304945a094a114ebcf66c8c1ca1f32</code></td></tr><tr><td><code>proofs/Lib.antt</code></td><td class="hash"><code>8874ec38fed006eb1fb4e0e208b274c6fa88cf15d11b914b8324fc4bfa273404</code></td></tr><tr><td><code>rattle-litewait.conf</code></td><td class="hash"><code>97800dd186b1753adf9a2524c1a5b29eee757b783f2f3210168127423140faa8</code></td></tr><tr><td><code>specs/Lib.antt</code></td><td class="hash"><code>40074eaced324a35647702da956b4bc11af331d524f1f57380f0973f91498d94</code></td></tr><tr><td><code>src/lib.rt</code></td><td class="hash"><code>8c25bd7b36b29bb1686107338f09780f5288d87e87738addc4e249e716d8918e</code></td></tr></tbody></table></section>
+</main><footer class="small soft"><p>Written on 2026-12-27 at 07:45 (UTC) by <code>rattle-litewait report</code>. Rattle Litewait is unofficial, and isn't made by Anthropic. This page is a summary by a program, not an audit.</p></footer></div></body></html>

@@ -1,0 +1,59 @@
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from RattleGenerated.Prelude use ThisTarget, length, true, ◌≡◌
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.horizon_rattle_mc_storage.crate.given use
+    bytes_all_eq-given, histogram_u4-given, histogram_u8-given,
+    pack_u32_to_bits-given, unpack_bits_to_u32-given
+from Rattle.horizon_rattle_mc_storage.specs use at, hist, shorter, uniform, packed, part, unpacked
+
+abbrev pub bytes_all_eq {𝓁} : bytes_all_eq-given {𝓁, _}
+bytes_all_eq = record {
+  loop-i = λ now. (now.i ≤ length now.data.now) × (uniform now.data.now now.target now.i ≡ true);
+  loop-i-measure = λ now. length now.data - now.i;
+}
+
+abbrev pub histogram_u4 {𝓁} : histogram_u4-given {𝓁, _}
+histogram_u4 = record {
+  loop-w = λ now. (now.w ≤ now.needed) × (length now.bins ≡ 16)
+      × (now.bins ≡ hist now.words.now 4 (shorter now.count (now.w * 16)));
+  loop-w-measure = λ now. now.needed - now.w;
+  loop-k = λ now. (now.k ≤ now.lanes) × (now.lanes ≤ 16)
+      × (now.word ≡ at now.words.now now.w) × (length now.bins ≡ 16)
+      × (now.bins ≡ hist now.words.now 4 (now.base + now.k));
+  loop-k-measure = λ now. now.lanes - now.k;
+}
+
+abbrev pub histogram_u8 {𝓁} : histogram_u8-given {𝓁, _}
+histogram_u8 = record {
+  loop-w = λ now. (now.w ≤ now.needed) × (length now.bins ≡ 256)
+      × (now.bins ≡ hist now.words.now 8 (shorter now.count (now.w * 8)));
+  loop-w-measure = λ now. now.needed - now.w;
+  loop-k = λ now. (now.k ≤ now.lanes) × (now.lanes ≤ 8)
+      × (now.word ≡ at now.words.now now.w) × (length now.bins ≡ 256)
+      × (now.bins ≡ hist now.words.now 8 (now.base + now.k));
+  loop-k-measure = λ now. now.lanes - now.k;
+}
+
+abbrev pub unpack_bits_to_u32 {𝓁} : unpack_bits_to_u32-given {𝓁, _}
+unpack_bits_to_u32 = record {
+  loop-w = λ now. (now.w ≤ now.needed)
+      × (length now.out ≡ shorter now.out_len (now.w * now.vpl))
+      × (now.out ≡ unpacked now.words.now now.bits (length now.out));
+  loop-w-measure = λ now. now.needed - now.w;
+  loop-k = λ now. (now.k ≤ now.lanes) × (now.lanes ≤ now.vpl)
+      × (now.word ≡ at now.words.now now.w)
+      × (length now.out ≡ now.base + now.k)
+      × (now.out ≡ unpacked now.words.now now.bits (length now.out));
+  loop-k-measure = λ now. now.lanes - now.k;
+}
+
+abbrev pub pack_u32_to_bits {𝓁} : pack_u32_to_bits-given {𝓁, _}
+pack_u32_to_bits = record {
+  loop-w = λ now. (now.w ≤ now.needed) × (length now.words ≡ now.w)
+      × (now.words ≡ packed now.src.now now.bits now.vpl now.w);
+  loop-w-measure = λ now. now.needed - now.w;
+  loop-k = λ now. (now.k ≤ now.lanes) × (now.lanes ≤ now.vpl)
+      × (now.word ≡ part now.src.now now.bits now.base now.k);
+  loop-k-measure = λ now. now.lanes - now.k;
+}
