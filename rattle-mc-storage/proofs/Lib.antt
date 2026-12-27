@@ -1,0 +1,127 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.horizon_rattle_mc_storage.specs use at, hist, uniform, lane, occurrences
+from RattleGenerated.Prelude use ThisTarget
+from native.Nat use div-mul-le_self, div-eq_of_lt, mul-le-mul_right, mul-lt-mul_of_pos_right,
+    mul-add-div_right, mul-add-mod_self_right, mod-eq_of_lt, mod-lt, one-le-pow,
+    pow-le-pow_right, pow-add, suc-mul
+from native.Bits use bit_and-two-pow-sub-one, bit_laws
+from native.Bool use eqb, ltb
+from native.List use elements, get_elem?, get_elem?-eq-get_or, get_or, length, lengths, set, get_or-replicate, get_or-set-ne, get_or-set_same
+from std.Logic use ◌≢◌
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use some as Some
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.horizon_rattle_mc_storage.crate.needs use
+    histogram_u4-loop-k-preserved-goal, histogram_u8-loop-k-preserved-goal,
+    unpack_bits_to_u32-loop-k-preserved-goal, pack_u32_to_bits-loop-k-preserved-goal
+
+pub elem-eq-at : (xs : List ℕ) (i v : ℕ) → i < length xs → get_elem? xs i ≡ Some v → v ≡ at xs i
+elem-eq-at xs i v hi he = grind_qf (get_elem?-eq-get_or xs 0 hi)
+
+pub mismatch : (xs : List ℕ) (t i n : ℕ) → i < n → at xs i ≢ t → uniform xs t n ≡ false
+mismatch xs t i zero hi bad = grind_qf
+mismatch xs t i (suc n) hi bad = grind (mismatch xs t i n)
+
+-- A concrete mismatching read disproves uniformity for the whole slice.
+pub mismatch-read : (xs : List ℕ) (t i v : ℕ) → i < length xs → get_elem? xs i ≡ Some v →
+    v ≢ t → uniform xs t (length xs) ≡ false
+mismatch-read xs t i v hi he bad =
+    mismatch xs t i (length xs) hi (grind_qf (elem-eq-at xs i v hi he, bad))
+
+pub ltb-of-lt : (m n : ℕ) → m < n → ltb m n ≡ true
+ltb-of-lt m n h = grind_qf
+
+pub ltb-of-ge : (m n : ℕ) → n ≤ m → ltb m n ≡ false
+ltb-of-ge m n h = grind_qf
+
+pub hist-length : (ws : List ℕ) (b i : ℕ) → length (hist ws b i) ≡ 2 ^ b
+hist-length ws b zero = grind lengths
+hist-length ws b (suc i) = grind (lengths, hist-length ws b i)
+
+pub exact-bin : (ws : List ℕ) (b i j : ℕ) → j < 2 ^ b → at (hist ws b i) j ≡ occurrences ws b j i
+exact-bin ws b zero j hj = get_or-replicate 0 0 (2 ^ b) hj
+exact-bin ws b (suc i) j hj =
+    grind (exact-bin ws b i j hj, hist-length ws b i, get_or-set-ne, get_or-set_same)
+
+pub count-bound : (ws : List ℕ) (b j i : ℕ) → occurrences ws b j i ≤ i
+count-bound ws b j zero = grind_qf
+count-bound ws b j (suc i) = grind_qf (count-bound ws b j i)
+
+pub bin-bound : (ws : List ℕ) (b i j : ℕ) → j < 2 ^ b → at (hist ws b i) j ≤ i
+bin-bound ws b i j hj = omega (exact-bin ws b i j hj, count-bound ws b j i)
+
+pub lane4 : (ws : List ℕ) (w k : ℕ) → k < 16 →
+    lane ws 4 (w * 16 + k) ≡ (at ws w / (2 ^ (k * 4))) % 16
+lane4 ws w k hk = grind_qf
+
+pub lane8 : (ws : List ℕ) (w k : ℕ) → k < 8 →
+    lane ws 8 (w * 8 + k) ≡ (at ws w / (2 ^ (k * 8))) % 256
+lane8 ws w k hk = grind_qf
+
+pub mask-bound : (b : ℕ) → b ≤ 16 → 2 ^ b ≤ 65536
+mask-bound b hb = pow-le-pow_right {n = 2} (omega) hb
+
+pub power-positive : (b : ℕ) → 0 < 2 ^ b
+power-positive b = one-le-pow b 2 (omega)
+
+pub ruleset default_tactic = (auto, bit_laws, lengths, elements, get_elem?-eq-get_or,
+    elem-eq-at, mask-bound, power-positive, bin-bound, mismatch-read, ltb-of-lt, ltb-of-ge)
+
+pub histogram_u4-loop-k-preserved {𝓁} : histogram_u4-loop-k-preserved-goal {𝓁}
+histogram_u4-loop-k-preserved known =
+    let hk : known.loop-k.k < 16 = grind_qf (known.loop-k.invariant, known.loop-k-test.is) in
+    let hv = lane4 known.args.words.now known.loop-w.w known.loop-k.k hk in
+    grind only (known.loop-k.invariant, known.loop-k-test.is, known.k.is, known.base.is, hv,
+        known.idx.is, known.deref-old.ensures.value, known.deref_mut.ensures,
+        known.element-value.is, known.end-value, known.deref_mut.range-last_length,
+        bit_and-two-pow-sub-one 4, elem-eq-at)
+
+pub histogram_u8-loop-k-preserved {𝓁} : histogram_u8-loop-k-preserved-goal {𝓁}
+histogram_u8-loop-k-preserved known =
+    let hk : known.loop-k.k < 8 = grind_qf (known.loop-k.invariant, known.loop-k-test.is) in
+    let hv = lane8 known.args.words.now known.loop-w.w known.loop-k.k hk in
+    grind only (known.loop-k.invariant, known.loop-k-test.is, known.k.is, known.base.is, hv,
+        known.idx.is, known.deref-old.ensures.value, known.deref_mut.ensures,
+        known.element-value.is, known.end-value, known.deref_mut.range-last_length,
+        bit_and-two-pow-sub-one 8, elem-eq-at)
+
+-- A group boundary is a word boundary, not a contiguous bit-stream offset.
+pub decode-lane : (ws : List ℕ) (b v w k : ℕ) → v ≡ 64 / b → k < v →
+    lane ws b (w * v + k) ≡ (at ws w / (2 ^ (k * b))) % (2 ^ b)
+decode-lane ws b v w k hv hk =
+    let hp : 0 < v = omega hk in
+    grind_qf (hv, mul-add-div_right hp w k, div-eq_of_lt hk,
+        mul-add-mod_self_right w v k, mod-eq_of_lt hk)
+
+-- The last occupied bit is still inside the u64. Thus the machine shift's
+-- reduction modulo 2^64 preserves the full mathematical lane contribution.
+pub shift-exact : (x b k : ℕ) → k < 64 / b →
+    ((x % (2 ^ b)) * (2 ^ (k * b))) % (2 ^ 64) ≡ (x % (2 ^ b)) * (2 ^ (k * b))
+shift-exact x b k hk =
+    let lim : b + k * b ≤ 64 = omega (mul-le-mul_right b hk, suc-mul k b, div-mul-le_self 64 b) in
+    let upper : 2 ^ (b + k * b) ≤ 2 ^ 64 = pow-le-pow_right (omega) lim in
+    let lower = mul-lt-mul_of_pos_right (mod-lt x (power-positive b)) (power-positive (k * b)) in
+    mod-eq_of_lt (omega (lower, upper, pow-add 2 b (k * b)))
+
+pub unpack_bits_to_u32-loop-k-preserved {𝓁} : unpack_bits_to_u32-loop-k-preserved-goal {𝓁}
+unpack_bits_to_u32-loop-k-preserved known =
+    let hk : known.loop-k.k < known.args.vpl = grind_qf (known.loop-k.invariant, known.loop-k-test.is) in
+    let hv = decode-lane known.args.words.now known.args.bits known.args.vpl known.loop-w.w
+        known.loop-k.k known.if-vpl-bits.is hk in
+    grind only (known.loop-k.invariant, known.loop-k-test.is, known.k.is, known.base.is,
+        known.push.ensures.value, known.lane_mask-mask.ensures.value, known.lane_shift.ensures.value,
+        hv, lengths, bit_and-two-pow-sub-one known.args.bits)
+
+pub pack_u32_to_bits-loop-k-preserved {𝓁} : pack_u32_to_bits-loop-k-preserved-goal {𝓁}
+pack_u32_to_bits-loop-k-preserved known =
+    let hk : known.loop-k.k < 64 / known.args.bits =
+        grind_qf (known.loop-k.invariant, known.loop-k-test.is, known.if-vpl-bits.is) in
+    let hs = shift-exact known.element-src.value known.args.bits known.loop-k.k hk in
+    grind (known.loop-k.invariant, known.loop-k-test.is, known.k.is, known.element-src.is, known.word.is,
+        known.value.is, known.lane_shift.ensures.value, known.lane_mask-mask.ensures.value, elem-eq-at,
+        bit_and-two-pow-sub-one known.args.bits known.element-src.value, hs)

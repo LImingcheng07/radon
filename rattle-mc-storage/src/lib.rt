@@ -1,0 +1,206 @@
+//! Low-lane-first Minecraft storage. Each word starts a new group of lanes.
+
+/// Check a DataLayer, stopping at the first mismatch.
+//@ export
+#[total]
+pub fn bytes_all_eq(data: &[u8], target: u8) -> bool
+    ensures { result ≡ specs.uniform data.now target (length data.now) }
+{
+    let mut i: usize = 0;
+    while i < data.len() {
+        if data[i] != target {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+//@ export
+#[total]
+pub fn bytes_all_zero(data: &[u8]) -> bool
+    ensures { result ≡ specs.uniform data.now 0 (length data.now) }
+{
+    bytes_all_eq(data, 0)
+}
+
+/// Count the requested prefix. Load each word once, ignoring padding.
+//@ export
+#[total]
+pub fn histogram_u4(words: &[u64], count: usize) -> Option<Vec<u32>>
+    ensures {
+        elim result [
+          | Some bins ↦ (count ≤ 4294967295) × ((count + 15) / 16 ≤ length words.now)
+              × (length bins ≡ 16) × (bins ≡ specs.hist words.now 4 count)
+          | None ↦ (4294967295 < count) ⊎ (length words.now < (count + 15) / 16)
+        ]
+    }
+{
+    if count > 4294967295usize {
+        return None;
+    }
+    let full = count / 16;
+    let needed = if count % 16 == 0 { full } else { full + 1 };
+    if words.len() < needed {
+        return None;
+    }
+    let mut bins: Vec<u32> = vec![0u32; 16];
+    let mut w: usize = 0;
+    while w < needed {
+        let word = words[w];
+        let base = w * 16;
+        let left = count - base;
+        let lanes = if left < 16 { left } else { 16 };
+        let mut k: usize = 0;
+        while k < lanes {
+            let idx = ((word >> ((k * 4) as u32)) & 15u64) as usize;
+            let old = bins[idx];
+            bins[idx] = old + 1;
+            k += 1;
+        }
+        w += 1;
+    }
+    Some(bins)
+}
+
+/// Count the requested prefix. Load each word once, ignoring padding.
+//@ export
+#[total]
+pub fn histogram_u8(words: &[u64], count: usize) -> Option<Vec<u32>>
+    ensures {
+        elim result [
+          | Some bins ↦ (count ≤ 4294967295) × ((count + 7) / 8 ≤ length words.now)
+              × (length bins ≡ 256) × (bins ≡ specs.hist words.now 8 count)
+          | None ↦ (4294967295 < count) ⊎ (length words.now < (count + 7) / 8)
+        ]
+    }
+{
+    if count > 4294967295usize {
+        return None;
+    }
+    let full = count / 8;
+    let needed = if count % 8 == 0 { full } else { full + 1 };
+    if words.len() < needed {
+        return None;
+    }
+    let mut bins: Vec<u32> = vec![0u32; 256];
+    let mut w: usize = 0;
+    while w < needed {
+        let word = words[w];
+        let base = w * 8;
+        let left = count - base;
+        let lanes = if left < 8 { left } else { 8 };
+        let mut k: usize = 0;
+        while k < lanes {
+            let idx = ((word >> ((k * 8) as u32)) & 255u64) as usize;
+            let old = bins[idx];
+            bins[idx] = old + 1;
+            k += 1;
+        }
+        w += 1;
+    }
+    Some(bins)
+}
+
+#[total]
+fn word_count(n: usize, vpl: usize) -> usize
+    requires { 0 < vpl }
+    ensures { (result ≡ specs.needed n vpl) × (result ≤ n) }
+{
+    if n == 0 { 0 } else { (n - 1) / vpl + 1 }
+}
+
+#[total]
+fn lane_mask(bits: u32) -> u64
+    requires { (0 < bits) × (bits ≤ 16) }
+    ensures { (result ≡ specs.mask bits) × (result < 65536) }
+{
+    (1u64 << bits) - 1
+}
+
+#[total]
+fn lane_shift(k: usize, bits: u32) -> u32
+    requires { (0 < bits) × (k < 64 / bits) }
+    ensures { (result ≡ k * bits) × (result < 64) }
+{
+    (k * (bits as usize)) as u32
+}
+
+/// Decode only the requested lanes. A word's unused high bits never spill
+/// into the next value, including when the width does not divide 64.
+//@ export
+#[total]
+pub fn unpack_bits_to_u32(words: &[u64], bits: u32, vpl: usize, out_len: usize) -> Option<Vec<u32>>
+    ensures {
+        elim result [
+          | Some out ↦ (0 < bits) × (bits ≤ 16) × (0 < vpl) × (vpl ≡ 64 / bits)
+              × (specs.needed out_len vpl ≤ length words.now)
+              × (length out ≡ out_len) × (out ≡ specs.unpacked words.now bits out_len)
+          | None ↦ (bits ≡ 0) ⊎ (16 < bits) ⊎ (vpl ≡ 0) ⊎ (vpl ≢ 64 / bits)
+              ⊎ (length words.now < specs.needed out_len vpl)
+        ]
+    }
+{
+    if bits == 0 || bits > 16 || vpl == 0 || vpl != 64 / (bits as usize) {
+        return None;
+    }
+    let needed = word_count(out_len, vpl);
+    if words.len() < needed {
+        return None;
+    }
+    let mask = lane_mask(bits);
+    let mut out: Vec<u32> = Vec::with_capacity(out_len);
+    let mut w: usize = 0;
+    while w < needed {
+        let word = words[w];
+        let base = w * vpl;
+        let left = out_len - base;
+        let lanes = if left < vpl { left } else { vpl };
+        let mut k: usize = 0;
+        while k < lanes {
+            out.push(((word >> lane_shift(k, bits)) & mask) as u32);
+            k += 1;
+        }
+        w += 1;
+    }
+    Some(out)
+}
+
+/// Mask each source element before placing it. Starting each word at zero
+/// clears both high remainder bits and missing lanes of a partial word.
+//@ export
+#[total]
+pub fn pack_u32_to_bits(src: &[u32], bits: u32, vpl: usize) -> Option<Vec<u64>>
+    ensures {
+        elim result [
+          | Some words ↦ (0 < bits) × (bits ≤ 16) × (0 < vpl) × (vpl ≡ 64 / bits)
+              × (length words ≡ specs.needed (length src.now) vpl)
+              × (words ≡ specs.packed src.now bits vpl (length words))
+          | None ↦ (bits ≡ 0) ⊎ (16 < bits) ⊎ (vpl ≡ 0) ⊎ (vpl ≢ 64 / bits)
+        ]
+    }
+{
+    if bits == 0 || bits > 16 || vpl == 0 || vpl != 64 / (bits as usize) {
+        return None;
+    }
+    let n = src.len();
+    let needed = word_count(n, vpl);
+    let mask = lane_mask(bits);
+    let mut words: Vec<u64> = Vec::with_capacity(needed);
+    let mut w: usize = 0;
+    while w < needed {
+        let base = w * vpl;
+        let left = n - base;
+        let lanes = if left < vpl { left } else { vpl };
+        let mut word = 0u64;
+        let mut k: usize = 0;
+        while k < lanes {
+            let value = (src[base + k] as u64) & mask;
+            word |= value << lane_shift(k, bits);
+            k += 1;
+        }
+        words.push(word);
+        w += 1;
+    }
+    Some(words)
+}
