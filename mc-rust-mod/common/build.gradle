@@ -1,0 +1,88 @@
+plugins {
+    id 'multiloader-common'
+    id 'net.neoforged.moddev'
+}
+
+neoForge {
+    neoFormVersion = neo_form_version
+    def at = file('src/main/resources/META-INF/accesstransformer.cfg')
+    if (at.exists()) {
+        accessTransformers.from(at.absolutePath)
+    }
+    parchment {
+        minecraftVersion = parchment_minecraft
+        mappingsVersion = parchment_version
+    }
+}
+
+dependencies {
+    compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'
+    compileOnly group: 'org.ow2.asm', name: 'asm-tree', version: '9.7'
+    compileOnly group: 'io.github.llamalad7', name: 'mixinextras-common', version: '0.3.5'
+    annotationProcessor group: 'io.github.llamalad7', name: 'mixinextras-common', version: '0.3.5'
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.3'
+    testImplementation 'org.slf4j:slf4j-api:2.0.9'
+    testImplementation 'org.spongepowered:mixin:0.8.5'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+    def nativePath = System.getProperty('oxidecore.native.path')
+    if (nativePath != null && !nativePath.isBlank()) {
+        systemProperty 'oxidecore.native.path', nativePath
+    }
+    // Work around JDK-8286407 / Gradle Windows @argfile encoding mismatch when workspace paths contain non-ASCII chars.
+    if (System.getProperty('os.name', '').toLowerCase(Locale.ROOT).contains('win')
+            && projectDir.absolutePath.chars().anyMatch { it > 127 }) {
+        doFirst {
+            def stageRoot = new File(System.getProperty('java.io.tmpdir'), "oxidecore-test-cp-${project.path.hashCode()}")
+            project.delete(stageRoot)
+            stageRoot.mkdirs()
+            def stagedEntries = []
+            int idx = 0
+            classpath.files.each { File entry ->
+                if (entry.exists() && entry.absolutePath.chars().anyMatch { it > 127 }) {
+                    def dest = new File(stageRoot, "e${idx++}_${entry.name}")
+                    if (entry.isDirectory()) {
+                        project.copy {
+                            from entry
+                            into dest
+                        }
+                    } else {
+                        project.copy {
+                            from entry
+                            into stageRoot
+                            rename { dest.name }
+                        }
+                    }
+                    stagedEntries << dest
+                }
+            }
+            if (!stagedEntries.isEmpty()) {
+                classpath = project.files(stagedEntries) + classpath
+            }
+        }
+    }
+    testLogging {
+        events 'passed', 'skipped', 'failed', 'standardOut', 'standardError'
+        showStandardStreams = true
+    }
+}
+
+configurations {
+    commonJava {
+        canBeResolved = false
+        canBeConsumed = true
+    }
+    commonResources {
+        canBeResolved = false
+        canBeConsumed = true
+    }
+}
+
+artifacts {
+    commonJava sourceSets.main.java.sourceDirectories.singleFile
+    commonResources sourceSets.main.resources.sourceDirectories.singleFile
+}

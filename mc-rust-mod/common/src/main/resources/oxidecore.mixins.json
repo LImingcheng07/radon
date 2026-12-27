@@ -1,0 +1,23 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.oxidecore.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "dev.oxidecore.OxideMixinPlugin",
+  "mixins": [
+    "CompressionDecoderMixin",
+    "CompressionEncoderMixin",
+    "CryptMixin",
+    "CipherBaseMixin",
+    "RegionFileVersionMixin"
+  ],
+  "client": [
+    "NativeImageAccessor",
+    "MipmapGeneratorMixin",
+    "DebugScreenOverlayMixin"
+  ],
+  "server": [],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
