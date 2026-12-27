@@ -1,0 +1,168 @@
+// Written by rattle-litewait export: C functions for the crate `horizon_rattle_mc_wire`.
+// Rattle proved that they are safe to call with any arguments, as far as their types allow.
+//
+// An error gives a `status`: 1 is None or Err, 2 is text that isn't UTF-8, 3 is too little room for an output, whose
+// length then says how much it needs, and 4 is a number that stands for no variant.
+
+ghost { use Rattle.horizon_rattle_mc_wire.specs as author_specs };
+ghost { from Rattle.horizon_rattle_mc_wire.types use UnpackedBlockPos };
+ghost { from Rattle.horizon_rattle_mc_wire.types use DecodedVarInts };
+
+/// Copies all of `source`, or nothing if there is too little room.
+#[total]
+fn put<T: Copy>(source: &[T], to: &mut [T]) -> usize
+    ensures size { result ≡ length source.now }
+    ensures stored { length source.now ≤ length to.old → take (length source.now) to.new ≡ source.now }
+{
+    let size = source.len();
+    if size <= to.len() {
+        to.split_at_mut(size).0.copy_from_slice(source);
+    }
+    size
+}
+
+/// Whether the crate and these functions were proved when this library was made.
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_mc_wire_is_proved() -> bool {
+    true
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleMcWireBswapU64SliceResult {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_mc_wire_bswap_u64_slice(words: &[u64], out_value: &mut [u64]) -> HorizonRattleMcWireBswapU64SliceResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : (List ℕ) = (take result.value_len out_value.new) in (length outcome ≡ length words.now) × (outcome ≡ author_specs.bswap_words words.now) }
+{
+    let rl_room_value = out_value.len();
+    let rl_it = horizon_rattle_mc_wire::bswap_u64_slice(words);
+    let rl_value = rl_it;
+    let rl_size_value = put(rl_value.as_slice(), out_value);
+    HorizonRattleMcWireBswapU64SliceResult {
+        status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+        value_len: rl_size_value,
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleMcWirePackBlockPosBatchResult {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_mc_wire_pack_block_pos_batch(xs: &[i32], ys: &[i32], zs: &[i32], out_value: &mut [u64]) -> HorizonRattleMcWirePackBlockPosBatchResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (length xs.now ≡ length ys.now) × (length xs.now ≡ length zs.now) × (length out ≡ length xs.now) × (out ≡ author_specs.packed xs.now ys.now zs.now (length xs.now)) | None ↦ (length xs.now ≢ length ys.now) ⊎ (length xs.now ≢ length zs.now) ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (length xs.now ≡ length ys.now) × (length xs.now ≡ length zs.now) × (length out ≡ length xs.now) × (out ≡ author_specs.packed xs.now ys.now zs.now (length xs.now)) | None ↦ (length xs.now ≢ length ys.now) ⊎ (length xs.now ≢ length zs.now) ] }
+{
+    let rl_room_value = out_value.len();
+    match horizon_rattle_mc_wire::pack_block_pos_batch(xs, ys, zs) {
+        Some(rl_it) => {
+            let rl_value = rl_it;
+            let rl_size_value = put(rl_value.as_slice(), out_value);
+            HorizonRattleMcWirePackBlockPosBatchResult {
+                status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+                value_len: rl_size_value,
+            }
+        }
+        None => {
+            HorizonRattleMcWirePackBlockPosBatchResult { status: 1, value_len: 0 }
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleMcWireUnpackBlockPosBatchResult {
+    pub status: u32,
+    pub value_xs_len: usize,
+    pub value_ys_len: usize,
+    pub value_zs_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_mc_wire_unpack_block_pos_batch(packed: &[u64], out_value_xs: &mut [i32], out_value_ys: &mut [i32], out_value_zs: &mut [i32]) -> HorizonRattleMcWireUnpackBlockPosBatchResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : UnpackedBlockPos = record { xs = take result.value_xs_len out_value_xs.new; ys = take result.value_ys_len out_value_ys.new; zs = take result.value_zs_len out_value_zs.new } in (length outcome.xs ≡ length packed.now) × (length outcome.ys ≡ length packed.now) × (length outcome.zs ≡ length packed.now) × (outcome.xs ≡ author_specs.axis packed.now 274877906944 33554432 (length packed.now)) × (outcome.ys ≡ author_specs.axis packed.now 1 2048 (length packed.now)) × (outcome.zs ≡ author_specs.axis packed.now 4096 33554432 (length packed.now)) }
+{
+    let rl_room_value_xs = out_value_xs.len();
+    let rl_room_value_ys = out_value_ys.len();
+    let rl_room_value_zs = out_value_zs.len();
+    let rl_it = horizon_rattle_mc_wire::unpack_block_pos_batch(packed);
+    let horizon_rattle_mc_wire::UnpackedBlockPos { xs: rl_value_xs, ys: rl_value_ys, zs: rl_value_zs } = rl_it;
+    let rl_size_value_xs = put(rl_value_xs.as_slice(), out_value_xs);
+    let rl_size_value_ys = put(rl_value_ys.as_slice(), out_value_ys);
+    let rl_size_value_zs = put(rl_value_zs.as_slice(), out_value_zs);
+    HorizonRattleMcWireUnpackBlockPosBatchResult {
+        status: if rl_size_value_xs <= rl_room_value_xs && rl_size_value_ys <= rl_room_value_ys && rl_size_value_zs <= rl_room_value_zs { 0 } else { 3 },
+        value_xs_len: rl_size_value_xs,
+        value_ys_len: rl_size_value_ys,
+        value_zs_len: rl_size_value_zs,
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleMcWireEncodeVarintSliceResult {
+    pub status: u32,
+    pub value_len: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_mc_wire_encode_varint_slice(values: &[u32], out_value: &mut [u8]) -> HorizonRattleMcWireEncodeVarintSliceResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : (List ℕ) = (take result.value_len out_value.new) in (outcome ≡ author_specs.encode_varints values.now) × (length outcome ≤ 5 * length values.now) }
+{
+    let rl_room_value = out_value.len();
+    let rl_it = horizon_rattle_mc_wire::encode_varint_slice(values);
+    let rl_value = rl_it;
+    let rl_size_value = put(rl_value.as_slice(), out_value);
+    HorizonRattleMcWireEncodeVarintSliceResult {
+        status: if rl_size_value <= rl_room_value { 0 } else { 3 },
+        value_len: rl_size_value,
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HorizonRattleMcWireDecodeVarintSliceResult {
+    pub status: u32,
+    pub value_values_len: usize,
+    pub value_consumed: usize,
+}
+
+#[total]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_rattle_mc_wire_decode_varint_slice(bytes: &[u8], expected_count: usize, out_value_values: &mut [u32]) -> HorizonRattleMcWireDecodeVarintSliceResult
+    ensures status { result.status ≤ 3 }
+    ensures clause_0_0 { result.status ≡ 0 → let outcome : Option DecodedVarInts = Some (record { values = take result.value_values_len out_value_values.new; consumed = result.value_consumed }) in elim outcome [ | Some out ↦ (length out.values ≡ expected_count) × (out.consumed ≤ length bytes.now) × (author_specs.decode_varints bytes.now expected_count ≡ Some (out.values, out.consumed)) | None ↦ author_specs.decode_varints bytes.now expected_count ≡ None ] }
+    ensures clause_0_1 { result.status ≡ 1 → let outcome : Option DecodedVarInts = None in elim outcome [ | Some out ↦ (length out.values ≡ expected_count) × (out.consumed ≤ length bytes.now) × (author_specs.decode_varints bytes.now expected_count ≡ Some (out.values, out.consumed)) | None ↦ author_specs.decode_varints bytes.now expected_count ≡ None ] }
+{
+    let rl_room_value_values = out_value_values.len();
+    match horizon_rattle_mc_wire::decode_varint_slice(bytes, expected_count) {
+        Some(rl_it) => {
+            let horizon_rattle_mc_wire::DecodedVarInts { values: rl_value_values, consumed: rl_value_consumed } = rl_it;
+            let rl_size_value_values = put(rl_value_values.as_slice(), out_value_values);
+            HorizonRattleMcWireDecodeVarintSliceResult {
+                status: if rl_size_value_values <= rl_room_value_values { 0 } else { 3 },
+                value_values_len: rl_size_value_values,
+                value_consumed: rl_value_consumed,
+            }
+        }
+        None => {
+            HorizonRattleMcWireDecodeVarintSliceResult { status: 1, value_values_len: 0, value_consumed: 0 }
+        }
+    }
+}

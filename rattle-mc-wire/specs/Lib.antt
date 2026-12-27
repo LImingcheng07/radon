@@ -1,0 +1,99 @@
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    drop, List, Option, Some, None, [], cond, ltb, length, pos, ℕ, ℤ,
+    ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-ℤ◌, ◌/◌, ◌∷◌
+from native.List use get_or
+from RattleIntegers.Integer use modulo, positive_part, ◌+ℤ◌
+
+abbrev pub at : List ℕ → ℕ → ℕ
+at xs i = get_or xs i 0
+
+-- Successive divisions expose the eight bytes in little-endian order.
+abbrev pub bswap64 : ℕ → ℕ
+bswap64 w =
+    (w % 256) * 72057594037927936
+    + (w / 256 % 256) * 281474976710656
+    + (w / 256 / 256 % 256) * 1099511627776
+    + (w / 256 / 256 / 256 % 256) * 4294967296
+    + (w / 256 / 256 / 256 / 256 % 256) * 16777216
+    + (w / 256 / 256 / 256 / 256 / 256 % 256) * 65536
+    + (w / 256 / 256 / 256 / 256 / 256 / 256 % 256) * 256
+    + (w / 256 / 256 / 256 / 256 / 256 / 256 / 256 % 256)
+
+abbrev pub swapped : List ℕ → ℕ → List ℕ
+swapped ws zero = []
+swapped ws (suc i) = swapped ws i ++ [ bswap64 (at ws i) ]
+
+abbrev pub bswap_words : List ℕ → List ℕ
+bswap_words ws = swapped ws (length ws)
+
+abbrev pub coord : List ℤ → ℕ → ℤ
+coord xs i = get_or xs i (pos 0)
+
+abbrev pub bias : ℤ → ℕ
+bias x = positive_part (x +ℤ pos 2147483648)
+
+-- Euclidean remainders select the low 26, 26 and 12 bits, even for negative
+-- coordinates. Addition of these disjoint fields is the bitwise union.
+abbrev pub pack : ℤ → ℤ → ℤ → ℕ
+pack x y z = modulo x 67108864 * 274877906944 + modulo z 67108864 * 4096 + modulo y 4096
+
+abbrev pub packed : List ℤ → List ℤ → List ℤ → ℕ → List ℕ
+packed xs ys zs zero = []
+packed xs ys zs (suc i) =
+    packed xs ys zs i ++ [ pack (coord xs i) (coord ys i) (coord zs i) ]
+
+-- The sign bit has weight -half. Subtract the modulus when it is set.
+abbrev pub signed : ℕ → ℕ → ℤ
+signed w half =
+    let v = w % (2 * half) in
+    cond (ltb v half) (pos v) (pos v -ℤ pos (2 * half))
+
+abbrev pub axis : List ℕ → ℕ → ℕ → ℕ → List ℤ
+axis ws divisor half zero = []
+axis ws divisor half (suc i) =
+    axis ws divisor half i ++ [ signed (at ws i / divisor) half ]
+
+-- k is the number of full seven-bit groups still available before the
+-- last four bits. Only the high bit marks a nonterminal byte.
+abbrev pub digits : ℕ → ℕ → List ℕ
+digits zero v = [ v % 16 ]
+digits (suc k) v =
+    cond (ltb v 128) [ v ] ((v % 128 + 128) ∷ digits k (v / 128))
+
+abbrev pub encode_varint : ℕ → List ℕ
+encode_varint v = digits 4 v
+
+abbrev pub encoded : List ℕ → ℕ → List ℕ
+encoded xs zero = []
+encoded xs (suc n) = encoded xs n ++ encode_varint (at xs n)
+
+abbrev pub encode_varints : List ℕ → List ℕ
+encode_varints xs = encoded xs (length xs)
+
+-- Combine a low group with the recursively decoded high groups. The count
+-- is local to this VarInt, so following bytes need never be inspected.
+abbrev pub join_digit : ℕ → Option (ℕ × ℕ) → Option (ℕ × ℕ)
+join_digit b None = None
+join_digit b (Some high) = Some (b % 128 + 128 * high.0, high.1 + 1)
+
+abbrev pub read_digits : ℕ → List ℕ → Option (ℕ × ℕ)
+read_digits k [] = None
+read_digits zero (b ∷ bs) = cond (ltb b 128) (Some (b % 16, 1)) None
+read_digits (suc k) (b ∷ bs) =
+    cond (ltb b 128) (Some (b, 1)) (join_digit b (read_digits k bs))
+
+abbrev pub read_varint : List ℕ → Option (ℕ × ℕ)
+read_varint bs = read_digits 4 bs
+
+abbrev pub advance : List ℕ → Option (List ℕ × ℕ) → Option (List ℕ × ℕ)
+advance bs None = None
+advance bs (Some prior) =
+    elim (read_varint (drop prior.1 bs)) [
+      | None ↦ None
+      | Some next ↦ Some (prior.0 ++ [ next.0 ], prior.1 + next.1)
+    ]
+
+abbrev pub decode_varints : List ℕ → ℕ → Option (List ℕ × ℕ)
+decode_varints bs zero = Some ([], 0)
+decode_varints bs (suc n) = advance bs (decode_varints bs n)

@@ -1,0 +1,47 @@
+from RattleGenerated.Prelude use ThisTarget, Some, length, ◌*◌, ◌-◌, ◌≡◌, ◌≤◌
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.horizon_rattle_mc_wire.crate.given use
+    bswap_u64_slice-given, decode_varint_slice-given, encode_varint_slice-given,
+    pack_block_pos_batch-given, unpack_block_pos_batch-given
+from Rattle.horizon_rattle_mc_wire.specs use decode_varints, encoded, swapped, packed, axis
+
+abbrev pub bswap_u64_slice {𝓁} : bswap_u64_slice-given {𝓁, _}
+bswap_u64_slice = record {
+  loop-i = λ now. (now.i ≤ length now.words.now) × (length now.out ≡ now.i)
+      × (now.out ≡ swapped now.words.now now.i);
+  loop-i-measure = λ now. length now.words - now.i;
+}
+
+abbrev pub pack_block_pos_batch {𝓁} : pack_block_pos_batch-given {𝓁, _}
+pack_block_pos_batch = record {
+  loop-i = λ now. (now.i ≤ length now.xs.now) × (length now.out ≡ now.i)
+      × (now.out ≡ packed now.xs.now now.ys.now now.zs.now now.i);
+  loop-i-measure = λ now. length now.xs - now.i;
+}
+
+abbrev pub unpack_block_pos_batch {𝓁} : unpack_block_pos_batch-given {𝓁, _}
+unpack_block_pos_batch = record {
+  loop-i = λ now. (now.i ≤ length now.packed.now)
+      × (length now.xs ≡ now.i) × (length now.ys ≡ now.i) × (length now.zs ≡ now.i)
+      × (now.xs ≡ axis now.packed.now 274877906944 33554432 now.i)
+      × (now.ys ≡ axis now.packed.now 1 2048 now.i)
+      × (now.zs ≡ axis now.packed.now 4096 33554432 now.i);
+  loop-i-measure = λ now. length now.packed - now.i;
+}
+
+abbrev pub encode_varint_slice {𝓁} : encode_varint_slice-given {𝓁, _}
+encode_varint_slice = record {
+  loop-i = λ now. (now.i ≤ length now.values.now)
+      × (length now.out ≤ 5 * now.i)
+      × (now.out ≡ encoded now.values.now now.i);
+  loop-i-measure = λ now. length now.values - now.i;
+}
+
+abbrev pub decode_varint_slice {𝓁} : decode_varint_slice-given {𝓁, _}
+decode_varint_slice = record {
+  loop-i = λ now. (now.i ≤ now.expected_count) × (length now.values ≡ now.i)
+      × (now.consumed ≤ length now.bytes.now)
+      × (decode_varints now.bytes.now now.i ≡ Some (now.values, now.consumed));
+  loop-i-measure = λ now. now.expected_count - now.i;
+}

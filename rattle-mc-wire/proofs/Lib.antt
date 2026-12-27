@@ -1,0 +1,103 @@
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    ThisTarget, take, drop, refl, List, Some, None, [], length, pos, ℕ, ℤ,
+    ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.horizon_rattle_mc_wire.specs use
+    at, bias, bswap64, coord, decode_varints, digits, encode_varint, encode_varints, encoded, read_digits
+from RattleIntegers.Integer use negsuc, modulo, negative_part
+from std.List use append_assoc, append-nil
+from native.List use drop-eq-get_or-cons, drop_of_length-le, drop_left, elements, get_elem?,
+    get_elem?-eq-get_or, length-append, lengths, take-length, take-suc
+from native.Nat use div-div-eq-div-mul, div-one
+from native.Bits use bit_laws
+
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.horizon_rattle_mc_wire.crate.needs use
+    unpack_block_pos_batch-loop-i-preserved-goal, encode_varint_slice-loop-i-preserved-goal,
+    decode_varint_slice-returns-else-read_varint-goal
+
+pub elem-eq-at : (xs : List ℕ) (i v : ℕ) → i < length xs → get_elem? xs i ≡ Some v → v ≡ at xs i
+elem-eq-at xs i v hi he = grind_qf (get_elem?-eq-get_or xs 0 hi)
+
+pub signed-elem : (xs : List ℤ) (i : ℕ) (v : ℤ) → i < length xs → get_elem? xs i ≡ Some v → v ≡ coord xs i
+signed-elem xs i v hi he = grind_qf (get_elem?-eq-get_or xs (pos 0) hi)
+
+-- An i32 biased by 2^31 has exactly the required low bits.
+pub low26 : (x : ℤ) → negative_part x ≤ 2147483648 → bias x % 67108864 ≡ modulo x 67108864
+low26 (pos n) h = omega
+low26 (negsuc n) h = grind_qf
+
+pub low12 : (x : ℤ) → negative_part x ≤ 2147483648 → bias x % 4096 ≡ modulo x 4096
+low12 (pos n) h = omega
+low12 (negsuc n) h = grind_qf
+
+pub byte-head : (bs : List ℕ) (j v : ℕ) → j < length bs → get_elem? bs j ≡ Some v →
+    drop j bs ≡ v ∷ drop (suc j) bs
+byte-head bs j v hj he = grind_qf (elem-eq-at bs j v hj he, drop-eq-get_or-cons bs j 0 hj)
+
+pub no-byte : (bs : List ℕ) (j : ℕ) → length bs ≤ j → drop j bs ≡ []
+no-byte bs j hj = drop_of_length-le bs hj
+
+-- A truncated or overlong value invalidates all longer requested prefixes.
+pub failure : (bs : List ℕ) (i n : ℕ) → i ≤ n →
+    decode_varints bs i ≡ None → decode_varints bs n ≡ None
+failure bs i zero hi h = grind_qf
+failure bs i (suc n) hi h = grind (failure bs i n)
+
+pub ruleset default_tactic = (auto, append_assoc, append-nil, bit_laws, div-div-eq-div-mul, div-one,
+    lengths, elements, get_elem?-eq-get_or, elem-eq-at, signed-elem, low26, low12, byte-head, no-byte)
+
+pub unpack_block_pos_batch-loop-i-preserved {𝓁} : unpack_block_pos_batch-loop-i-preserved-goal {𝓁}
+unpack_block_pos_batch-loop-i-preserved known =
+    grind only (known.loop-i.invariant, known.loop-i-test.is, known.len-4.ensures.value,
+        known.i.is, known.element-packed.is, known.signed26.ensures.value,
+        known.signed12.ensures.value, known.signed26-2.ensures.value,
+        known.push.ensures.value, known.push-2.ensures.value, known.push-3.ensures.value,
+        elem-eq-at, lengths, div-one)
+
+pub encode_varint_slice-loop-i-preserved {𝓁} : encode_varint_slice-loop-i-preserved-goal {𝓁}
+encode_varint_slice-loop-i-preserved known =
+    grind only (known.loop-i.invariant, known.loop-i-test.is, known.len-2.ensures.value,
+        known.i.is, known.element-values.is, known.write_varint.ensures.value, elem-eq-at)
+
+pub decode_varint_slice-returns-else-read_varint {𝓁} : decode_varint_slice-returns-else-read_varint-goal {𝓁}
+decode_varint_slice-returns-else-read_varint known =
+    failure known.args.bytes.now (suc known.loop-i.i) known.args.expected_count
+        known.loop-i-test.is (grind only (known.loop-i.invariant,
+            known.split_at-rest.ensures, known.read_varint-value.ensures.value, known.in-None.is))
+
+pub involution : (w : ℕ) → w < 18446744073709551616 → bswap64 (bswap64 w) ≡ w
+involution w hw = omega hw
+
+abbrev pub capacity : ℕ → ℕ
+capacity zero = 16
+capacity (suc k) = 128 * capacity k
+
+-- No condition on the trailing bytes. This also establishes that the
+-- decoded count stops exactly where the next VarInt starts.
+pub digits-roundtrip : (k v : ℕ) (tail : List ℕ) → v < capacity k →
+    read_digits k (digits k v ++ tail) ≡ Some (v, length (digits k v))
+digits-roundtrip zero v tail hv = grind_qf
+digits-roundtrip (suc k) v tail hv =
+    let ih = digits-roundtrip k (v / 128) tail (omega hv) in
+    grind_qf ih
+
+abbrev pub all-u32 : List ℕ → Type 0
+all-u32 xs = (i : ℕ) → i < length xs → at xs i < 4294967296
+
+pub prefix-roundtrip : (xs : List ℕ) (n : ℕ) (tail : List ℕ) → all-u32 xs → n ≤ length xs →
+    decode_varints (encoded xs n ++ tail) n ≡ Some (take n xs, length (encoded xs n))
+prefix-roundtrip xs zero tail valid hn = refl
+prefix-roundtrip xs (suc n) tail valid hn =
+    let word = encode_varint (at xs n) in
+    let ih = prefix-roundtrip xs n (word ++ tail) valid (omega hn) in
+    let one = digits-roundtrip 4 (at xs n) tail (valid n hn) in
+    grind_qf (ih, one, take-suc xs n 0 hn, append_assoc (encoded xs n) word tail,
+        drop_left (encoded xs n) (word ++ tail), length-append (encoded xs n) word)
+
+pub roundtrip : (xs : List ℕ) → all-u32 xs →
+    decode_varints (encode_varints xs) (length xs) ≡ Some (xs, length (encode_varints xs))
+roundtrip xs valid = grind_qf (prefix-roundtrip xs (length xs) [] valid omega,
+    take-length xs, append-nil (encode_varints xs))

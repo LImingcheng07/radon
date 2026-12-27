@@ -1,0 +1,268 @@
+//! FriendlyByteBuf payloads without array-length prefixes.
+
+#[total]
+fn reverse_bytes(w: u64) -> u64
+    ensures { result ≡ specs.bswap64 w }
+{
+    ((w % 256u64) << 56u32)
+        + (((w >> 8u32) % 256u64) << 48u32)
+        + (((w >> 16u32) % 256u64) << 40u32)
+        + (((w >> 24u32) % 256u64) << 32u32)
+        + (((w >> 32u32) % 256u64) << 24u32)
+        + (((w >> 40u32) % 256u64) << 16u32)
+        + (((w >> 48u32) % 256u64) << 8u32)
+        + ((w >> 56u32) % 256u64)
+}
+
+/// Reverse each word between native little-endian and network byte order.
+//@ export
+#[total]
+pub fn bswap_u64_slice(words: &[u64]) -> Vec<u64>
+    ensures { (length result ≡ length words.now) × (result ≡ specs.bswap_words words.now) }
+{
+    let mut out: Vec<u64> = Vec::with_capacity(words.len());
+    let mut i: usize = 0;
+    while i < words.len() {
+        out.push(reverse_bytes(words[i]));
+        i += 1;
+    }
+    out
+}
+
+// Bias by a multiple of both field sizes before narrowing. This also works
+// for i32::MIN and never casts a negative integer to an unsigned one.
+#[total]
+fn biased(x: i32) -> u64
+    ensures { result ≡ specs.bias x }
+{
+    ((x as i64) + 2147483648i64) as u64
+}
+
+#[total]
+fn pack_one(x: i32, y: i32, z: i32) -> u64
+    ensures { result ≡ specs.pack x y z }
+{
+    ((biased(x) % 67108864) << 38u32)
+        + ((biased(z) % 67108864) << 12u32)
+        + (biased(y) % 4096)
+}
+
+/// Place X, Z, Y in bits 63..38, 37..12, 11..0. Reject unequal input lengths.
+//@ export
+#[total]
+pub fn pack_block_pos_batch(xs: &[i32], ys: &[i32], zs: &[i32]) -> Option<Vec<u64>>
+    ensures {
+        elim result [
+          | Some out ↦ (length xs.now ≡ length ys.now) × (length xs.now ≡ length zs.now)
+              × (length out ≡ length xs.now)
+              × (out ≡ specs.packed xs.now ys.now zs.now (length xs.now))
+          | None ↦ (length xs.now ≢ length ys.now) ⊎ (length xs.now ≢ length zs.now)
+        ]
+    }
+{
+    if xs.len() != ys.len() || xs.len() != zs.len() {
+        return None;
+    }
+    let mut out: Vec<u64> = Vec::with_capacity(xs.len());
+    let mut i: usize = 0;
+    while i < xs.len() {
+        out.push(pack_one(xs[i], ys[i], zs[i]));
+        i += 1;
+    }
+    Some(out)
+}
+
+#[derive(Drop)]
+pub struct UnpackedBlockPos {
+    pub xs: Vec<i32>,
+    pub ys: Vec<i32>,
+    pub zs: Vec<i32>,
+}
+
+#[total]
+fn signed26(w: u64) -> i32
+    ensures { result ≡ specs.signed w 33554432 }
+{
+    let v = (w % 67108864) as i32;
+    if v < 33554432 { v } else { v - 67108864 }
+}
+
+#[total]
+fn signed12(w: u64) -> i32
+    ensures { result ≡ specs.signed w 2048 }
+{
+    let v = (w % 4096) as i32;
+    if v < 2048 { v } else { v - 4096 }
+}
+
+/// Extract all three coordinates with their own signed field widths.
+//@ export
+#[total]
+pub fn unpack_block_pos_batch(packed: &[u64]) -> UnpackedBlockPos
+    ensures {
+        (length result.xs ≡ length packed.now) × (length result.ys ≡ length packed.now)
+        × (length result.zs ≡ length packed.now)
+        × (result.xs ≡ specs.axis packed.now 274877906944 33554432 (length packed.now))
+        × (result.ys ≡ specs.axis packed.now 1 2048 (length packed.now))
+        × (result.zs ≡ specs.axis packed.now 4096 33554432 (length packed.now))
+    }
+{
+    let mut xs: Vec<i32> = Vec::with_capacity(packed.len());
+    let mut ys: Vec<i32> = Vec::with_capacity(packed.len());
+    let mut zs: Vec<i32> = Vec::with_capacity(packed.len());
+    let mut i: usize = 0;
+    while i < packed.len() {
+        let w = packed[i];
+        xs.push(signed26(w >> 38u32));
+        ys.push(signed12(w));
+        zs.push(signed26(w >> 12u32));
+        i += 1;
+    }
+    UnpackedBlockPos { xs, ys, zs }
+}
+
+// VarInts are unsigned shifts of the original Java int bit pattern. Unroll
+// the five-byte limit so that all shifts have statically known widths.
+#[total]
+fn write_varint(out: &mut Vec<u8>, x: u32)
+    ensures {
+        (out.new ≡ out.old ++ specs.encode_varint x)
+        × (length out.new ≤ length out.old + 5)
+    }
+{
+    if x < 128 {
+        out.push(x as u8);
+        return;
+    }
+    out.push(((x % 128) + 128) as u8);
+    let x1 = x >> 7u32;
+    if x1 < 128 {
+        out.push(x1 as u8);
+        return;
+    }
+    out.push(((x1 % 128) + 128) as u8);
+    let x2 = x1 >> 7u32;
+    if x2 < 128 {
+        out.push(x2 as u8);
+        return;
+    }
+    out.push(((x2 % 128) + 128) as u8);
+    let x3 = x2 >> 7u32;
+    if x3 < 128 {
+        out.push(x3 as u8);
+        return;
+    }
+    out.push(((x3 % 128) + 128) as u8);
+    let x4 = x3 >> 7u32;
+    out.push(x4 as u8);
+}
+
+/// Encode the Java int bit patterns consecutively, without a count prefix.
+//@ export
+#[total]
+pub fn encode_varint_slice(values: &[u32]) -> Vec<u8>
+    ensures {
+        (result ≡ specs.encode_varints values.now)
+        × (length result ≤ 5 * length values.now)
+    }
+{
+    let mut out: Vec<u8> = Vec::with_capacity(values.len());
+    let mut i: usize = 0;
+    while i < values.len() {
+        write_varint(&mut out, values[i]);
+        i += 1;
+    }
+    out
+}
+
+// Every group contributes disjoint bits. On the fifth byte Java's 32-bit
+// left shift discards the top three payload bits, even on a nonminimal input.
+#[total]
+fn read_varint(bytes: &[u8]) -> Option<(u32, usize)>
+    ensures {
+        elim result [
+          | Some pair ↦ (specs.read_varint bytes.now ≡ Some pair)
+              × (1 ≤ pair.1) × (pair.1 ≤ length bytes.now)
+          | None ↦ specs.read_varint bytes.now ≡ None
+        ]
+    }
+{
+    if bytes.len() == 0 {
+        return None;
+    }
+    let b0 = bytes[0];
+    let v0 = (b0 % 128) as u32;
+    if b0 < 128 {
+        return Some((v0, 1));
+    }
+
+    if bytes.len() <= 1 {
+        return None;
+    }
+    let b1 = bytes[1];
+    let v1 = v0 + (((b1 % 128) as u32) << 7u32);
+    if b1 < 128 {
+        return Some((v1, 2));
+    }
+
+    if bytes.len() <= 2 {
+        return None;
+    }
+    let b2 = bytes[2];
+    let v2 = v1 + (((b2 % 128) as u32) << 14u32);
+    if b2 < 128 {
+        return Some((v2, 3));
+    }
+
+    if bytes.len() <= 3 {
+        return None;
+    }
+    let b3 = bytes[3];
+    let v3 = v2 + (((b3 % 128) as u32) << 21u32);
+    if b3 < 128 {
+        return Some((v3, 4));
+    }
+
+    if bytes.len() <= 4 {
+        return None;
+    }
+    let b4 = bytes[4];
+    if b4 >= 128 {
+        return None;
+    }
+    Some((v3 + (((b4 % 16) as u32) << 28u32), 5))
+}
+
+#[derive(Drop)]
+pub struct DecodedVarInts {
+    pub values: Vec<u32>,
+    pub consumed: usize,
+}
+
+/// Read exactly the requested count and report where the next field begins.
+//@ export
+#[total]
+pub fn decode_varint_slice(bytes: &[u8], expected_count: usize) -> Option<DecodedVarInts>
+    ensures {
+        elim result [
+          | Some out ↦ (length out.values ≡ expected_count) × (out.consumed ≤ length bytes.now)
+              × (specs.decode_varints bytes.now expected_count ≡ Some (out.values, out.consumed))
+          | None ↦ specs.decode_varints bytes.now expected_count ≡ None
+        ]
+    }
+{
+    // A count from the network must not trigger an unbounded reservation.
+    let mut values: Vec<u32> = Vec::new();
+    let mut consumed: usize = 0;
+    let mut i: usize = 0;
+    while i < expected_count {
+        let (_, rest) = bytes.split_at(consumed);
+        let Some((value, used)) = read_varint(rest) else {
+            return None;
+        };
+        values.push(value);
+        consumed += used;
+        i += 1;
+    }
+    Some(DecodedVarInts { values, consumed })
+}

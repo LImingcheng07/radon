@@ -1,0 +1,361 @@
+{
+ "format": 1,
+ "command": "doubt",
+ "complete": true,
+ "score_means": "the changes that the proof rejects, out of those that it rejects and those that slip through. Changes that gave the same result as the original on every input tried, and those that this couldn't decide, are left out. It can be too high, since a rejection may only mean that the tactic gave up, and 100% isn't proof of a complete contract. It can be too low where no input could be tried, since a change that makes no difference then counts too",
+ "date": "2026-12-27T10:57:41+00:00",
+ "sources": {
+  "proofs/Invariants.antt": "27fa0a7b679834b68c4a1f3ea6b67c42b82771c36f5fb9025c79fa060d1f3829",
+  "proofs/Lib.antt": "0e38563273fa1c6853398849eede60f1ec0f57ddbf71a326e99cb07e9a6c24fd",
+  "rattle-litewait.conf": "c234cdefcb50ba61cb5ea7f9ea1ac15873a2ae1e42e1e33024a8c8d6661c4df0",
+  "specs/Lib.antt": "f74ef8992c27743b3636cb851d9b0d695536ec95becd491d457a9c6f006cba8e",
+  "src/lib.rt": "7433dd25db23f6302e4e76fd13770a48c6b20116bfb3e083dad164920a3c9311"
+ },
+ "sources_sha256": "803a6960ef2a522ddd24e22bce98113616562ee08ca9c67b9f972d33554da49c",
+ "compiler_sha256": "f5f6452a01e1d6d631bf33719774c6e4e755175ffd7ebe7e048e336e353f92f1",
+ "functions": [
+  {
+   "name": "bswap_u64_slice",
+   "file": "src/lib.rt",
+   "line": 20,
+   "public": true,
+   "score": 100,
+   "mutants": [
+    {
+     "line": 22,
+     "column": 1,
+     "kind": "body",
+     "old": "{ let mut out: Vec<u64> = Vec::with_capacity(words.len()); …",
+     "new": "{ Vec::new() }",
+     "goals": [
+      "returns"
+     ],
+     "edit": {
+      "offset": 715,
+      "length": 191,
+      "text": "{ Vec::new() }"
+     },
+     "says": "`bswap_u64_slice` did nothing but return `Vec::new()`",
+     "without_own_answers": true,
+     "example": {
+      "input": "words = [0]",
+      "original": "[0]",
+      "changed": "[]",
+      "stops": false,
+      "breaks_contract": true
+     },
+     "verdict": "rejected",
+     "shown": true,
+     "by": "contract",
+     "seconds": 11.1
+    },
+    {
+     "line": 25,
+     "column": 13,
+     "kind": "comparison",
+     "old": "<",
+     "new": "<=",
+     "goals": [
+      "in_bounds-words"
+     ],
+     "edit": {
+      "offset": 816,
+      "length": 1,
+      "text": "<="
+     },
+     "says": "line 25 said `<=` instead of `<`",
+     "example": {
+      "input": "words = []",
+      "original": "[]",
+      "changed": "has undefined behaviour",
+      "stops": true,
+      "breaks_contract": false
+     },
+     "verdict": "rejected",
+     "shown": true,
+     "by": "safety",
+     "seconds": 9.65
+    },
+    {
+     "line": 25,
+     "column": 11,
+     "kind": "condition",
+     "old": "i < words.len()",
+     "new": "!(i < words.len())",
+     "goals": [
+      "in_bounds-words",
+      "returns"
+     ],
+     "edit": {
+      "offset": 814,
+      "length": 15,
+      "text": "!(i < words.len())"
+     },
+     "says": "line 25 tested the opposite of `i < words.len()`",
+     "example": {
+      "input": "words = []",
+      "original": "[]",
+      "changed": "has undefined behaviour",
+      "stops": true,
+      "breaks_contract": false
+     },
+     "verdict": "rejected",
+     "shown": true,
+     "by": "contract",
+     "seconds": 6.87
+    },
+    {
+     "line": 25,
+     "column": 5,
+     "kind": "statement",
+     "old": "while i < words.len() { out.push(reverse_bytes(words[i])); …",
+     "new": "",
+     "goals": [
+      "returns"
+     ],
+     "edit": {
+      "offset": 808,
+      "length": 88,
+      "text": ""
+     },
+     "says": "line 25 didn't have `while i < words.len() { out.push(reverse_bytes(words[i])); …`",
+     "without_own_answers": true,
+     "example": {
+      "input": "words = [0]",
+      "original": "[0]",
+      "changed": "[]",
+      "stops": false,
+      "breaks_contract": true
+     },
+     "verdict": "rejected",
+     "shown": true,
+     "by": "contract",
+     "seconds": 8.77
+    },
+    {
+     "line": 24,
+     "column": 24,
+     "kind": "constant",
+     "old": "0",
+     "new": "1",
+     "goals": [
+      "loop-i-init"
+     ],
+     "edit": {
+      "offset": 801,
+      "length": 1,
+      "text": "1"
+     },
+     "says": "line 24 said `1` instead of `0`",
+     "example": {
+      "input": "words = [0]",
+      "original": "[0]",
+      "changed": "[]",
+      "stops": false,
+      "breaks_contract": true
+     },
+     "verdict": "rejected",
+     "shown": true,
+     "by": "contract",
+     "seconds": 11.89
+    },
+    {
+     "line": 27,
+     "column": 11,
+     "kind": "operator",
+     "old": "+=",
+     "new": "-=",
+     "goals": [
+      "overflow_sub-i",
+      "loop-i-preserved",
+      "loop-i-smaller"
+     ],
+     "edit": {
+      "offset": 885,
+      "length": 2,
+      "text": "-="
+     },
+     "says": "line 27 said `-=` instead of `+=`",
+     "example": {
+      "input": "words = [0]",
+      "original": "[0]",
+      "changed": "has undefined behaviour",
+      "stops": true,
+      "breaks_contract": false
+     },
+     "verdict": "rejected",
+     "shown": true,
+     "by": "contract",
+     "seconds": 21.0
+    },
+    {
+     "line": 22,
+     "column": 1,
+     "kind": "body",
+     "old": "{ let mut out: Vec<u64> = Vec::with_capacity(words.len()); …",
+     "new": "{ words.to_vec() }",
+     "goals": [
+      "returns"
+     ],
+     "edit": {
+      "offset": 715,
+      "length": 191,
+      "text": "{ words.to_vec() }"
+     },
+     "says": "`bswap_u64_slice` did nothing but return a copy of `words`",
+     "without_own_answers": true,
+     "example": {
+      "input": "words = [1]",
+      "original": "[72057594037927936]",
+      "changed": "[1]",
+      "stops": false,
+      "breaks_contract": true
+     },
+     "verdict": "rejected",
+     "shown": true,
+     "by": "contract",
+     "seconds": 19.79
+    },
+    {
+     "line": 26,
+     "column": 9,
+     "kind": "statement",
+     "old": "out.push(reverse_bytes(words[i]));",
+     "new": "",
+     "goals": [
+      "loop-i-preserved"
+     ],
+     "edit": {
+      "offset": 840,
+      "length": 34,
+      "text": ""
+     },
+     "says": "line 26 didn't have `out.push(reverse_bytes(words[i]));`",
+     "example": {
+      "input": "words = [0]",
+      "original": "[0]",
+      "changed": "[]",
+      "stops": false,
+      "breaks_contract": true
+     },
+     "verdict": "rejected",
+     "shown": true,
+     "by": "contract",
+     "seconds": 8.87
+    },
+    {
+     "line": 27,
+     "column": 14,
+     "kind": "constant",
+     "old": "1",
+     "new": "2",
+     "goals": [
+      "loop-i-preserved"
+     ],
+     "edit": {
+      "offset": 888,
+      "length": 1,
+      "text": "2"
+     },
+     "says": "line 27 said `2` instead of `1`",
+     "example": {
+      "input": "words = [0, 0]",
+      "original": "[0, 0]",
+      "changed": "[0]",
+      "stops": false,
+      "breaks_contract": true
+     },
+     "verdict": "rejected",
+     "shown": true,
+     "by": "contract",
+     "seconds": 15.59
+    },
+    {
+     "line": 27,
+     "column": 9,
+     "kind": "statement",
+     "old": "i += 1;",
+     "new": "",
+     "goals": [
+      "loop-i-preserved",
+      "loop-i-smaller"
+     ],
+     "edit": {
+      "offset": 883,
+      "length": 7,
+      "text": ""
+     },
+     "says": "line 27 didn't have `i += 1;`",
+     "example": {
+      "input": "words = [0]",
+      "original": "[0]",
+      "changed": "doesn't end soon",
+      "stops": true,
+      "breaks_contract": false
+     },
+     "verdict": "rejected",
+     "shown": false,
+     "by": "contract",
+     "seconds": 18.76
+    },
+    {
+     "line": 27,
+     "column": 14,
+     "kind": "constant",
+     "old": "1",
+     "new": "0",
+     "goals": [
+      "loop-i-preserved",
+      "loop-i-smaller"
+     ],
+     "edit": {
+      "offset": 888,
+      "length": 1,
+      "text": "0"
+     },
+     "says": "line 27 said `0` instead of `1`",
+     "example": {
+      "input": "words = [0]",
+      "original": "[0]",
+      "changed": "doesn't end soon",
+      "stops": true,
+      "breaks_contract": false
+     },
+     "verdict": "rejected",
+     "shown": false,
+     "by": "contract",
+     "seconds": 19.79
+    }
+   ],
+   "contract": [
+    {
+     "clause": "ensures",
+     "text": "(length result ≡ length words.now) × (result ≡ specs.bswap_words words.now)"
+    }
+   ],
+   "made": 11,
+   "not_tried": 0,
+   "doesnt_compile": 0,
+   "same_program": 0,
+   "seconds": 164.3,
+   "only": [
+    "bswap_u64_slice"
+   ],
+   "inputs_tried": 16,
+   "counts": {
+    "rejected": 11,
+    "survived": 0,
+    "rejected_no_difference": 0,
+    "survived_no_difference": 0,
+    "undecided": 0,
+    "rejected_and_shown_wrong": 9,
+    "rejected_by_safety_alone": 1
+   }
+  }
+ ],
+ "notes": [],
+ "only": "bswap_u64_slice",
+ "crate": "horizon_rattle_mc_wire",
+ "verify_seconds": 45.2,
+ "seconds": 233.2
+}

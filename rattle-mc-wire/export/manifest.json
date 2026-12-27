@@ -1,0 +1,202 @@
+{
+  "made_by": "rattle-litewait export",
+  "format": 1,
+  "crate": "horizon_rattle_mc_wire",
+  "proof": "PROVED",
+  "proved": true,
+  "covers": "Rattle checked the source of the crate and of the C wrapper around it: every contract that is listed here, of the very functions that the library has, and that they have no undefined behaviour for any argument of their types. An empty program that has the whole library also got a verdict, which it can't if anything in it calls foreign code.",
+  "does_not_cover": [
+    "the machine code: no theorem covers the compiler's output in a library",
+    "the four lines that give the library the standard heap, which a program has by default",
+    "the step that joins that code to a shared object, and the system's linker and C library",
+    "the glue for Node.js and Java, and the package for each language",
+    "that a caller in C passes pointers to memory of the length it says, and leaves it alone during the call",
+    "running out of stack or memory, which ends the process"
+  ],
+  "axioms": [],
+  "trusts": "The standard library's proofs came checked in the bundle, so a PROVED here trusts whoever made that.",
+  "functions": [
+    {
+      "name": "bswap_u64_slice",
+      "symbol": "horizon_rattle_mc_wire_bswap_u64_slice",
+      "signature": "pub fn bswap_u64_slice(words: &[u64]) -> Vec<u64>",
+      "c_prototype": "horizon_rattle_mc_wire_bswap_u64_slice_result horizon_rattle_mc_wire_bswap_u64_slice(const uint64_t *words, size_t words_len, uint64_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "(length result ≡ length words.now) × (result ≡ specs.bswap_words words.now)"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : (List ℕ) = (take result.value_len out_value.new) in (length outcome ≡ length words.now) × (outcome ≡ author_specs.bswap_words words.now)"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:20"
+    },
+    {
+      "name": "pack_block_pos_batch",
+      "symbol": "horizon_rattle_mc_wire_pack_block_pos_batch",
+      "signature": "pub fn pack_block_pos_batch(xs: &[i32], ys: &[i32], zs: &[i32]) -> Option<Vec<u64>>",
+      "c_prototype": "horizon_rattle_mc_wire_pack_block_pos_batch_result horizon_rattle_mc_wire_pack_block_pos_batch(const int32_t *xs, size_t xs_len, const int32_t *ys, size_t ys_len, const int32_t *zs, size_t zs_len, uint64_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some out ↦ (length xs.now ≡ length ys.now) × (length xs.now ≡ length zs.now) × (length out ≡ length xs.now) × (out ≡ specs.packed xs.now ys.now zs.now (length xs.now)) | None ↦ (length xs.now ≢ length ys.now) ⊎ (length xs.now ≢ length zs.now) ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option (List ℕ) = Some ((take result.value_len out_value.new)) in elim outcome [ | Some out ↦ (length xs.now ≡ length ys.now) × (length xs.now ≡ length zs.now) × (length out ≡ length xs.now) × (out ≡ author_specs.packed xs.now ys.now zs.now (length xs.now)) | None ↦ (length xs.now ≢ length ys.now) ⊎ (length xs.now ≢ length zs.now) ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option (List ℕ) = None in elim outcome [ | Some out ↦ (length xs.now ≡ length ys.now) × (length xs.now ≡ length zs.now) × (length out ≡ length xs.now) × (out ≡ author_specs.packed xs.now ys.now zs.now (length xs.now)) | None ↦ (length xs.now ≢ length ys.now) ⊎ (length xs.now ≢ length zs.now) ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:53"
+    },
+    {
+      "name": "unpack_block_pos_batch",
+      "symbol": "horizon_rattle_mc_wire_unpack_block_pos_batch",
+      "signature": "pub fn unpack_block_pos_batch(packed: &[u64]) -> UnpackedBlockPos",
+      "c_prototype": "horizon_rattle_mc_wire_unpack_block_pos_batch_result horizon_rattle_mc_wire_unpack_block_pos_batch(const uint64_t *packed, size_t packed_len, int32_t *out_value_xs, size_t out_value_xs_room, int32_t *out_value_ys, size_t out_value_ys_room, int32_t *out_value_zs, size_t out_value_zs_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "(length result.xs ≡ length packed.now) × (length result.ys ≡ length packed.now) × (length result.zs ≡ length packed.now) × (result.xs ≡ specs.axis packed.now 274877906944 33554432 (length packed.now)) × (result.ys ≡ specs.axis packed.now 1 2048 (length packed.now)) × (result.zs ≡ specs.axis packed.now 4096 33554432 (length packed.now))"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : UnpackedBlockPos = record { xs = take result.value_xs_len out_value_xs.new; ys = take result.value_ys_len out_value_ys.new; zs = take result.value_zs_len out_value_zs.new } in (length outcome.xs ≡ length packed.now) × (length outcome.ys ≡ length packed.now) × (length outcome.zs ≡ length packed.now) × (outcome.xs ≡ author_specs.axis packed.now 274877906944 33554432 (length packed.now)) × (outcome.ys ≡ author_specs.axis packed.now 1 2048 (length packed.now)) × (outcome.zs ≡ author_specs.axis packed.now 4096 33554432 (length packed.now))"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:101"
+    },
+    {
+      "name": "encode_varint_slice",
+      "symbol": "horizon_rattle_mc_wire_encode_varint_slice",
+      "signature": "pub fn encode_varint_slice(values: &[u32]) -> Vec<u8>",
+      "c_prototype": "horizon_rattle_mc_wire_encode_varint_slice_result horizon_rattle_mc_wire_encode_varint_slice(const uint32_t *values, size_t values_len, uint8_t *out_value, size_t out_value_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "(result ≡ specs.encode_varints values.now) × (length result ≤ 5 * length values.now)"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : (List ℕ) = (take result.value_len out_value.new) in (outcome ≡ author_specs.encode_varints values.now) × (length outcome ≤ 5 * length values.now)"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:163"
+    },
+    {
+      "name": "decode_varint_slice",
+      "symbol": "horizon_rattle_mc_wire_decode_varint_slice",
+      "signature": "pub fn decode_varint_slice(bytes: &[u8], expected_count: usize) -> Option<DecodedVarInts>",
+      "c_prototype": "horizon_rattle_mc_wire_decode_varint_slice_result horizon_rattle_mc_wire_decode_varint_slice(const uint8_t *bytes, size_t bytes_len, size_t expected_count, uint32_t *out_value_values, size_t out_value_values_room)",
+      "contract": [
+        {
+          "clause": "ensures",
+          "text": "elim result [ | Some out ↦ (length out.values ≡ expected_count) × (out.consumed ≤ length bytes.now) × (specs.decode_varints bytes.now expected_count ≡ Some (out.values, out.consumed)) | None ↦ specs.decode_varints bytes.now expected_count ≡ None ]"
+        }
+      ],
+      "contract_left_out": null,
+      "c_contract": [
+        {
+          "clause": "ensures status",
+          "text": "result.status ≤ 3"
+        },
+        {
+          "clause": "ensures clause_0_0",
+          "text": "result.status ≡ 0 → let outcome : Option DecodedVarInts = Some (record { values = take result.value_values_len out_value_values.new; consumed = result.value_consumed }) in elim outcome [ | Some out ↦ (length out.values ≡ expected_count) × (out.consumed ≤ length bytes.now) × (author_specs.decode_varints bytes.now expected_count ≡ Some (out.values, out.consumed)) | None ↦ author_specs.decode_varints bytes.now expected_count ≡ None ]"
+        },
+        {
+          "clause": "ensures clause_0_1",
+          "text": "result.status ≡ 1 → let outcome : Option DecodedVarInts = None in elim outcome [ | Some out ↦ (length out.values ≡ expected_count) × (out.consumed ≤ length bytes.now) × (author_specs.decode_varints bytes.now expected_count ≡ Some (out.values, out.consumed)) | None ↦ author_specs.decode_varints bytes.now expected_count ≡ None ]"
+        }
+      ],
+      "proved": true,
+      "never_panics": true,
+      "always_ends": true,
+      "wrapper_proof": "safety and this contract",
+      "source": "src/lib.rt:245"
+    }
+  ],
+  "languages": [
+    "rust"
+  ],
+  "optimized": "O3",
+  "platform": {
+    "os": "linux",
+    "arch": "x86-64",
+    "glibc": "2.34 or later"
+  },
+  "upstream": {
+    "repository": "https://github.com/anthropics/rattle",
+    "commit": "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+  },
+  "compiler_sha256": "f5f6452a01e1d6d631bf33719774c6e4e755175ffd7ebe7e048e336e353f92f1",
+  "gcc": "13.3.0",
+  "date": "2026-12-27",
+  "source_sha256": {
+    "horizon_rattle_mc_wire": {
+      "proofs/Invariants.antt": "27fa0a7b679834b68c4a1f3ea6b67c42b82771c36f5fb9025c79fa060d1f3829",
+      "proofs/Lib.antt": "0e38563273fa1c6853398849eede60f1ec0f57ddbf71a326e99cb07e9a6c24fd",
+      "rattle-litewait.conf": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "specs/Lib.antt": "f74ef8992c27743b3636cb851d9b0d695536ec95becd491d457a9c6f006cba8e",
+      "src/lib.rt": "7433dd25db23f6302e4e76fd13770a48c6b20116bfb3e083dad164920a3c9311"
+    }
+  },
+  "files_sha256": {
+    "README.md": "f841394a45287f9680e6113d929dc20ac8ef21db2b87c2c545547a6e6cdd60e1",
+    "rust/Cargo.toml": "29d0fb508506699bb34632b33bf3cbb3fb8d2aa4fc0b02b3198294fb540f4cd8",
+    "rust/libhorizon_rattle_mc_wire.so": "2e8e529791d566eceee82eb38f5fb88d70901d9ac0f186c50cd10e2a15eeee70",
+    "rust/src/lib.rs": "cca4aa76cbc4494ebd5e1b5749ba123f02321611f74751d34b0b763699f8b823",
+    "wrapper/heap/lib.rt": "0554bb4c5ba02f5b90140192b471efe4254bc28d0450bf5daf6b4241ddc0e236",
+    "wrapper/proofs/Lib.antt": "99fa53c995ce42a1b13dddafff5ef709117b5587b0f991d7d5fbcefed44ea14c",
+    "wrapper/src/lib.rt": "689d2ab12bae8f64518b37864d98f6aa093548a7a88c3a148674d67272edd65d"
+  }
+}
