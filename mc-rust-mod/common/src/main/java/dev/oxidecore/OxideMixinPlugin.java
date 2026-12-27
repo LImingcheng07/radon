@@ -8,35 +8,56 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Guards every OxideCore Mixin via {@link OxideConfig} and automatically disables
- * network compression & encryption Mixins when Krypton or Velocity-Native is present.
+ * Guards every OxideCore Mixin via {@link OxideConfig}, automatically yields network
+ * compression & encryption Mixins when Krypton or Velocity-Native is present, and yields
+ * mipmap generation when Sodium is present (preserving Sodium's custom alphaBlend).
  */
 public final class OxideMixinPlugin implements IMixinConfigPlugin {
     private OxideConfig config;
     private boolean kryptonOrVelocityDetected;
+    private boolean sodiumDetected;
 
     @Override
     public void onLoad(String mixinPackage) {
         this.config = OxideConfig.get();
         this.kryptonOrVelocityDetected = detectKryptonOrVelocityNative();
+        this.sodiumDetected = detectSodium();
         if (this.kryptonOrVelocityDetected) {
             OxideCore.LOGGER.info(
                     "OxideCore detected Krypton / Velocity-Native; automatically disabling network "
                             + "compression and encryption Mixins for zero-conflict coexistence "
                             + "(region compression and mipmap acceleration remain active).");
         }
+        if (this.sodiumDetected) {
+            OxideCore.LOGGER.info(
+                    "OxideCore detected Sodium; automatically yielding MipmapGeneratorMixin "
+                            + "to preserve Sodium's mipmap blending.");
+        }
     }
 
     static boolean detectKryptonOrVelocityNative() {
-        ClassLoader cl = OxideMixinPlugin.class.getClassLoader();
-        if (cl == null) {
-            cl = Thread.currentThread().getContextClassLoader();
-        }
+        ClassLoader cl = classLoader();
         if (cl == null) {
             return false;
         }
         return cl.getResource("me/steinborn/krypton/mod/Krypton.class") != null
+                || cl.getResource("me/steinborn/krypton/Krypton.class") != null
+                || cl.getResource("me/steinborn/krypton/mod/shared/network/compression/MinecraftCompressDecoder.class") != null
                 || cl.getResource("com/velocitypowered/natives/compression/VelocityCompressor.class") != null;
+    }
+
+    static boolean detectSodium() {
+        ClassLoader cl = classLoader();
+        if (cl == null) {
+            return false;
+        }
+        return cl.getResource("net/caffeinemc/mods/sodium/client/SodiumClientMod.class") != null
+                || cl.getResource("me/jellysquid/mods/sodium/client/SodiumClientMod.class") != null;
+    }
+
+    private static ClassLoader classLoader() {
+        ClassLoader cl = OxideMixinPlugin.class.getClassLoader();
+        return cl != null ? cl : Thread.currentThread().getContextClassLoader();
     }
 
     @Override
@@ -62,7 +83,7 @@ public final class OxideMixinPlugin implements IMixinConfigPlugin {
         }
         if (mixinClassName.endsWith("NativeImageAccessor")
                 || mixinClassName.endsWith("MipmapGeneratorMixin")) {
-            return this.config.enableMipmapAcceleration;
+            return !this.sodiumDetected && this.config.enableMipmapAcceleration;
         }
         if (mixinClassName.endsWith("DebugScreenOverlayMixin")) {
             return this.config.enableDebugHud;

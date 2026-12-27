@@ -2,7 +2,7 @@ use jni::{
     JNIEnv,
     objects::{JByteArray, JByteBuffer},
 };
-use std::{ptr, slice};
+use std::{mem::MaybeUninit, ptr, slice};
 
 fn bounds(capacity: usize, offset: i32, len: i32) -> Option<usize> {
     let start = usize::try_from(offset).ok()?;
@@ -63,12 +63,16 @@ impl Native {
         unsafe { slice::from_raw_parts(self.start, self.len) }
     }
 
-    fn write(&mut self) -> &mut [u8] {
-        // SAFETY: the caller grants writable access to this checked range.
-        unsafe { slice::from_raw_parts_mut(self.start, self.len) }
+    fn write_uninit(&mut self) -> &mut [MaybeUninit<u8>] {
+        // SAFETY: the caller grants writable access to this checked range;
+        // MaybeUninit<u8> imposes no initialization requirement (safe for nmemAlloc/directBuffer).
+        unsafe { slice::from_raw_parts_mut(self.start.cast(), self.len) }
     }
 
-    pub fn disjoint<'a>(&'a self, dst: &'a mut Self) -> Option<(&'a [u8], &'a mut [u8])> {
+    pub fn disjoint_uninit<'a>(
+        &'a self,
+        dst: &'a mut Self,
+    ) -> Option<(&'a [u8], &'a mut [MaybeUninit<u8>])> {
         // Distinct buffer objects (including slices) can alias in memory.
         if self.len != 0
             && dst.len != 0
@@ -77,7 +81,7 @@ impl Native {
         {
             return None;
         }
-        Some((self.read(), dst.write()))
+        Some((self.read(), dst.write_uninit()))
     }
 
     pub fn copy_into<'a>(&self, dst: &'a mut Self) -> Option<&'a mut [u8]> {
@@ -86,12 +90,14 @@ impl Native {
         }
         if self.start != dst.start {
             // SAFETY: both regions were validated. ptr::copy has memmove
-            // semantics, including for partially overlapping buffer slices.
+            // semantics, including for partially overlapping buffer slices,
+            // and initializes all `self.len` bytes of `dst`.
             unsafe {
                 ptr::copy(self.start, dst.start, self.len);
             }
         }
-        Some(dst.write())
+        // SAFETY: `dst` is now fully initialized (either copied from `self` or identical to `self`).
+        Some(unsafe { slice::from_raw_parts_mut(dst.start, dst.len) })
     }
 }
 
@@ -130,6 +136,16 @@ pub(super) fn read_bytes(env: &JNIEnv, array: &JByteArray, off: i32, dst: &mut [
     env.get_byte_array_region(array, off, signed).ok()
 }
 
+pub(super) fn allocate_uninit(len: usize) -> Option<Vec<MaybeUninit<u8>>> {
+    let mut v = Vec::new();
+    v.try_reserve_exact(len).ok()?;
+    // SAFETY: `MaybeUninit<u8>` requires no initialization and capacity >= len.
+    unsafe {
+        v.set_len(len);
+    }
+    Some(v)
+}
+
 pub(super) fn allocate(len: usize) -> Option<Vec<u8>> {
     let mut v = Vec::new();
     v.try_reserve_exact(len).ok()?;
@@ -159,7 +175,7 @@ mod tests {
         let p = data.as_mut_ptr();
         let a = Native::new(p, 4).unwrap();
         let mut b = Native::new(p.wrapping_add(1), 4).unwrap();
-        assert!(a.disjoint(&mut b).is_none());
+        assert!(a.disjoint_uninit(&mut b).is_none());
         assert_eq!(a.copy_into(&mut b).unwrap(), &[1, 2, 3, 4]);
         assert_eq!(data, [1, 1, 2, 3, 4, 6]);
     }

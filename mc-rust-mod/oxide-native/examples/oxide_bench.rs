@@ -5,6 +5,7 @@ use oxidecore_native::{
 };
 use std::{
     hint::black_box,
+    mem::MaybeUninit,
     time::{Duration, Instant},
 };
 
@@ -45,20 +46,28 @@ fn main() {
         })
         .collect();
     let len = data.len();
-    let mut compressed = vec![0; zlib::compress_bound(len as i32) as usize];
+    let mut compressed = vec![MaybeUninit::<u8>::uninit(); zlib::compress_bound(len as i32) as usize];
     let size = zlib::deflate(&data, &mut compressed, 6);
     assert!(size > 0);
     println!("Zlib level 6, {len} -> {size} bytes, throughput in uncompressed bytes");
     measure("Deflate", len, "MiB", || {
         assert_eq!(zlib::deflate(black_box(&data), &mut compressed, 6), size);
     });
-    let mut output = vec![0; len];
+    let compressed_init: Vec<u8> = compressed[..size as usize]
+        .iter()
+        .map(|b| unsafe { b.assume_init() })
+        .collect();
+    let mut output_uninit = vec![MaybeUninit::<u8>::uninit(); len];
     measure("Inflate", len, "MiB", || {
         assert_eq!(
-            zlib::inflate(&compressed[..size as usize], black_box(&mut output)),
+            zlib::inflate(&compressed_init, black_box(&mut output_uninit)),
             len as i32
         );
     });
+    let mut output: Vec<u8> = output_uninit
+        .iter()
+        .map(|b| unsafe { b.assume_init() })
+        .collect();
     assert_eq!(output, data);
 
     for encrypt in [true, false] {
@@ -100,14 +109,19 @@ fn main() {
         black_box(&dst);
     });
     let reference = dst.clone();
+    let mut dst_uninit = vec![MaybeUninit::<Pixel>::uninit(); dst.len()];
     measure("gammaBlend (LUT)", dst.len(), "Moutput", || {
-        mipmap::downsample::<false>(&src, width, black_box(&mut dst), pow);
+        mipmap::downsample::<false>(&src, width, black_box(&mut dst_uninit), pow);
     });
-    assert_eq!(reference, dst);
+    let dst_got: Vec<Pixel> = dst_uninit
+        .iter()
+        .map(|p| unsafe { p.assume_init() })
+        .collect();
+    assert_eq!(reference, dst_got);
     for p in src.iter_mut().step_by(7) {
         p[3] = 0;
     }
     measure("alphaBlend (LUT)", dst.len(), "Moutput", || {
-        mipmap::downsample::<true>(&src, width, black_box(&mut dst), pow);
+        mipmap::downsample::<true>(&src, width, black_box(&mut dst_uninit), pow);
     });
 }

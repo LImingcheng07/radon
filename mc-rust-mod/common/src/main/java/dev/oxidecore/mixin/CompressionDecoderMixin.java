@@ -41,6 +41,7 @@ public abstract class CompressionDecoderMixin {
             return;
         }
 
+        int startReaderIndex = in.readerIndex();
         int uncompressedLen = VarInt.read(in);
         if (uncompressedLen == 0) {
             outList.add(in.readBytes(in.readableBytes()));
@@ -59,15 +60,28 @@ public abstract class CompressionDecoderMixin {
                         "Badly compressed packet - size of " + uncompressedLen
                                 + " is larger than protocol maximum of " + OXIDECORE$MAX_UNCOMPRESSED_LENGTH);
             }
-        } else if (uncompressedLen < 0) {
-            throw new DecoderException("Badly compressed packet - negative size " + uncompressedLen);
+        } else {
+            if (uncompressedLen < 0) {
+                in.readerIndex(in.writerIndex());
+                throw new DecoderException("Badly compressed packet - negative size " + uncompressedLen);
+            }
+            if (uncompressedLen > OXIDECORE$MAX_UNCOMPRESSED_LENGTH) {
+                // Delegate oversized client-side payloads to vanilla (never blindly allocate > 8 MiB in native).
+                in.readerIndex(startReaderIndex);
+                return;
+            }
         }
 
         int compLen = in.readableBytes();
+        int payloadStart = in.readerIndex();
+        // Match vanilla setupInflaterInput: consume the packet payload before inflating so Netty's
+        // ByteToMessageDecoder never retries unread bytes if decompression throws DecoderException.
+        in.readerIndex(in.writerIndex());
 
         if (in.nioBufferCount() == 1 && in.isDirect()) {
-            ByteBuffer srcNio = in.nioBuffer();
+            ByteBuffer srcNio = in.nioBuffer(payloadStart, compLen);
             ByteBuf out = ctx.alloc().directBuffer(uncompressedLen);
+            boolean transferred = false;
             try {
                 ByteBuffer dstNio = out.internalNioBuffer(0, uncompressedLen);
                 int written = OxideNative.zlibInflateDirect(
@@ -75,43 +89,46 @@ public abstract class CompressionDecoderMixin {
                         dstNio, dstNio.position(), uncompressedLen);
                 oxidecore$verifyInflatedLength(written, uncompressedLen);
                 out.writerIndex(uncompressedLen);
-                in.readerIndex(in.writerIndex());
                 outList.add(out);
+                transferred = true;
                 OxideNative.STAT_ZLIB_INFLATE_CALLS.incrementAndGet();
                 ci.cancel();
                 return;
-            } catch (Throwable t) {
-                out.release();
-                throw t;
+            } finally {
+                if (!transferred) {
+                    out.release();
+                }
             }
         }
 
         if (in.hasArray()) {
             ByteBuf out = ctx.alloc().heapBuffer(uncompressedLen);
-            if (out.hasArray()) {
-                try {
+            boolean transferred = false;
+            try {
+                if (out.hasArray()) {
                     int written = OxideNative.zlibInflateArray(
-                            in.array(), in.arrayOffset() + in.readerIndex(), compLen,
+                            in.array(), in.arrayOffset() + payloadStart, compLen,
                             out.array(), out.arrayOffset(), uncompressedLen);
                     oxidecore$verifyInflatedLength(written, uncompressedLen);
                     out.writerIndex(uncompressedLen);
-                    in.readerIndex(in.writerIndex());
                     outList.add(out);
+                    transferred = true;
                     OxideNative.STAT_ZLIB_INFLATE_CALLS.incrementAndGet();
                     ci.cancel();
                     return;
-                } catch (Throwable t) {
+                }
+            } finally {
+                if (!transferred) {
                     out.release();
-                    throw t;
                 }
             }
-            out.release();
         }
 
         ByteBuf tmpIn = ctx.alloc().directBuffer(compLen);
         ByteBuf out = null;
+        boolean transferred = false;
         try {
-            tmpIn.writeBytes(in, in.readerIndex(), compLen);
+            tmpIn.writeBytes(in, payloadStart, compLen);
             out = ctx.alloc().directBuffer(uncompressedLen);
             ByteBuffer srcNio = tmpIn.internalNioBuffer(0, compLen);
             ByteBuffer dstNio = out.internalNioBuffer(0, uncompressedLen);
@@ -120,14 +137,13 @@ public abstract class CompressionDecoderMixin {
                     dstNio, dstNio.position(), uncompressedLen);
             oxidecore$verifyInflatedLength(written, uncompressedLen);
             out.writerIndex(uncompressedLen);
-            in.readerIndex(in.writerIndex());
             outList.add(out);
-            out = null;
+            transferred = true;
             OxideNative.STAT_ZLIB_INFLATE_CALLS.incrementAndGet();
             ci.cancel();
         } finally {
             tmpIn.release();
-            if (out != null) {
+            if (!transferred && out != null) {
                 out.release();
             }
         }

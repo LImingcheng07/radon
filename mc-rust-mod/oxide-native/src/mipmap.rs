@@ -1,4 +1,5 @@
 use std::arch::x86_64::*;
+use std::mem::MaybeUninit;
 use std::sync::OnceLock;
 
 #[cfg(test)]
@@ -102,11 +103,12 @@ fn blend<const ALPHA: bool>(pixels: [Pixel; 4], pow: &[f32; 256], lut: &[u8]) ->
     result
 }
 
-/// Downsample complete 2x2 blocks, ignoring any odd final row or column.
+/// Downsample complete 2x2 blocks into potentially uninitialized destination pixels,
+/// ignoring any odd final row or column.
 pub fn downsample<const ALPHA: bool>(
     src: &[Pixel],
     width: usize,
-    dst: &mut [Pixel],
+    dst: &mut [MaybeUninit<Pixel>],
     pow: &[f32; 256],
 ) {
     let lut = inverse_table();
@@ -116,7 +118,7 @@ pub fn downsample<const ALPHA: bool>(
     {
         let (top, bottom) = rows.split_at(width);
         for ((t, b), out) in top.chunks_exact(2).zip(bottom.chunks_exact(2)).zip(output) {
-            *out = blend::<ALPHA>([t[0], t[1], b[0], b[1]], pow, lut);
+            out.write(blend::<ALPHA>([t[0], t[1], b[0], b[1]], pow, lut));
         }
     }
 }

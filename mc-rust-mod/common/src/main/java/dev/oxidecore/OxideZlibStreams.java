@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.SequenceInputStream;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.InflaterInputStream;
@@ -14,34 +15,54 @@ import java.util.zip.InflaterInputStream;
  * Accelerated zlib stream helpers for Minecraft Anvil region chunk reads/writes
  * ({@code RegionFileVersion.VERSION_DEFLATE}, id == 2).
  *
- * <p>Transparently falls back to standard {@link InflaterInputStream} / {@link DeflaterOutputStream}
- * whenever the native library is unavailable or reports any unexpected error.
+ * <p>Uses bounded buffering (falling back to streaming {@link InflaterInputStream} /
+ * {@link DeflaterOutputStream} for abnormally large chunks) and strictly avoids closing the
+ * underlying {@code RegionFile.ChunkBuffer} if compression fails so a broken chunk is never
+ * committed to disk.
  */
 public final class OxideZlibStreams {
     private static final int INITIAL_INFLATE_MIN = 4096;
-    private static final int INITIAL_INFLATE_MAX = 1 << 20;      // 1 MiB initial guess cap
-    private static final int MAX_INFLATE_CAPACITY = 64 << 20;    // 64 MiB hard cap before fallback
+    private static final int INITIAL_INFLATE_MAX = 1 << 20;        // 1 MiB initial guess cap
+    private static final int MAX_COMPRESSED_BUFFER = 16 << 20;     // 16 MiB bounded read cap
+    private static final int MAX_INFLATE_CAPACITY = 64 << 20;      // 64 MiB hard cap before fallback
+    private static final int MAX_BUFFERED_UNCOMPRESSED = 16 << 20; // 16 MiB spill threshold to streaming
     private static final int INITIAL_OUTPUT_BUFFER = 16384;
 
     private OxideZlibStreams() {
     }
 
     /**
-     * Reads a bounded zlib-compressed Anvil chunk stream and inflates it in one native call.
-     * Falls back cleanly to {@link InflaterInputStream} if native inflate cannot handle it.
+     * Reads up to {@value #MAX_COMPRESSED_BUFFER} bytes of a zlib-compressed Anvil chunk stream
+     * and inflates it in one native call. Streams exceeding the cap or triggering any unexpected
+     * native error fall back transparently to {@link InflaterInputStream}.
      */
     public static InputStream wrapInput(InputStream in) throws IOException {
-        byte[] compressed;
-        try (InputStream src = in) {
-            compressed = src.readAllBytes();
+        if (!OxideNative.isAvailable()) {
+            return new BufferedInputStream(new InflaterInputStream(in));
         }
 
-        if (compressed.length > 0 && OxideNative.isAvailable()) {
-            long initialGuess = Math.max(INITIAL_INFLATE_MIN, Math.min((long) compressed.length * 4L, INITIAL_INFLATE_MAX));
+        DirectByteArrayOutputStream collected = new DirectByteArrayOutputStream(INITIAL_INFLATE_MIN);
+        byte[] chunk = new byte[8192];
+        int n;
+        while ((n = in.read(chunk)) != -1) {
+            collected.write(chunk, 0, n);
+            if (collected.size() > MAX_COMPRESSED_BUFFER) {
+                InputStream combined = new SequenceInputStream(
+                        new ByteArrayInputStream(collected.internalBuffer(), 0, collected.size()), in);
+                return new BufferedInputStream(new InflaterInputStream(combined));
+            }
+        }
+        in.close();
+
+        byte[] compressed = collected.internalBuffer();
+        int compLen = collected.size();
+
+        if (compLen > 0) {
+            long initialGuess = Math.max(INITIAL_INFLATE_MIN, Math.min((long) compLen * 4L, INITIAL_INFLATE_MAX));
             int cap = (int) initialGuess;
             while (true) {
                 byte[] out = new byte[cap];
-                int written = OxideNative.zlibInflateArray(compressed, 0, compressed.length, out, 0, out.length);
+                int written = OxideNative.zlibInflateArray(compressed, 0, compLen, out, 0, out.length);
                 if (written >= 0) {
                     OxideNative.STAT_REGION_INFLATE_CALLS.incrementAndGet();
                     return new ByteArrayInputStream(out, 0, written);
@@ -55,12 +76,13 @@ public final class OxideZlibStreams {
             }
         }
 
-        return new BufferedInputStream(new InflaterInputStream(new ByteArrayInputStream(compressed)));
+        return new BufferedInputStream(new InflaterInputStream(new ByteArrayInputStream(compressed, 0, compLen)));
     }
 
     /**
-     * Wraps an Anvil chunk output stream so the complete chunk payload is compressed in one
-     * native zlib deflate call on {@link OutputStream#close()}.
+     * Wraps an Anvil chunk output stream so normal chunks are compressed in one native zlib
+     * deflate call on {@link OutputStream#close()}, spilling cleanly to streaming Java deflate
+     * if a chunk exceeds {@value #MAX_BUFFERED_UNCOMPRESSED} bytes.
      */
     public static OutputStream wrapOutput(OutputStream out, int compressionLevel) {
         return new OxideZlibOutputStream(out, compressionLevel);
@@ -69,7 +91,9 @@ public final class OxideZlibStreams {
     public static final class OxideZlibOutputStream extends OutputStream {
         private final OutputStream delegate;
         private final int level;
-        private final DirectByteArrayOutputStream buffer;
+        private DirectByteArrayOutputStream buffer;
+        private Deflater streamingDeflater;
+        private DeflaterOutputStream streamingOut;
         private boolean closed = false;
 
         OxideZlibOutputStream(OutputStream delegate, int compressionLevel) {
@@ -81,19 +105,49 @@ public final class OxideZlibStreams {
         @Override
         public void write(int b) throws IOException {
             ensureOpen();
+            if (this.streamingOut != null) {
+                this.streamingOut.write(b);
+                return;
+            }
             this.buffer.write(b);
+            if (this.buffer.size() > MAX_BUFFERED_UNCOMPRESSED) {
+                spillToStreaming();
+            }
         }
 
         @Override
         public void write(byte[] b, int off, int len) throws IOException {
             ensureOpen();
+            if (this.streamingOut != null) {
+                this.streamingOut.write(b, off, len);
+                return;
+            }
             this.buffer.write(b, off, len);
+            if (this.buffer.size() > MAX_BUFFERED_UNCOMPRESSED) {
+                spillToStreaming();
+            }
         }
 
         @Override
         public void flush() throws IOException {
             ensureOpen();
-            // Deferred until close() so the entire chunk is compressed in one shot.
+            if (this.streamingOut != null) {
+                this.streamingOut.flush();
+            }
+        }
+
+        private void spillToStreaming() throws IOException {
+            Deflater deflater = new Deflater(this.level);
+            DeflaterOutputStream dos = new DeflaterOutputStream(this.delegate, deflater);
+            try {
+                dos.write(this.buffer.internalBuffer(), 0, this.buffer.size());
+            } catch (Throwable t) {
+                deflater.end();
+                throw t;
+            }
+            this.streamingDeflater = deflater;
+            this.streamingOut = dos;
+            this.buffer = null;
         }
 
         @Override
@@ -103,34 +157,55 @@ public final class OxideZlibStreams {
             }
             this.closed = true;
 
+            if (this.streamingOut != null) {
+                boolean finished = false;
+                try {
+                    this.streamingOut.finish();
+                    this.streamingOut.flush();
+                    finished = true;
+                } finally {
+                    this.streamingDeflater.end();
+                }
+                if (finished) {
+                    this.delegate.close();
+                }
+                return;
+            }
+
             byte[] raw = this.buffer.internalBuffer();
             int rawLen = this.buffer.size();
+            this.buffer = null;
 
-            try {
-                if (OxideNative.isAvailable()) {
-                    int bound = OxideNative.zlibCompressBound(rawLen);
-                    if (bound > 0) {
-                        byte[] compressed = new byte[bound];
-                        int written = OxideNative.zlibDeflateArray(raw, 0, rawLen, compressed, 0, bound, this.level);
-                        if (written >= 0) {
-                            this.delegate.write(compressed, 0, written);
-                            this.delegate.flush();
-                            OxideNative.STAT_REGION_DEFLATE_CALLS.incrementAndGet();
-                            return;
-                        }
+            boolean wrotePayload = false;
+            if (OxideNative.isAvailable()) {
+                int bound = OxideNative.zlibCompressBound(rawLen);
+                if (bound > 0) {
+                    byte[] compressed = new byte[bound];
+                    int written = OxideNative.zlibDeflateArray(raw, 0, rawLen, compressed, 0, bound, this.level);
+                    if (written >= 0) {
+                        this.delegate.write(compressed, 0, written);
+                        this.delegate.flush();
+                        OxideNative.STAT_REGION_DEFLATE_CALLS.incrementAndGet();
+                        wrotePayload = true;
                     }
                 }
+            }
 
+            if (!wrotePayload) {
                 Deflater deflater = new Deflater(this.level);
                 try {
                     DeflaterOutputStream dos = new DeflaterOutputStream(this.delegate, deflater);
                     dos.write(raw, 0, rawLen);
                     dos.finish();
                     dos.flush();
+                    wrotePayload = true;
                 } finally {
                     deflater.end();
                 }
-            } finally {
+            }
+
+            // ONLY close delegate (which commits RegionFile.ChunkBuffer to disk!) when full payload succeeded.
+            if (wrotePayload) {
                 this.delegate.close();
             }
         }

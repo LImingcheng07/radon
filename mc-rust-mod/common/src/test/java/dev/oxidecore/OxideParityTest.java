@@ -563,6 +563,52 @@ class OxideParityTest {
         return data;
     }
 
+    @Test
+    void outputStreamFailureDoesNotCloseDelegate() {
+        java.util.concurrent.atomic.AtomicBoolean delegateClosed = new java.util.concurrent.atomic.AtomicBoolean(false);
+        java.io.OutputStream failingDelegate = new java.io.OutputStream() {
+            @Override
+            public void write(int b) throws java.io.IOException {
+                throw new java.io.IOException("simulated disk full");
+            }
+
+            @Override
+            public void write(byte[] b, int off, int len) throws java.io.IOException {
+                throw new java.io.IOException("simulated disk full");
+            }
+
+            @Override
+            public void close() {
+                delegateClosed.set(true);
+            }
+        };
+
+        java.io.OutputStream wrapped = OxideZlibStreams.wrapOutput(failingDelegate, 6);
+        assertThrows(java.io.IOException.class, () -> {
+            wrapped.write(makeRepetitiveChunkPayload(8192));
+            wrapped.close();
+        });
+        assertFalse(delegateClosed.get(),
+                "RegionFile ChunkBuffer delegate must NOT be closed if compression/write failed");
+    }
+
+    @Test
+    void nativeZlibAllowsTrailingBytesAfterStreamEnd() {
+        Assumptions.assumeTrue(OxideNative.isAvailable(), "Native library not loaded; skipping");
+        byte[] payload = makeRepetitiveChunkPayload(4096);
+        byte[] comp = javaDeflate(payload, 6);
+        byte[] withTrailing = new byte[comp.length + 3];
+        System.arraycopy(comp, 0, withTrailing, 0, comp.length);
+        withTrailing[comp.length] = (byte) 0xAA;
+        withTrailing[comp.length + 1] = (byte) 0xBB;
+        withTrailing[comp.length + 2] = (byte) 0xCC;
+
+        byte[] out = new byte[payload.length];
+        int written = OxideNative.zlibInflateArray(withTrailing, 0, withTrailing.length, out, 0, out.length);
+        assertEquals(payload.length, written);
+        assertArrayEquals(payload, out);
+    }
+
     private static byte[] makeRandomBytes(Random rng, int len) {
         byte[] out = new byte[len];
         rng.nextBytes(out);

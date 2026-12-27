@@ -5,7 +5,9 @@ use jni::{
 };
 use std::{
     collections::BTreeMap,
+    mem::MaybeUninit,
     panic::{AssertUnwindSafe, catch_unwind},
+    slice,
     sync::{Mutex, RwLock},
 };
 use zeroize::Zeroizing;
@@ -52,9 +54,9 @@ pub extern "system" fn Java_dev_oxidecore_OxideNative_nativeZlibCompressBound(
 fn direct_codec(
     src: Native,
     mut dst: Native,
-    codec: impl FnOnce(&[u8], &mut [u8]) -> jint,
+    codec: impl FnOnce(&[u8], &mut [MaybeUninit<u8>]) -> jint,
 ) -> Option<jint> {
-    let (input, output) = src.disjoint(&mut dst)?;
+    let (input, output) = src.disjoint_uninit(&mut dst)?;
     Some(codec(input, output))
 }
 
@@ -62,13 +64,19 @@ fn array_codec(
     env: &JNIEnv,
     src: Array,
     dst: Array,
-    codec: impl FnOnce(&[u8], &mut [u8]) -> jint,
+    codec: impl FnOnce(&[u8], &mut [MaybeUninit<u8>]) -> jint,
 ) -> Option<jint> {
     let input = src.read(env)?;
-    let mut output = buffers::allocate(dst.len)?;
+    let mut output = buffers::allocate_uninit(dst.len)?;
     let n = codec(&input, &mut output);
     if n >= 0 {
-        dst.write(env, &output[..n as usize])?;
+        let count = usize::try_from(n).ok()?;
+        if count > output.len() {
+            return None;
+        }
+        // SAFETY: `codec` initialized the first `count` bytes of `output`.
+        let initialized = unsafe { slice::from_raw_parts(output.as_ptr().cast::<u8>(), count) };
+        dst.write(env, initialized)?;
     }
     Some(n)
 }
@@ -289,9 +297,16 @@ pub extern "system" fn Java_dev_oxidecore_OxideNative_nativeMipmapDownsample(
         } else {
             mipmap::default_pow22()
         };
-        let (src, dst) = input.disjoint(&mut output)?;
+        let (src, dst) = input.disjoint_uninit(&mut output)?;
         let pixels = src.as_chunks().0;
-        let out = dst.as_chunks_mut().0;
+        // SAFETY: `Pixel = [u8; 4]` has alignment 1 and `dst.len() == dst_w * dst_h * 4`;
+        // `MaybeUninit<Pixel>` safely wraps uninitialized `nmemAlloc` memory.
+        let out = unsafe {
+            slice::from_raw_parts_mut(
+                dst.as_mut_ptr().cast::<MaybeUninit<mipmap::Pixel>>(),
+                dst.len() / 4,
+            )
+        };
         if alpha != 0 {
             mipmap::downsample::<true>(pixels, src_w as usize, out, table);
         } else {

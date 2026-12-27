@@ -40,9 +40,7 @@ enable_debug_hud=true
 
 Both JARs contain the Windows x86-64 DLL and Linux x86-64 JNI library. The SIMD paths require AVX, AVX2, BMI1, BMI2, OSXSAVE and enabled XMM/YMM state. The Linux shim checks these before loading any Rattle libraries. A VM masking either BMI extension uses scalar C. If JNI cannot load, the hooks use their Java or vanilla paths.
 
-On Linux, the shim checks the exported `*_is_proved()` flag for each Rattle library. The bundled kernels cover nibble operations, packing, unpacking and light/closest calculations. Proofs apply to the Rattle sources. The JNI shim, C implementations and Java integration are tested separately.
-
-The optional `libhorizon_rattle_mc_storage.so` can be bundled alongside the other Linux libraries under `common/src/main/resources/natives/linux-x86_64/` before building. The shim looks up 4- and 8-bit histograms, byte equality and zero checks, and 1–16-bit pack/unpack functions independently. Missing symbols or unsuccessful bulk results fall back to the existing kernels.
+On Linux, the shim checks the exported `*_is_proved()` flag for each Rattle library. All five proved libraries are bundled under `common/src/main/resources/natives/linux-x86_64/`: `libhorizon_rattle_nibble.so`, `libhorizon_rattle_pack.so`, `libhorizon_rattle_unpack.so`, `libhorizon_rattle_light_closest.so`, and `libhorizon_rattle_mc_storage.so` (covering 4- and 8-bit histograms, byte equality and zero checks, and 1–16-bit pack/unpack). Proofs apply to the Rattle sources and generated C wrappers (`Axioms: none`). The JNI shim, C fallback implementations and Java integration are tested separately.
 
 ## Build and test
 

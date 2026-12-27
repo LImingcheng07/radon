@@ -14,16 +14,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import javax.crypto.Cipher;
+import javax.crypto.ShortBufferException;
 import java.nio.ByteBuffer;
 
 /**
  * Accelerates Minecraft AES-128-CFB8 network encryption/decryption via OxideCore's native
- * AES-NI engine while preserving exact vanilla ByteBuf semantics and transparent fallback.
+ * AES-NI engine while preserving exact vanilla ByteBuf semantics and stream state integrity.
  */
 @Mixin(CipherBase.class)
 public abstract class CipherBaseMixin {
     @Unique
     private OxideAesCipher oxidecore$nativeCipher;
+
+    @Unique
+    private boolean oxidecore$streamStarted;
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void oxidecore$init(Cipher cipher, CallbackInfo ci) {
@@ -36,7 +40,8 @@ public abstract class CipherBaseMixin {
     }
 
     @Inject(method = "decipher", at = @At("HEAD"), cancellable = true)
-    private void oxidecore$decipher(ChannelHandlerContext ctx, ByteBuf in, CallbackInfoReturnable<ByteBuf> cir) {
+    private void oxidecore$decipher(ChannelHandlerContext ctx, ByteBuf in,
+                                    CallbackInfoReturnable<ByteBuf> cir) throws ShortBufferException {
         OxideAesCipher nativeCipher = this.oxidecore$nativeCipher;
         if (nativeCipher == null) {
             return;
@@ -48,65 +53,88 @@ public abstract class CipherBaseMixin {
             return;
         }
 
+        int rc;
         if (in.nioBufferCount() == 1 && in.isDirect()) {
             ByteBuf out = ctx.alloc().directBuffer(len);
-            ByteBuffer srcNio = in.nioBuffer();
-            ByteBuffer dstNio = out.internalNioBuffer(0, len);
-            int rc = nativeCipher.processDirect(srcNio, srcNio.position(), dstNio, dstNio.position(), len);
-            if (rc == 0) {
-                in.skipBytes(len);
-                out.writerIndex(len);
-                OxideNative.STAT_AES_BYTES.addAndGet(len);
-                cir.setReturnValue(out);
-                return;
+            boolean transferred = false;
+            try {
+                ByteBuffer srcNio = in.nioBuffer();
+                ByteBuffer dstNio = out.internalNioBuffer(0, len);
+                rc = nativeCipher.processDirect(srcNio, srcNio.position(), dstNio, dstNio.position(), len);
+                if (rc == 0) {
+                    this.oxidecore$streamStarted = true;
+                    in.skipBytes(len);
+                    out.writerIndex(len);
+                    OxideNative.STAT_AES_BYTES.addAndGet(len);
+                    cir.setReturnValue(out);
+                    transferred = true;
+                    return;
+                }
+            } finally {
+                if (!transferred) {
+                    out.release();
+                }
             }
-            out.release();
+            oxidecore$handleFailure(rc, "decipher-direct");
             return;
         }
 
         if (in.hasArray()) {
             ByteBuf out = ctx.alloc().heapBuffer(len);
-            if (out.hasArray()) {
-                int rc = nativeCipher.processArray(
-                        in.array(), in.arrayOffset() + in.readerIndex(),
-                        out.array(), out.arrayOffset(), len);
-                if (rc == 0) {
-                    in.skipBytes(len);
-                    out.writerIndex(len);
-                    OxideNative.STAT_AES_BYTES.addAndGet(len);
-                    cir.setReturnValue(out);
+            boolean transferred = false;
+            try {
+                if (out.hasArray()) {
+                    rc = nativeCipher.processArray(
+                            in.array(), in.arrayOffset() + in.readerIndex(),
+                            out.array(), out.arrayOffset(), len);
+                    if (rc == 0) {
+                        this.oxidecore$streamStarted = true;
+                        in.skipBytes(len);
+                        out.writerIndex(len);
+                        OxideNative.STAT_AES_BYTES.addAndGet(len);
+                        cir.setReturnValue(out);
+                        transferred = true;
+                        return;
+                    }
+                    oxidecore$handleFailure(rc, "decipher-array");
                     return;
                 }
-                out.release();
-                return;
+            } finally {
+                if (!transferred) {
+                    out.release();
+                }
             }
-            out.release();
         }
 
         ByteBuf tmpIn = ctx.alloc().directBuffer(len);
-        ByteBuf out = ctx.alloc().directBuffer(len);
+        ByteBuf out = null;
+        boolean transferred = false;
         try {
+            out = ctx.alloc().directBuffer(len);
             tmpIn.writeBytes(in, in.readerIndex(), len);
             ByteBuffer srcNio = tmpIn.internalNioBuffer(0, len);
             ByteBuffer dstNio = out.internalNioBuffer(0, len);
-            int rc = nativeCipher.processDirect(srcNio, srcNio.position(), dstNio, dstNio.position(), len);
+            rc = nativeCipher.processDirect(srcNio, srcNio.position(), dstNio, dstNio.position(), len);
             if (rc == 0) {
+                this.oxidecore$streamStarted = true;
                 in.skipBytes(len);
                 out.writerIndex(len);
                 OxideNative.STAT_AES_BYTES.addAndGet(len);
                 cir.setReturnValue(out);
-                out = null;
+                transferred = true;
+                return;
             }
         } finally {
             tmpIn.release();
-            if (out != null) {
+            if (!transferred && out != null) {
                 out.release();
             }
         }
+        oxidecore$handleFailure(rc, "decipher-composite");
     }
 
     @Inject(method = "encipher", at = @At("HEAD"), cancellable = true)
-    private void oxidecore$encipher(ByteBuf in, ByteBuf out, CallbackInfo ci) {
+    private void oxidecore$encipher(ByteBuf in, ByteBuf out, CallbackInfo ci) throws ShortBufferException {
         OxideAesCipher nativeCipher = this.oxidecore$nativeCipher;
         if (nativeCipher == null) {
             return;
@@ -120,30 +148,37 @@ public abstract class CipherBaseMixin {
 
         out.ensureWritable(len);
         int outWIdx = out.writerIndex();
+        int rc;
 
         if (in.nioBufferCount() == 1 && in.isDirect() && out.nioBufferCount() == 1 && out.isDirect()) {
             ByteBuffer srcNio = in.nioBuffer();
             ByteBuffer dstNio = out.internalNioBuffer(outWIdx, len);
-            int rc = nativeCipher.processDirect(srcNio, srcNio.position(), dstNio, dstNio.position(), len);
+            rc = nativeCipher.processDirect(srcNio, srcNio.position(), dstNio, dstNio.position(), len);
             if (rc == 0) {
+                this.oxidecore$streamStarted = true;
                 in.skipBytes(len);
                 out.writerIndex(outWIdx + len);
                 OxideNative.STAT_AES_BYTES.addAndGet(len);
                 ci.cancel();
+                return;
             }
+            oxidecore$handleFailure(rc, "encipher-direct");
             return;
         }
 
         if (in.hasArray() && out.hasArray()) {
-            int rc = nativeCipher.processArray(
+            rc = nativeCipher.processArray(
                     in.array(), in.arrayOffset() + in.readerIndex(),
                     out.array(), out.arrayOffset() + outWIdx, len);
             if (rc == 0) {
+                this.oxidecore$streamStarted = true;
                 in.skipBytes(len);
                 out.writerIndex(outWIdx + len);
                 OxideNative.STAT_AES_BYTES.addAndGet(len);
                 ci.cancel();
+                return;
             }
+            oxidecore$handleFailure(rc, "encipher-array");
             return;
         }
 
@@ -159,23 +194,43 @@ public abstract class CipherBaseMixin {
         }
 
         if (out.hasArray()) {
-            int rc = nativeCipher.processArray(tmpIn, tmpInOff, out.array(), out.arrayOffset() + outWIdx, len);
+            rc = nativeCipher.processArray(tmpIn, tmpInOff, out.array(), out.arrayOffset() + outWIdx, len);
             if (rc == 0) {
+                this.oxidecore$streamStarted = true;
                 in.skipBytes(len);
                 out.writerIndex(outWIdx + len);
                 OxideNative.STAT_AES_BYTES.addAndGet(len);
                 ci.cancel();
+                return;
             }
+            oxidecore$handleFailure(rc, "encipher-mixed-heap");
             return;
         }
 
         byte[] tmpOut = new byte[len];
-        int rc = nativeCipher.processArray(tmpIn, tmpInOff, tmpOut, 0, len);
+        rc = nativeCipher.processArray(tmpIn, tmpInOff, tmpOut, 0, len);
         if (rc == 0) {
+            this.oxidecore$streamStarted = true;
             in.skipBytes(len);
             out.writeBytes(tmpOut);
             OxideNative.STAT_AES_BYTES.addAndGet(len);
             ci.cancel();
+            return;
+        }
+        oxidecore$handleFailure(rc, "encipher-mixed");
+    }
+
+    @Unique
+    private void oxidecore$handleFailure(int rc, String stage) throws ShortBufferException {
+        if (this.oxidecore$streamStarted) {
+            // Never fall back to vanilla's stale javax.crypto.Cipher once the native CFB8 IV has advanced.
+            throw new ShortBufferException("OxideCore native AES-CFB8 " + stage + " failed (rc=" + rc + ")");
+        }
+        // Stream never advanced in native; retire the broken handle and let vanilla CipherBase handle byte 0 onward.
+        OxideAesCipher failed = this.oxidecore$nativeCipher;
+        this.oxidecore$nativeCipher = null;
+        if (failed != null) {
+            failed.close();
         }
     }
 }

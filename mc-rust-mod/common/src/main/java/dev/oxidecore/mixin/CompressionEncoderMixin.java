@@ -55,9 +55,20 @@ public abstract class CompressionEncoderMixin {
             return;
         }
 
+        int varIntSize = VarInt.getByteSize(len);
+        if (out.maxWritableBytes() < (long) varIntSize + bound) {
+            // Fixed-capacity buffer smaller than worst-case bound: let vanilla stream in 8 KiB chunks.
+            return;
+        }
+
         int startOutWriterIndex = out.writerIndex();
+        try {
+            out.ensureWritable(varIntSize + bound);
+        } catch (IndexOutOfBoundsException e) {
+            out.writerIndex(startOutWriterIndex);
+            return;
+        }
         VarInt.write(out, len);
-        out.ensureWritable(bound);
         int dataOutIndex = out.writerIndex();
         int level = OxideConfig.get().compressionLevel;
 

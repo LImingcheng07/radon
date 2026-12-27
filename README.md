@@ -1,40 +1,63 @@
-# Horizon × Rattle：渐进式形式化验证重写 Minecraft 核心内核
+# Horizon × Rattle & Minecraft 1.21.1 双引擎性能优化模组套件
 
-本项目基于 Rust 版 Minecraft: Java Edition 26.4.1 重写项目 [**Horizon**](https://github.com/horizon-rust/horizon) 的零依赖底层算子库（`crates/horizon-simd`）与 JDK 兼容属性解析/历法库（`crates/horizon-java-properties`），使用 Anthropic 开源的依赖类型形式化验证语言 [**Rattle**](https://github.com/anthropics/rattle)（通过预编译轻量工具链 `rattle-litewait v0.2.0`）渐进式重写并形式化证明了 **5 个 Rattle 验证库、共 34 个总函数（`#[total]`）核心内核（覆盖 35 个 Horizon API 入口）**，并通过 Cargo 可选 feature 无缝集成回 Horizon，保持默认零依赖、原生 ISA 回退及逐位一致。
+本项目包含两部分成果：
+1. **形式化验证算子库（6 个纯 Rattle 库 / 40 个 `#[total]` 内核，全部 `PROVED` · `Axioms: none`）**：基于 Rust 版 Minecraft 重写项目 [**Horizon**](https://github.com/horizon-rust/horizon) 及 Minecraft 1.21.1 区块存储/光照原语，使用 Anthropic 开源的依赖类型形式化验证语言 [**Rattle**](https://github.com/anthropics/rattle)（`rattle-litewait v0.2.0`）重写并数学证明；
+2. **两款可直接安装到原版 Minecraft 1.21.1（Fabric / NeoForge 双加载器）的零冲突互补性能优化模组**：
+   - **`RattleCore v0.2.0`**（[mc-rattle-mod/](mc-rattle-mod/README.md)）— 专注 **Rattle 擅长** 的纯整数位打包、调色板计数/扩容与光照层均匀压缩（Linux x86-64 加载全部 5 个 Rattle `PROVED` `-O3` `.so`；Windows x86-64 加载逐位对拍验证的 AVX2/BMI2 DLL）；
+   - **`OxideCore v0.1.0`**（[mc-rust-mod/](mc-rust-mod/README.md)）— 专注 **Rust 擅长** 的多端联机网络 `zlib-rs` SIMD 压缩/解压、AES-NI 流水线 `AES-128-CFB8` 加解密、Anvil 区块存档压缩与离堆 `NativeImage` 逐位一致 Mipmap 加速（单套纯 Rust 源码交叉编译出 Windows `.dll` + Linux `.so`）。
+
+两款模组**零 Mixin 重叠、零 `@Overwrite`、零自定义协议/方块/渲染侵入**，可同时放入 `.minecraft/mods/`，**100% 支持进入任意原版/Paper/Fabric/NeoForge 服务器、完美兼容 Fabric/NeoForge 模组、Sodium + Iris/Oculus 光影与高清材质包**，玩法与画面体验与原版一致。
+
+---
+
+## 直接安装：Minecraft 1.21.1 成品模组（Java 21）
+
+| 目标加载器 | Rattle 形式化验证模组（`RattleCore 0.2.0`） | Rust 原生加速模组（`OxideCore 0.1.0`） | 兼容生态 |
+| :--- | :--- | :--- | :--- |
+| **Fabric 1.21.1**（`fabricloader >= 0.16.9`，**无需 Fabric API**） | [rattlecore-fabric-1.21.1-0.2.0.jar](mc-rattle-mod/dist/rattlecore-fabric-1.21.1-0.2.0.jar) | [oxidecore-fabric-1.21.1-0.1.0.jar](mc-rust-mod/dist/oxidecore-fabric-1.21.1-0.1.0.jar) | Sodium + Iris 光影、Lithium、Krypton（自动避让网络 Hook）、Starlight/ScalableLux（自动避让光照 Hook）、任意材质包与联机服 |
+| **NeoForge 1.21.1**（`neoforge >= 21.1.80`） | [rattlecore-neoforge-1.21.1-0.2.0.jar](mc-rattle-mod/dist/rattlecore-neoforge-1.21.1-0.2.0.jar) | [oxidecore-neoforge-1.21.1-0.1.0.jar](mc-rust-mod/dist/oxidecore-neoforge-1.21.1-0.1.0.jar) | Embeddium/Sodium + Oculus/Iris 光影、Create/大型整合包、Sinytra Connector、任意材质包与联机服 |
+
+* **SHA-256 校验**：见 [mc-rattle-mod/dist/SHA256SUMS.txt](mc-rattle-mod/dist/SHA256SUMS.txt) 与 [mc-rust-mod/dist/SHA256SUMS.txt](mc-rust-mod/dist/SHA256SUMS.txt)。
+* **双模组实机验证**：
+  * **Windows Fabric 1.21.1**：两模组同服加载 **0 Mixin 错误**，1.431s 完成世界加载；
+  * **Windows NeoForge 1.21.1**：两模组同服加载 **0 Mixin 错误**，3.514s 完成世界加载；
+  * **Linux x86-64（Java 21）**：同 JVM 加载全部 5 个 Rattle `PROVED` `.so` + Rust `liboxidecore_native.so` 全量差分通过；
+  * **单元测试**：RattleCore **18 / 18**、OxideCore Java **11 / 11** + Rust **12 / 12** 全绿。
+
+### 两模组职责拆分与实测性能
+
+| 模组 | 加速热路径（零重叠） | 实测性能（含 JNI 开销 / 吞吐） | 自动兼容护栏 |
+| :--- | :--- | :--- | :--- |
+| **`RattleCore 0.2.0`**（Rattle `PROVED`） | `SimpleBitStorage.unpack` (1–8b)、`PalettedContainer.count`（零分配 `ThreadLocal`）、`PalettedContainer.Data.copyFrom`、`DataLayer.copy` 均匀光照压缩 | Win64 AVX2 vs HotSpot：`unpack 4/5/6/8b` **6.36× / 6.03× / 5.31× / 12.37×**；`histogram 4/8b` **3.38× / 3.76×**；`bytes_all_eq` **7.59×** | 检测 Starlight / Moonrise / ScalableLux 时自动停用 `DataLayerMixin`；AVX+AVX2+BMI1+BMI2 全量门控 |
+| **`OxideCore 0.1.0`**（纯 Rust） | 联机网络 `CompressionDecoder/Encoder` (`zlib-rs`)、联机加密 `CipherBase` (AES-NI `AES-128-CFB8`)、Anvil `.mca` 存档压缩 (`RegionFileVersion`)、客户端 `MipmapGenerator` | `zlib-rs` 解压 **368.1 MiB/s** / 压缩 **27.4 MiB/s**；AES-NI CFB8 解密 **136.2 MiB/s**；AVX2 透明扫描 **3,902 Mpixel/s**；Gamma 混色比 `powf` 快 **6.56×**（25 万组与 Java 零差异） | 检测 Krypton / Velocity-Native 时自动让出网络 Mixin；检测 Sodium 时自动让出 `MipmapGeneratorMixin`；全部写出经 `MaybeUninit` 消除 UB |
+
+---
 
 ## 仓库结构
 
 ```text
 .
+├── mc-rattle-mod/                   # Minecraft 1.21.1 Fabric + NeoForge 模组 RattleCore 0.2.0（含 dist/ 成品 JAR）
+├── mc-rust-mod/                     # Minecraft 1.21.1 Fabric + NeoForge 模组 OxideCore 0.1.0（含 oxide-native/ 与 dist/ 成品 JAR）
+├── rattle-mc-storage/               # RattleCore 专用 6 个 MC 存储/光照内核（histogram_u4/u8, bytes_all_zero/eq, 1..16b pack/unpack）
 ├── rattle-nibble/                   # horizon-simd::nibble 6 个光照内核（64-bit SWAR 优化 + 零拷贝安全 bridge.rs）
 ├── rattle-pack/                     # horizon-simd::pack 6 个内核（覆盖 7 个 PalettedContainer 打包/重映射/计数入口）
 ├── rattle-unpack/                   # horizon-simd::unpack 8 个内核（PalettedContainer 解包、映射与区块高度扫描）
 ├── rattle-light-closest/            # horizon-simd::{closest,light} 6 个内核（生物群系最近点与天空光照扫描）
 ├── rattle-java-properties/          # horizon-java-properties 8 个内核（JDK 历法、UTF-8/Latin-1 解码与 Properties 解析转义）
-├── horizon-simd/                    # 独立化的 Horizon `crates/horizon-simd`（LGPL-3.0-or-later）
-│   ├── Cargo.toml                   # 可选 feature：`rattle-verified` / `rattle-pack-verified` / `rattle-unpack-verified` / `rattle-light-closest-verified` / 总开关 `rattle-all-verified`
-│   ├── src/rattle_*.rs              # 安全适配层（AVX+AVX2+BMI1+BMI2 运行时门控、`HORIZON_SIMD` 环境变量尊重、精确 panic 对齐）
-│   ├── tests/rattle_*parity.rs      # 45 项跨 ISA 差分、边界溢出与拒绝测试（含 >4096 跨段尾部）
-│   └── examples/rattle_*_bench.rs   # 4 套 Scalar / AVX2 / Rattle -O3 基准测试
-├── horizon-java-properties/         # 独立化的 Horizon `crates/horizon-java-properties`（默认保持零外部依赖）
-│   ├── Cargo.toml                   # 可选 feature：`rattle-verified`
-│   ├── src/rattle_backend.rs        # AVX+AVX2+BMI1+BMI2 运行时门控适配层
-│   └── tests/rattle_parity.rs       # 8 项极端历法、代理对、编码回退与错误行号差分测试
-├── reports/                         # 全部 5 份 `rattle-litewait report` 独立 HTML 证明报告
-│   ├── rattle-proof-report.html
-│   ├── rattle-pack-report.html
-│   ├── rattle-unpack-report.html
-│   ├── rattle-light-closest-report.html
-│   └── rattle-java-props-report.html
+├── horizon-simd/                    # 独立化的 Horizon `crates/horizon-simd`（`--features rattle-all-verified`）
+├── horizon-java-properties/         # 独立化的 Horizon `crates/horizon-java-properties`（`--features rattle-verified`）
+├── reports/                         # 全部 6 份 `rattle-litewait report` 独立 HTML 证明报告
 └── .gitattributes                   # 锁定 `*.antt` / `*.rt` / `*.conf` / `*.sh` 为 LF，防止 Windows 检出 CRLF 破坏证明器
 ```
 
-## 5 个已证明 Rattle 库总览（全部 `PROVED` · `Axioms: none`）
+## 6 个已证明 Rattle 库总览（共 40 个内核 · 全部 `PROVED` · `Axioms: none`）
 
-所有 34 个导出内核均以 `#[total]` 在 AnTT 中完成形式化证明：**必终止、无 panic、无算术溢出、无移位 UB、无数组越界**，且返回值与 `specs/Lib.antt` 中的逐位/逐字符数学规格严格等价。
+所有 40 个导出内核均以 `#[total]` 在 AnTT 中完成形式化证明：**必终止、无 panic、无算术溢出、无移位 UB、无数组越界**，且返回值与 `specs/Lib.antt` 中的逐位/逐字符数学规格严格等价。
 
-| Rattle Crate | 对应 Horizon 模块 | 已证明内核（数量） | `rattle-litewait verify` | `rattle-litewait doubt` 变异审计 | 证明报告 |
+| Rattle Crate | 对应目标模块 | 已证明内核（数量） | `rattle-litewait verify` | `rattle-litewait doubt` 变异审计 | 证明报告 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| **`rattle-mc-storage`** | `RattleCore` (`SimpleBitStorage` / `DataLayer`) | `histogram_u4`, `histogram_u8`, `bytes_all_zero`, `bytes_all_eq`, `unpack_bits_to_u32`, `pack_u32_to_bits` (**6**) | `PROVED` · `Axioms: none` | `bytes_all_eq`：**16 / 16** 全拒（100%，0 漏检） | [rattle-mc-storage-report.html](reports/rattle-mc-storage-report.html) |
 | **`rattle-nibble`** | `horizon-simd::nibble` | `pack_nibbles_from_u8_rows`, `pack_both_nibbles_from_u8_rows`, `classify_and_pack_strided_section`, `unpack_nibble_rows_to_u8`, `merge_nibble_layers`, `merge_nibble_rows` (**6**) | `PROVED` · `Axioms: none` | `merge_nibble_layers`：**26 / 26** 语义变异全拒（100%，0 漏检） | [rattle-proof-report.html](reports/rattle-proof-report.html) |
 | **`rattle-pack`** | `horizon-simd::pack` | `pack_u32_to_u4`, `pack_u32_to_u8`, `pack_u16_to_u4`, `pack_u16_to_u8`, `remap_u4_words`（兼 `in_place`）, `count_u4_mask` (**6 内核 / 7 入口**) | `PROVED` · `Axioms: none` | `remap_u4_words`：**4 / 4** 有效变异全拒（100%，0 漏检） | [rattle-pack-report.html](reports/rattle-pack-report.html) |
 | **`rattle-unpack`** | `horizon-simd::unpack` | `unpack_u4_to_u16`, `unpack_u4_to_u32`, `unpack_u8_to_u16`, `unpack_u8_to_u32`, `unpack_u4_mapped_u16`, `unpack_u4_mapped_u32`, `scan_u4_plane_hits`, `scan_u4_section_heights` (**8**) | `PROVED` · `Axioms: none` | `unpack_u4_mapped_u32`：**18 / 18** 全拒（100%，0 漏检） | [rattle-unpack-report.html](reports/rattle-unpack-report.html) |

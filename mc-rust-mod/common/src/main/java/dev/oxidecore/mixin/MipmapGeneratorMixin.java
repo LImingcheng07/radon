@@ -51,51 +51,54 @@ public abstract class MipmapGeneratorMixin {
 
         int allocatedCount = 0;
         NativeImage[] allocated = new NativeImage[mipLevels];
+        boolean committed = false;
 
-        for (int i = 1; i <= mipLevels; i++) {
-            if (i < images.length) {
-                result[i] = images[i];
-                continue;
+        try {
+            for (int i = 1; i <= mipLevels; i++) {
+                if (i < images.length) {
+                    result[i] = images[i];
+                    continue;
+                }
+
+                NativeImage prev = result[i - 1];
+                if (prev == null || prev.format() != NativeImage.Format.RGBA) {
+                    return;
+                }
+
+                int prevW = prev.getWidth();
+                int prevH = prev.getHeight();
+                int dstW = prevW >> 1;
+                int dstH = prevH >> 1;
+                if (dstW <= 0 || dstH <= 0) {
+                    return;
+                }
+
+                long srcPtr = ((NativeImageAccessor) (Object) prev).oxidecore$getPixels();
+                if (srcPtr == 0L) {
+                    return;
+                }
+
+                NativeImage next = new NativeImage(dstW, dstH, false);
+                allocated[allocatedCount++] = next;
+                long dstPtr = ((NativeImageAccessor) (Object) next).oxidecore$getPixels();
+                int rc = dstPtr != 0L
+                        ? OxideNative.mipmapDownsample(srcPtr, prevW, prevH, dstPtr, dstW, dstH, hasAlpha, POW22)
+                        : OxideNative.ERR_INVALID_ARGS;
+                if (rc != 0) {
+                    return;
+                }
+
+                result[i] = next;
+                OxideNative.STAT_MIPMAP_LEVELS.incrementAndGet();
             }
 
-            NativeImage prev = result[i - 1];
-            if (prev == null || prev.format() != NativeImage.Format.RGBA) {
+            committed = true;
+            cir.setReturnValue(result);
+        } finally {
+            if (!committed) {
                 oxidecore$closeAllocated(allocated, allocatedCount);
-                return;
             }
-
-            int prevW = prev.getWidth();
-            int prevH = prev.getHeight();
-            int dstW = prevW >> 1;
-            int dstH = prevH >> 1;
-            if (dstW <= 0 || dstH <= 0) {
-                oxidecore$closeAllocated(allocated, allocatedCount);
-                return;
-            }
-
-            long srcPtr = ((NativeImageAccessor) (Object) prev).oxidecore$getPixels();
-            if (srcPtr == 0L) {
-                oxidecore$closeAllocated(allocated, allocatedCount);
-                return;
-            }
-
-            NativeImage next = new NativeImage(dstW, dstH, false);
-            long dstPtr = ((NativeImageAccessor) (Object) next).oxidecore$getPixels();
-            int rc = dstPtr != 0L
-                    ? OxideNative.mipmapDownsample(srcPtr, prevW, prevH, dstPtr, dstW, dstH, hasAlpha, POW22)
-                    : OxideNative.ERR_INVALID_ARGS;
-            if (rc != 0) {
-                next.close();
-                oxidecore$closeAllocated(allocated, allocatedCount);
-                return;
-            }
-
-            allocated[allocatedCount++] = next;
-            result[i] = next;
-            OxideNative.STAT_MIPMAP_LEVELS.incrementAndGet();
         }
-
-        cir.setReturnValue(result);
     }
 
     @Unique

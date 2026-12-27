@@ -74,11 +74,13 @@ fn inverse_bin_edges() {
 #[test]
 fn odd_dimensions_and_stride() {
     let pixels: [Pixel; 25] = std::array::from_fn(|i| [10 * i as u8; 4]);
-    let mut dst = [[0; 4]; 4];
+    let mut dst = [MaybeUninit::<Pixel>::uninit(); 4];
     downsample::<true>(&pixels, 5, &mut dst, default_pow22());
     for (out, i) in dst.iter().zip([0, 2, 10, 12]) {
+        // SAFETY: downsample initialized all 4 output pixels.
+        let pixel = unsafe { out.assume_init() };
         assert_eq!(
-            *out,
+            pixel,
             reference(
                 [pixels[i], pixels[i + 1], pixels[i + 5], pixels[i + 6]],
                 true

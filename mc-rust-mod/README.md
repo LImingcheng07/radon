@@ -15,8 +15,10 @@
 ## Architecture & Safety
 
 - **Zero `@Overwrite` Mixins**: All hooks use non-invasive `@Inject` (and one `@Accessor` on `NativeImage.pixels`), preserving compatibility with other mods.
-- **Zero Overlap with `RattleCore`**: Pairs seamlessly alongside `RattleCore` (which targets bit-packed storage / paletted containers) with zero overlapping Mixin targets.
-- **Automatic Krypton / Velocity-Native Coexistence**: `OxideMixinPlugin` inspects the classloader for `Krypton` and `VelocityCompressor`; when present, network compression and encryption Mixins are automatically disabled while Anvil region compression and mipmap acceleration remain active.
+- **Zero Overlap with `RattleCore`**: Pairs seamlessly alongside `RattleCore` (which targets bit-packed storage / paletted containers / `DataLayer`) with zero overlapping Mixin targets.
+- **Automatic Krypton / Velocity-Native & Sodium Coexistence**: `OxideMixinPlugin` inspects the classloader for `Krypton` / `VelocityCompressor` (automatically yielding network compression & encryption Mixins) and `Sodium` (automatically yielding `MipmapGeneratorMixin` to preserve Sodium's improved cutout mipmap blending).
+- **Safe Region & Stream Semantics**: `OxideZlibStreams` uses bounded 16 MiB buffering (spilling seamlessly to streaming deflate/inflate for jumbo modded chunks) and never closes `RegionFile.ChunkBuffer` on compression error so broken chunks cannot be committed to disk. `CipherBaseMixin` never falls back to a stale JCE cipher after native CFB8 has advanced its stream state.
+- **Zero-UB Native Memory Safety**: All writes into potentially uninitialized `NativeImage` (`nmemAlloc`) or Netty direct buffers operate strictly through Rust `&mut [MaybeUninit<...>]` (`flate2` `*_uninit` & `MaybeUninit::write`).
 - **Graceful Fallback**: Supports Windows x86-64 (`/natives/windows-x86_64/oxidecore_native.dll`) and Linux x86-64 (`/natives/linux-x86_64/liboxidecore_native.so`), plus `-Doxidecore.native.path=/abs/path` for local testing. On unsupported platforms or if the native binary is absent, OxideCore logs cleanly and falls back to 100% vanilla Java with zero crashes.
 - **Zero Extra Dependencies**: Fabric requires only `fabricloader >= 0.16.9` (no Fabric API required); NeoForge requires `neoforge >= 21.1.80`.
 

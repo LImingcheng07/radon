@@ -173,7 +173,7 @@ int32_t rc_unpack_u8_to_i32(const uint64_t *words, size_t word_len, int32_t *out
 int32_t rc_unpack_generic_to_i32(const uint64_t *words, size_t word_len, int32_t bits,
                                  int32_t values_per_long, int32_t *out, size_t out_len) {
     if (out_len == 0) return 0;
-    if (!words || !out || bits <= 0 || bits > 32 || values_per_long <= 0) return -1;
+    if (!words || !out || bits <= 0 || bits > 32 || values_per_long != 64 / bits) return -1;
     if (bits == 4 && values_per_long == 16) {
         return rc_unpack_u4_to_i32(words, word_len, out, out_len);
     }
@@ -312,7 +312,7 @@ int32_t rc_pack_i32_to_u8(const int32_t *src, size_t src_len, uint64_t *words, s
 int32_t rc_pack_generic_from_i32(const int32_t *src, size_t src_len, int32_t bits,
                                  int32_t values_per_long, uint64_t *words, size_t word_len) {
     if (src_len == 0) return 0;
-    if (!src || !words || bits <= 0 || bits > 32 || values_per_long <= 0) return -1;
+    if (!src || !words || bits <= 0 || bits > 32 || values_per_long != 64 / bits) return -1;
     if (bits == 4 && values_per_long == 16) {
         return rc_pack_i32_to_u4(src, src_len, words, word_len);
     }
@@ -432,7 +432,7 @@ uint32_t rc_count_u4_mask(const uint64_t *words, size_t word_len, const uint8_t 
 
 int32_t rc_histogram_bits(const uint64_t *words, size_t word_len, int32_t bits,
                           int32_t values_per_long, size_t count, int32_t *bins, size_t bins_len) {
-    if (bits <= 0 || bits > 8 || values_per_long <= 0 || !bins) return -1;
+    if (bits <= 0 || bits > 8 || values_per_long != 64 / bits || !bins) return -1;
     size_t num_bins = (size_t)1u << bits;
     if (bins_len < num_bins) return -1;
     memset(bins, 0, num_bins * sizeof(int32_t));
