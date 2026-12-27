@@ -1,3 +1,5 @@
+mod v02;
+
 use jni::{
     JNIEnv,
     objects::{JByteArray, JByteBuffer, JClass, JFloatArray},
