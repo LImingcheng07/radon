@@ -1,2 +1,2 @@
-4e4480922fad4b7b6c787fb0ae6ceecf488c74683c4e6564298fc10719f43c7f  rattlecore-fabric-1.21.1-1.0.0.jar
-0f5eeed2fc5fb709eb07cd3469062ed474905ecbe475643522780b0b29622f49  rattlecore-neoforge-1.21.1-1.0.0.jar
+99dc15a35b039ffd794d1d6ba57f7d6e5869fdf96eff3eea14f38e2af6eeaf4d  rattlecore-fabric-1.21.1-1.0.0.jar
+888e0aaeeae6b28786637cea56fc8536a5e56237ab7a2da0626642466128f98d  rattlecore-neoforge-1.21.1-1.0.0.jar

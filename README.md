@@ -87,7 +87,7 @@
 | 实机指标（以下均为截图中可见的 `/tick query` 100 刻实测采样） | 对照基线（同环境 `enabled=false`，全 0 命中） | 开启 RattleCore + OxideCore `v1.0.0` | 实测变化 |
 | :--- | ---: | ---: | :--- |
 | **高速飞图（视距 12，生成新区块，100 刻均值）** | 平均 14.5 ms · P50 7.1 ms | **473 FPS · 平均 11.3 ms · P50 6.7 ms**（目标速率 20.0 刻/秒） | 100 刻均值 **-22.1%** |
-| **1,000 颗 TNT 连锁引爆 · 100 刻平均 MSPT** | 22.5 ms（瞬时 35.2 ms） | **18.4 ms**（瞬时 16.0 ms） | **-18.2%**（均值远低于 50 ms 目标线） |
+| **1,000 颗 TNT 连锁引爆 · 100 刻平均 MSPT** | 22.5 ms（F3 平滑 35.2 ms） | **18.4 ms**（F3 平滑 16.0 ms） | **-18.2%**（均值远低于 50 ms 目标线） |
 | **1,000 颗 TNT 连锁引爆 · P95 尖峰 MSPT** | 85.9 ms（严重超 50 ms 目标线） | **52.1 ms**（逼近 50 ms / 20 TPS 目标线） | **-39.3%** 掉刻尖峰大幅削平 |
 | **1,000 颗 TNT 连锁引爆 · P99 极限 MSPT** | 403.8 ms | **250.5 ms** | **-38.0%** 最重单刻卡顿大幅减轻 |
 
@@ -101,7 +101,7 @@
 <tr>
 <td width="50%" align="center">
 <img src="media/screenshots/01-f3-tps-fps-cruise.png" alt="实机飞图 F3 + F3+2 FPS/TPS 双图表" width="100%" /><br />
-<sub><b>① 高速飞图实测</b>：473 FPS · 瞬时 10.1 ms / 100 刻均值 11.3 ms（目标 20.0 刻/秒）· F3 右侧显示 <code>RattleCore [枫璇]</code> 与 <code>OxideCore [枫璇]</code> 实时命中数</sub>
+<sub><b>① 高速飞图实测</b>：473 FPS · F3 平滑 10.1 ms / 100 刻均值 11.3 ms（目标 20.0 刻/秒）· F3 右侧显示 <code>RattleCore [枫璇]</code> 与 <code>OxideCore [枫璇]</code> 实时命中数</sub>
 </td>
 <td width="50%" align="center">
 <img src="media/screenshots/02-tnt-blast-tps-fps.png" alt="同屏 1,000 颗 TNT 实爆瞬间 FPS/TPS 双图表" width="100%" /><br />
