@@ -177,7 +177,7 @@ public final class OxideConfig {
     }
 
     public String toPropertiesText() {
-        return "# OxideCore Configuration (Minecraft 1.21.1) — by 枫璇 (FengXuan) · License: MIT-NC\n"
+        return "# OxideCore Configuration (Minecraft 1.21.1) — by 枫璇 (FengXuan) · License: MITNC-1.1 (LicenseRef-MITNC-1.1)\n"
                 + "# Native Rust SIMD acceleration (100% vanilla-exact).\n"
                 + "# Press Alt+O in-game (or use Mods -> Config) to open the interactive dashboard.\n"
                 + "enabled=" + this.enabled + "\n"

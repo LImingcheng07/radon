@@ -159,7 +159,7 @@ public final class RattleConfig {
     }
 
     public String toPropertiesText() {
-        return "# RattleCore Configuration (Minecraft 1.21.1) — by 枫璇 (FengXuan) · License: MIT-NC\n"
+        return "# RattleCore Configuration (Minecraft 1.21.1) — by 枫璇 (FengXuan) · License: MITNC-1.1 (LicenseRef-MITNC-1.1)\n"
                 + "# Formally verified pure-integer SIMD acceleration (100% vanilla-exact).\n"
                 + "# Press Alt+R in-game (or use Mods -> Config) to open the interactive dashboard.\n"
                 + "enabled=" + this.enabled + "\n"

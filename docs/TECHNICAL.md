@@ -1,6 +1,6 @@
 # 技术架构、形式化证明矩阵与从源码构建指南
 
-> **作者**：枫璇 (FengXuan) · **开源协议**：[MIT-NC](../LICENSE)（非商用 MIT 许可）
+> **作者**：枫璇 (FengXuan) · **协议**：[MITNC-1.1](../LICENSE)（MIT + No Capture License，`LicenseRef-MITNC-1.1`，源代码可用协议）
 
 本文档面向开发者、整合作者与形式化验证研究者，完整汇总 **RattleCore**（7 个 Anthropic Rattle 证明库 / 45 个 `#[total]` 内核）与 **OxideCore**（纯 Rust SIMD / AES-NI / `zlib-rs` 22 JNI 导出）的数学证明清单、微基准实测、信任边界及从源码构建步骤。
 

@@ -2,7 +2,7 @@
 
 The original source code, Minecraft mods (`RattleCore` and `OxideCore`), native C/Rust JNI wrappers, Rattle formal verification libraries (`verification/rattle-*`), artwork, and documentation in this repository are:
 
-**Copyright (c) 2026 枫璇 (FengXuan)** — Licensed under the **MIT Non-Commercial License (`MIT-NC`)** (see [LICENSE](LICENSE)).
+**Copyright (c) 2026 枫璇 (FengXuan)** — Licensed under the **MIT + No Capture License (`MITNC-1.1`, `LicenseRef-MITNC-1.1`, Source-Available)** (see [LICENSE](LICENSE)).
 
 The compiled native binaries distributed in `OxideCore` (`oxidecore_native.dll` and `liboxidecore_native.so`) statically link the upstream open-source Rust crates listed in Section 1 below, each retaining its original license terms (MIT, Apache-2.0, Zlib, or Unlicense). Verbatim upstream copyright notices and full redistribution license texts are reproduced in Section 3 and bundled inside every distributed JAR.
 

@@ -15,7 +15,7 @@
 [![Loaders](https://img.shields.io/badge/Loaders-Fabric%20%26%20NeoForge-38BDF8?style=for-the-badge)](https://github.com/LImingcheng07/radon/releases/tag/v1.0.0)
 [![Java](https://img.shields.io/badge/Java-21-F97316?style=for-the-badge&logo=openjdk&logoColor=white)](https://github.com/LImingcheng07/radon/releases/tag/v1.0.0)
 [![Zero Deps](https://img.shields.io/badge/Dependencies-Zero%20Required-10B981?style=for-the-badge)](#快速安装与上手)
-[![License](https://img.shields.io/badge/License-MIT--NC-F59E0B?style=for-the-badge)](LICENSE)
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-EF4444?style=for-the-badge)](LICENSE)
 
 [立即下载 v1.0.0](https://github.com/LImingcheng07/radon/releases/tag/v1.0.0) · [它是怎么运作的](#它是怎么运作的工作原理) · [实测演示视频 & 截图](#实测游戏画面截图与演示视频) · [竞品对比与共存](#竞品对比与共存矩阵) · [什么情况需要它](#什么情况最需要它) · [使用注意事项](#使用注意事项与常见问题) · [技术与证明文档](docs/TECHNICAL.md)
 
@@ -273,20 +273,23 @@ flowchart TD
 ├── media/                       # 枫璇品牌视觉（GPT 制作）、实机 FPS/TPS 截图与 README 动态预览
 ├── docs/
 │   └── TECHNICAL.md             # 形式化证明矩阵、信任边界说明与从源码构建指南
-├── LICENSE                      # MIT-NC（非商用 MIT 开源协议）
+├── LICENSE                      # MITNC-1.1（MIT + No Capture License，源代码可用协议）
 └── THIRD_PARTY_NOTICES.md       # 第三方开源组件与工具链声明
 ```
 
 ---
 
-## 开源协议与版权说明（`MIT-NC`）
+## 许可协议与版权说明（`MITNC-1.1`）
 
-本项目全部原创源码、模组产物、形式化证明与品牌视觉由 **枫璇 (FengXuan)** 创作并采用 **[MIT Non-Commercial License (`MIT-NC`)](LICENSE)** 开源：
+本项目全部原创源码、模组产物、形式化证明与品牌视觉由 **枫璇 (FengXuan)** 创作并采用 **[MIT + No Capture License (`MITNC-1.1` / `LicenseRef-MITNC-1.1`)](LICENSE)**（源自 [`the-shop/mitnc`](https://github.com/the-shop/mitnc)）发布：
 
-* ✅ **允许**：个人单人/公益联机游玩、学习研究、提交 PR 或遵循同协议的开源非商用二次开发、**免费公开社区整合包收录**（需保留 **枫璇 (FengXuan)** 署名及本仓库链接）。
-* ❌ **禁止（未经书面授权）**：将本模组、修改版或包含本模组的整合包/启动器/服务器套餐用于任何**付费墙、商业售卖、盈利性商业服务器网络或商业产品打包**。
+> **注：`NC` 指 `No Capture`（反 AI 知识收割与不对称封锁），并非 `Non-Commercial`（非商用）。**
+
+* ✅ **对普通个人、玩家、服主、开发者与企业完全自由（含商用）**：只要不属于协议第 2 条定义的排除主体（Excluded Party），均可按标准 MIT 方式免费使用、复制、修改、分发、纳入任意整合包/服务器乃至商业使用（需保留 **枫璇 (FengXuan)** 版权声明、完整 `LICENSE` 与 SPDX 标识）。
+* ❌ **排除对象（No Capture Exclusion）**：利用公开第三方作品训练/后训练通用基础 AI 模型、却同时对公众实施「不对称研究限制」或「不对称 VIP 封锁」的受控集团及其关联爬虫、训练/评估管线与模型服务不获得本协议任何授权；本协议同时明确保留欧盟 `2019/790` 指令第 4(3) 条及全球等效文本与数据挖掘（TDM）权利（若相关方公开可验证地停止触发行为满 30 天可自动恢复前瞻授权）。
+* ℹ️ **协议属性与 AI 工具使用**：因包含上述行为排除条款，`MITNC-1.1` 属于 **Source-Available（源代码可用）** 协议而非 OSI 开源协议；普通用户将代码贴给个人使用的 AI 工具进行临时会话推理不受限制（但该服务不得留存、训练、评测或蒸馏）。
 * 第三方依赖许可说明见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
 
 <div align="center">
-<sub>Made with formal verification & Rust SIMD by <b>枫璇 (FengXuan)</b> · Released under <code>MIT-NC</code></sub>
+<sub>Made with formal verification & Rust SIMD by <b>枫璇 (FengXuan)</b> · Released under <code>MITNC-1.1</code></sub>
 </div>

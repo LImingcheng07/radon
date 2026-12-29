@@ -807,7 +807,7 @@ public final class OxideCoreScreen extends Screen {
         if (isRattleCoreAvailable()) {
             ex = drawPill(g, ex + 3, ecoY, "Rattle ✓", COL_CYAN, x + w);
         }
-        drawPill(g, ex + 3, ecoY, t("❖ 枫璇 · MIT-NC", "❖ FengXuan · MIT-NC"), COL_DIM, x + w);
+        drawPill(g, ex + 3, ecoY, t("❖ 枫璇 · MITNC-1.1", "❖ FengXuan · MITNC-1.1"), COL_DIM, x + w);
     }
 
     private void renderSettingsChrome(GuiGraphics g, Layout l) {

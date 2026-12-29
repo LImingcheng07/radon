@@ -1,6 +1,6 @@
 # OxideCore 1.0.0 (Minecraft 1.21.1 — Fabric & NeoForge)
 
-> **作者**：枫璇 (FengXuan) · **协议**：[MIT-NC](../../LICENSE) · **支持版本**：Minecraft 1.21.1 (Fabric & NeoForge · Java 21)
+> **作者**：枫璇 (FengXuan) · **协议**：[MITNC-1.1](../../LICENSE) · **支持版本**：Minecraft 1.21.1 (Fabric & NeoForge · Java 21)
 
 **OxideCore** (`mod_id = oxidecore`, `v1.0.0`) is a dual-loader Minecraft 1.21.1 performance mod by **枫璇 (FengXuan)** providing native Rust SIMD acceleration with **100% vanilla-exact behavior**, automatic Java fallback, and a built-in zero-dependency 3-tab Dashboard, Settings & Live Benchmark Lab UI (`Alt + O`).
 

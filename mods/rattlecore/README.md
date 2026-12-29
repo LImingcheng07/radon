@@ -1,6 +1,6 @@
 # RattleCore 1.0.0
 
-> **作者**：枫璇 (FengXuan) · **协议**：[MIT-NC](../../LICENSE) · **支持版本**：Minecraft 1.21.1 (Fabric & NeoForge · Java 21)
+> **作者**：枫璇 (FengXuan) · **协议**：[MITNC-1.1](../../LICENSE) · **支持版本**：Minecraft 1.21.1 (Fabric & NeoForge · Java 21)
 
 RattleCore accelerates packed block and biome storage, chunk heightmap priming, bulk `FriendlyByteBuf` array codecs, and uniform light layer copies in Minecraft Java Edition 1.21.1. The mod adds no network messages or registry entries, requires zero extra runtime dependencies, and ships with a built-in interactive 3-tab Dashboard, Settings & Live Benchmark UI (`Alt + R`).
 
@@ -17,7 +17,7 @@ Fabric API is optional. On clients, open the dashboard via **`Alt + R`** (from t
 
 ## Changes in 1.0.0
 
-- Public release under the **MIT-NC** license by **枫璇 (FengXuan)** with branded dashboard icons, Mod Menu / NeoForge `Mods → Config` metadata & links, and F3 `[枫璇]` attribution.
+- Public release under the **MITNC-1.1** (`MIT + No Capture License`) by **枫璇 (FengXuan)** with branded dashboard icons, Mod Menu / NeoForge `Mods → Config` metadata & links, and F3 `[枫璇]` attribution.
 - Added responsive small-GUI layout (`320×180` to `854×480+`) with always-visible status/footer strips, scrollable Settings (`▲`/`▼` + mouse wheel), scissored Overview/Benchmark viewports, atomic config replacement (never truncating existing configs on write failure), and shared Save/Reset feedback.
 
 ## Changes in 0.4.0
