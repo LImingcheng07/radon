@@ -50,12 +50,20 @@ sourcesJar {
     from(lic) {
         rename { "${it}_${mod_name}" }
     }
+    def notices = rootProject.file('../../THIRD_PARTY_NOTICES.md')
+    if (notices.exists()) {
+        from(notices)
+    }
 }
 
 jar {
     def lic = rootProject.file('../../LICENSE').exists() ? rootProject.file('../../LICENSE') : rootProject.file('LICENSE')
     from(lic) {
         rename { "${it}_${mod_name}" }
+    }
+    def notices = rootProject.file('../../THIRD_PARTY_NOTICES.md')
+    if (notices.exists()) {
+        from(notices)
     }
 
     manifest {

@@ -48,7 +48,7 @@
 ### <img src="media/brand/oxidecore-icon.png" width="26" align="absmiddle" /> OxideCore `v1.0.0`（熔岩齿轮）
 **系统级重计算与 I/O 层 · 纯 Rust 原生 SIMD 引擎**
 
-* **大规模爆炸减负**：Rust 加速 1,352 射线抗性追踪 + 批量实体暴露度（逐格顺序与原版 `VoxelShape` 100% 一致，实测同屏 **29,512 颗 TNT** 零报错）
+* **大规模爆炸减负**：Rust 加速 1,352 射线抗性追踪 + 批量实体暴露度（逐格顺序与原版 `VoxelShape` 100% 一致，实机同屏 1,000 颗 TNT 实爆 P95 MSPT 压低 39%，本机单核 1 万颗 TNT 射线基准线性外推 `842 → 176 ms`）
 * **世界生成 0-ULP 加速**：AVX2 4 路 `f64` 批量计算地形噪声（`PerlinNoise` / `NormalNoise` / `BlendedNoise`，**逐比特 0-ULP，世界种子地形一模一样**）
 * **存档与联机 I/O 加速**：`zlib-rs` 加速 Anvil `.mca` 区块存盘与联机发包压缩、Gzip NBT（`level.dat` / 玩家存档）读写加速、硬件 **AES-NI** 联机加密解密
 * **高清材质离堆加速**：AVX2 离堆 `NativeImage` 透明扫描与 Mipmap 降采样
@@ -64,7 +64,7 @@
 
 ## 实测游戏画面截图与演示视频
 
-> 测试环境：Minecraft `1.21.1` (Fabric `0.16.9`) · Java 21 · Intel Core i9-13900K · NVIDIA RTX 4090 · 1280×720 · 视距 12 · 种子 `12345`（无 Sodium / 无其他优化模组，纯原版 vs 双模组同条件实机直录）。
+> 测试环境：Minecraft `1.21.1` (Fabric `0.16.9`) · Java 21 · Intel Core i9-13900K · NVIDIA RTX 4090 · 1280×720 · 视距 12 · 种子 `12345`（无 Sodium / 无其他优化模组）。对照基线在完全相同的客户端中将双模组配置设为 `enabled=false`（关闭全部加速钩子，仅保留 F3 计数器显示 `0/0` 以直观证明未触发任何原生加速），与开启双模组（`enabled=true`）进行同种子同流程实机直录对比。
 
 ### 实机演示动画与高清视频
 
@@ -81,16 +81,17 @@
 ### 同种子 `12345` · 同屏实爆 1,000 颗 TNT（`10×10×10`）实机 TPS / MSPT 对比
 
 <div align="center">
-<img src="media/screenshots/00-tnt-tps-comparison.png" alt="同种子 12345 同屏 1000 颗 TNT 原版 vs RattleCore+OxideCore 实机 TPS/MSPT 对比" width="100%" />
+<img src="media/screenshots/00-tnt-tps-comparison.png" alt="同种子 12345 同屏 1000 颗 TNT 对照基线 vs RattleCore+OxideCore 实机 TPS/MSPT 对比" width="100%" />
 </div>
 
-| 实机指标（真实 `/tick query` 100 刻采样 + `F3 + F3+2` 双图表） | 原版 Minecraft 1.21.1 基线 | 安装 RattleCore + OxideCore `v1.0.0` | 实测变化 |
+| 实机指标（以下均为截图中可见的 `/tick query` 100 刻实测采样） | 对照基线（同环境 `enabled=false`，全 0 命中） | 开启 RattleCore + OxideCore `v1.0.0` | 实测变化 |
 | :--- | ---: | ---: | :--- |
-| **日常高速飞图（视距 12，生成新区块）** | 352.7 FPS · 平均 14.5 ms | **345–473 FPS · 平均 11.3 ms（20.0 TPS）** | MSPT **-22.1%** |
-| **1,000 颗 TNT 连锁引爆 · 平均 MSPT** | 22.5 ms | **18.4 ms** | **-18.2%**（全程均值稳守 20 TPS） |
-| **1,000 颗 TNT 连锁引爆 · P95 尖峰 MSPT** | 85.9 ms（严重超 50 ms 掉刻） | **52.1 ms**（逼近 20 TPS 红线） | **-39.3%** 掉刻尖峰大幅削平 |
-| **1,000 颗 TNT 连锁引爆 · P99 极限 MSPT** | 403.8 ms | **250.5 ms** | **-38.0%** 最重单帧卡顿大幅减轻 |
-| **极限压力实测（原版 Fabric 客户端实爆 29,512 颗 TNT）** | 易长时假死 / 存盘卡顿 | **零崩溃、零报错、1 秒完成区块存盘** | 稳定通关 |
+| **高速飞图（视距 12，生成新区块，100 刻均值）** | 平均 14.5 ms · P50 7.1 ms | **473 FPS · 平均 11.3 ms · P50 6.7 ms**（目标速率 20.0 刻/秒） | 100 刻均值 **-22.1%** |
+| **1,000 颗 TNT 连锁引爆 · 100 刻平均 MSPT** | 22.5 ms（瞬时 35.2 ms） | **18.4 ms**（瞬时 16.0 ms） | **-18.2%**（均值远低于 50 ms 目标线） |
+| **1,000 颗 TNT 连锁引爆 · P95 尖峰 MSPT** | 85.9 ms（严重超 50 ms 目标线） | **52.1 ms**（逼近 50 ms / 20 TPS 目标线） | **-39.3%** 掉刻尖峰大幅削平 |
+| **1,000 颗 TNT 连锁引爆 · P99 极限 MSPT** | 403.8 ms | **250.5 ms** | **-38.0%** 最重单刻卡顿大幅减轻 |
+
+> 注：Minecraft `F3 + 2` 右下角图表中的 `20.0 TPS` 标线表示 **50 ms/刻的目标基准线**（实际刻耗时以柱状图高度与左侧 `/tick query` 100 刻统计为准）。
 
 ---
 
@@ -100,11 +101,11 @@
 <tr>
 <td width="50%" align="center">
 <img src="media/screenshots/01-f3-tps-fps-cruise.png" alt="实机飞图 F3 + F3+2 FPS/TPS 双图表" width="100%" /><br />
-<sub><b>① 高速飞图实测</b>：473 FPS · 10.1 ms MSPT · 20.0 TPS · F3 右侧显示 <code>RattleCore [枫璇]</code> 与 <code>OxideCore [枫璇]</code> 实时命中数</sub>
+<sub><b>① 高速飞图实测</b>：473 FPS · 瞬时 10.1 ms / 100 刻均值 11.3 ms（目标 20.0 刻/秒）· F3 右侧显示 <code>RattleCore [枫璇]</code> 与 <code>OxideCore [枫璇]</code> 实时命中数</sub>
 </td>
 <td width="50%" align="center">
 <img src="media/screenshots/02-tnt-blast-tps-fps.png" alt="同屏 1,000 颗 TNT 实爆瞬间 FPS/TPS 双图表" width="100%" /><br />
-<sub><b>② 1,000 颗 TNT 实爆瞬间</b>：左侧 <code>/tick query</code> 实时读数 + 右下 20.0 TPS 曲线 + OxideCore 实时计数 <code>exp:1001/25.7k</code></sub>
+<sub><b>② 1,000 颗 TNT 实爆瞬间</b>：左侧 <code>/tick query</code> 100 刻读数（均值 18.4 ms / P95 52.1 ms）+ 右下 MSPT/50ms 目标线图 + OxideCore 实时计数 <code>exp:1001/25.7k</code></sub>
 </td>
 </tr>
 <tr>
@@ -114,7 +115,7 @@
 </td>
 <td width="50%" align="center">
 <img src="media/screenshots/04-rattlecore-benchmark.png" alt="RattleCore v1.0.0 本机实测跑分与 7-Crate 形式化证明矩阵" width="100%" /><br />
-<sub><b>④ RattleCore 实时跑分与证明矩阵</b>：本机实测综合 <b>7.97×</b>（6/6 逐位一致 ✓）+ 7 Crates / 45 <code>#[total]</code> 证明总览</sub>
+<sub><b>④ RattleCore 实时跑分与证明矩阵</b>：本机微基准综合 <b>7.97×</b>（6/6 逐位一致 ✓）+ 7 Crates / 45 <code>#[total]</code> 证明总览</sub>
 </td>
 </tr>
 <tr>
@@ -130,7 +131,7 @@
 <tr>
 <td colspan="2" align="center">
 <img src="media/screenshots/07-oxidecore-benchmark.png" alt="OxideCore v1.0.0 Rust 性能跑分实验室" width="76%" /><br />
-<sub><b>⑦ OxideCore Rust 跑分实验室（本机实时对拍）</b>：综合 <b>3.05×</b> · 1 万颗 TNT <code>842 → 176 ms (4.79× EXACT✓)</code> · NormalNoise <code>3.55× (0-ULP✓)</code> · BlendedNoise <code>2.92× (0-ULP✓)</code> · Gzip NBT <code>3,265 MiB/s (2.75×)</code> · AES-128-CFB8 <code>538 MiB/s (6.76× EXACT✓)</code></sub>
+<sub><b>⑦ OxideCore Rust 跑分实验室（本机微基准对拍）</b>：综合 <b>3.05×</b> · TNT 1,352 射线 <code>4.79× EXACT✓</code>（线性外推 1 万次射线开销 <code>842 → 176 ms</code>，不含实体/方块状态更新）· NormalNoise <code>3.55× (0-ULP✓)</code> · BlendedNoise <code>2.92× (0-ULP✓)</code> · Zlib 压缩 <code>1.79× (RT✓)</code> · Gzip NBT <code>3,265 MiB/s (2.75×)</code> · AES-128-CFB8 <code>538 MiB/s (6.76× EXACT✓)</code></sub>
 </td>
 </tr>
 </table>
@@ -158,7 +159,7 @@
 ## 什么情况最需要它？
 
 ### 最推荐安装的 4 类玩家 / 服主
-1. **纯净生电 / 红石 / TNT 爆破玩家**：经常开轰炸机、炸空置域、刷大量实体或高频跑图建档，`OxideCore` 的原生爆炸射线/暴露度与 `RattleCore` 的区块位存储加速能显著削平 MSPT 尖峰，且 100% 保持原版生电特性与世界种子。
+1. **纯净生电 / 红石 / TNT 爆破玩家**：经常开轰炸机、炸空置域、刷大量实体或高频跑图建档，`OxideCore` 的原生爆炸射线/暴露度（实机 1,000 颗 TNT 实爆 P95 MSPT 压低 39%，单次 1,352 射线微基准 4.79×）与 `RattleCore` 的区块位存储加速能显著削平 MSPT 尖峰，且 100% 保持原版生电特性与世界种子。
 2. **大型模组整合包玩家（Create / 科技 / 冒险包）**：即便整合包已内置 Sodium + Lithium + C2ME + Krypton FNP，本套件会自动礼让重叠项，把**区块 `.mca` 存盘压缩、Gzip NBT 存档读写、区块调色板扩容/解包与网络批量数组编解码**全部补齐，让大包切图、保存与加载更丝滑。
 3. **自建多人服务器 / 联机服主**：服务端（尤其是 Linux x86-64 服务器）可直接放入两款 JAR，零客户端类依赖；服务端自动启用 6 个 Rattle 数学证明 `.so` + Rust `zlib-rs` / AES-NI / 爆炸 / 噪声全套加速，显著降低多人跑图与存盘 TPS 波动。
 4. **想确认性能模组“到底有没有生效”的玩家**：按 `Alt + R` / `Alt + O` 即可实时查看每秒命中波形、与其他优化模组的避让状态，并一键在自己电脑上跑分验证真实加速倍率与逐位一致性。

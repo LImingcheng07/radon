@@ -45,11 +45,23 @@ public final class RattleCoreScreen extends Screen {
             try (InputStream in = RattleCoreScreen.class.getResourceAsStream("/assets/rattlecore/icon.png")) {
                 if (in != null) {
                     NativeImage img = NativeImage.read(in);
-                    Minecraft mc = Minecraft.getInstance();
-                    if (mc != null && mc.getTextureManager() != null) {
-                        cachedIconTexture = mc.getTextureManager().register("rattlecore_icon", new DynamicTexture(img));
-                    } else {
-                        img.close();
+                    DynamicTexture tex = null;
+                    boolean registered = false;
+                    try {
+                        Minecraft mc = Minecraft.getInstance();
+                        if (mc != null && mc.getTextureManager() != null) {
+                            tex = new DynamicTexture(img);
+                            cachedIconTexture = mc.getTextureManager().register("rattlecore_icon", tex);
+                            registered = true;
+                        }
+                    } finally {
+                        if (!registered) {
+                            if (tex != null) {
+                                tex.close();
+                            } else {
+                                img.close();
+                            }
+                        }
                     }
                 }
             } catch (Throwable ignored) {

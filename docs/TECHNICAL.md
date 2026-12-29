@@ -22,14 +22,14 @@
 
 ---
 
-## 2. 信任边界说明（诚实透明）
+## 2. 信任边界与证明前提说明（诚实透明）
 
-* **形式化证明已覆盖**：全部 7 个 `verification/rattle-*` crate 的 `.rt` 源码、AnTT 契约（`specs/Lib.antt`）、手写证明（`proofs/*.antt`）以及 `export/wrapper/` 自动生成的 C 边界包装层源码（全部 `Axioms: none`）。
-* **位于形式化定理之外、由差分测试 + 实服测试 + 只读代码审计覆盖的部分**：
-  1. `rattle-litewait v0.2.0` 编译器/后端生成的 Linux x86-64 `.so` 机器码；
-  2. Windows x86-64 AVX2/BMI2 C 加速核（`mods/rattlecore/native-win/`）与 JNI 桥接层；
-  3. OxideCore Rust 原生引擎（`mods/oxidecore/oxide-native/`，覆盖 29 项 Rust 单测 + 28 项 Java JNI 逐位/0-ULP 差分测试）；
-  4. Java Mixin 与交互式 UI 层（已通过多轮 Codex `gpt-6.3-astra xhigh` 只读代码审计与双加载器实服验证）。
+* **形式化证明已覆盖**：全部 7 个 `verification/rattle-*` crate 的 `.rt` 源码、AnTT 契约（`specs/Lib.antt`）、手写证明（`proofs/*.antt`）以及 `export/wrapper/` 自动生成的 C 边界包装层源码（各导出清单 `manifest.json` 均记录 `axioms: []`）。
+* **形式化证明的隐含前提与未覆盖边界（由差分测试 + 实服测试 + 只读代码审计覆盖）**：
+  1. **工具链与标准库前提**：形式化验证依赖 `rattle-litewait v0.2.0` 证明器内核及其预打包的标准库证明缓存（不随单次验证重证）；
+  2. **清单元数据说明**：全部 7 份上游 `rattle-litewait v0.2.0` 导出的 `verification/*/export/manifest.json` 中 `configuration` 哈希字段为上游工具链固有空哈希（实际各 `rattle-litewait.conf` 文件仅包含 crate 名称，非篡改痕迹）；
+  3. **编译后端与机器码**：`rattle-litewait` / LLVM 生成的 Linux x86-64 `.so` 机器码位于源码定理之外；
+  4. **原生桥接与适配层**：Windows x86-64 AVX2/BMI2 C 加速核（`mods/rattlecore/native-win/`）、Linux C JNI 胶水层、OxideCore Rust 原生引擎（`mods/oxidecore/oxide-native/`，29 项 Rust 单测 + 28 项 Java JNI 逐位/0-ULP 差分测试）及 Java Mixin / UI 层均通过差分测试、双加载器实服与多轮 Codex (`gpt-6.3-astra xhigh`) 只读审计验证。
 
 ---
 
