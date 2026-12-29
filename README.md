@@ -279,17 +279,6 @@ flowchart TD
 
 ---
 
-## 许可协议与版权说明（`MITNC-1.1`）
-
-本项目全部原创源码、模组产物、形式化证明与品牌视觉由 **枫璇 (FengXuan)** 创作并采用 **[MIT + No Capture License (`MITNC-1.1` / `LicenseRef-MITNC-1.1`)](LICENSE)**（源自 [`the-shop/mitnc`](https://github.com/the-shop/mitnc)）发布：
-
-> **注：`NC` 指 `No Capture`（反 AI 知识收割与不对称封锁），并非 `Non-Commercial`（非商用）。**
-
-* ✅ **对普通个人、玩家、服主、开发者与企业完全自由（含商用）**：只要不属于协议第 2 条定义的排除主体（Excluded Party），均可按标准 MIT 方式免费使用、复制、修改、分发、纳入任意整合包/服务器乃至商业使用（需保留 **枫璇 (FengXuan)** 版权声明、完整 `LICENSE` 与 SPDX 标识）。
-* ❌ **排除对象（No Capture Exclusion）**：利用公开第三方作品训练/后训练通用基础 AI 模型、却同时对公众实施「不对称研究限制」或「不对称 VIP 封锁」的受控集团及其关联爬虫、训练/评估管线与模型服务不获得本协议任何授权；本协议同时明确保留欧盟 `2019/790` 指令第 4(3) 条及全球等效文本与数据挖掘（TDM）权利（若相关方公开可验证地停止触发行为满 30 天可自动恢复前瞻授权）。
-* ℹ️ **协议属性与 AI 工具使用**：因包含上述行为排除条款，`MITNC-1.1` 属于 **Source-Available（源代码可用）** 协议而非 OSI 开源协议；普通用户将代码贴给个人使用的 AI 工具进行临时会话推理不受限制（但该服务不得留存、训练、评测或蒸馏）。
-* 第三方依赖许可说明见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
-
 <div align="center">
-<sub>Made with formal verification & Rust SIMD by <b>枫璇 (FengXuan)</b> · Released under <code>MITNC-1.1</code></sub>
+<sub>Made with formal verification & Rust SIMD by <b>枫璇 (FengXuan)</b> · <a href="LICENSE">MITNC-1.1</a> · <a href="THIRD_PARTY_NOTICES.md">Third-Party Notices</a></sub>
 </div>
