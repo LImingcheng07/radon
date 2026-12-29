@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${version}",
+  "name": "${mod_name}",
+  "description": "${description}",
+  "authors": [
+    "${mod_author}"
+  ],
+  "contact": {
+    "homepage": "https://github.com/LImingcheng07/radon",
+    "sources": "https://github.com/LImingcheng07/radon",
+    "issues": "https://github.com/LImingcheng07/radon/issues"
+  },
+  "license": "${license}",
+  "icon": "assets/rattlecore/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.rattlecore.fabric.RattleCoreFabric"
+    ],
+    "modmenu": [
+      "dev.rattlecore.fabric.RattleCoreModMenu"
+    ]
+  },
+  "mixins": [
+    "${mod_id}.mixins.json"
+  ],
+  "accessWidener": "${mod_id}.accesswidener",
+  "depends": {
+    "fabricloader": ">=${fabric_loader_version}",
+    "minecraft": "${minecraft_version}",
+    "java": ">=${java_version}"
+  },
+  "suggests": {
+    "sodium": "*",
+    "iris": "*",
+    "lithium": "*"
+  }
+}

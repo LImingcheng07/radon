@@ -1,0 +1,46 @@
+MIT Non-Commercial License (MIT-NC)
+
+Copyright (c) 2026 枫璇 (FengXuan)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software for Non-Commercial purposes only, including without limitation
+the rights to use, copy, modify, merge, publish, and distribute copies of the
+Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+1. Attribution:
+   The above copyright notice ("Copyright (c) 2026 枫璇 (FengXuan)"), this
+   permission notice, and clear credit to 枫璇 (FengXuan) shall be included in
+   all copies, redistributions, modpacks, or substantial portions of the
+   Software.
+
+2. Non-Commercial Use Only:
+   The Software, in whole or in part, may NOT be used for Commercial Purposes
+   without prior written authorization from the copyright holder (枫璇 / FengXuan).
+
+   "Commercial Purposes" includes, without limitation:
+   - Selling the Software, modified versions, or modpacks/bundles containing
+     the Software behind a paywall, subscription, or paid download;
+   - Distributing the Software via paid/monetized third-party launchers,
+     commercial server hosting bundles, or profit-driven Minecraft server
+     networks that charge players for access, ranks, items, or privileges;
+   - Using the Software or its compiled native libraries in commercial products,
+     SaaS offerings, or paid consulting deliverables.
+
+   Permitted Non-Commercial Uses explicitly include:
+   - Personal single-player and non-profit multiplayer gameplay;
+   - Free, publicly accessible community modpacks (e.g. Modrinth / CurseForge)
+     that do not paywall the mod or modpack, provided original attribution to
+     枫璇 (FengXuan) and a link back to the official repository are preserved;
+   - Educational, academic, and personal learning or open-source non-profit
+     research and forks under the same MIT-NC terms.
+
+3. No Warranty:
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+   THE SOFTWARE.

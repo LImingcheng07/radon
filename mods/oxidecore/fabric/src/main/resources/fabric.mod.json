@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${version}",
+  "name": "${mod_name}",
+  "description": "${description}",
+  "authors": [
+    "${mod_author}"
+  ],
+  "contact": {
+    "homepage": "https://github.com/LImingcheng07/radon",
+    "sources": "https://github.com/LImingcheng07/radon",
+    "issues": "https://github.com/LImingcheng07/radon/issues"
+  },
+  "license": "${license}",
+  "icon": "assets/oxidecore/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.oxidecore.fabric.OxideCoreFabric"
+    ],
+    "modmenu": [
+      "dev.oxidecore.fabric.OxideCoreModMenu"
+    ]
+  },
+  "mixins": [
+    "${mod_id}.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${fabric_loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=${java_version}"
+  },
+  "suggests": {
+    "rattlecore": "*",
+    "sodium": "*",
+    "iris": "*",
+    "lithium": "*",
+    "krypton": "*"
+  }
+}
