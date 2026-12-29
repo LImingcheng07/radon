@@ -17,7 +17,7 @@
 [![Zero Deps](https://img.shields.io/badge/Dependencies-Zero%20Required-10B981?style=for-the-badge)](#快速安装与上手)
 [![License](https://img.shields.io/badge/License-MIT--NC-F59E0B?style=for-the-badge)](LICENSE)
 
-[立即下载 v1.0.0](https://github.com/LImingcheng07/radon/releases/tag/v1.0.0) · [实测演示视频 & 截图](#实测游戏画面截图与演示视频) · [竞品对比与共存](#竞品对比与共存矩阵) · [什么情况需要它](#什么情况最需要它) · [使用注意事项](#使用注意事项与常见问题) · [技术与证明文档](docs/TECHNICAL.md)
+[立即下载 v1.0.0](https://github.com/LImingcheng07/radon/releases/tag/v1.0.0) · [它是怎么运作的](#它是怎么运作的工作原理) · [实测演示视频 & 截图](#实测游戏画面截图与演示视频) · [竞品对比与共存](#竞品对比与共存矩阵) · [什么情况需要它](#什么情况最需要它) · [使用注意事项](#使用注意事项与常见问题) · [技术与证明文档](docs/TECHNICAL.md)
 
 </div>
 
@@ -59,6 +59,59 @@
 </table>
 
 > **零重叠、零侵入、零前置**：两款模组**可以同时放入 `mods/` 目录**，也可以按需单装；**无需 Fabric API、无需 Cloth Config、无需 YACL**；**0 个 `@Overwrite`**，不添加任何方块/物品/网络包，**可安全加入任意原版 / Paper / Purpur / Fabric / NeoForge 联机服务器**，完美兼容 Sodium、Iris/Oculus 光影、高清材质包与 197-mod 机械动力（Create）大型整合包。
+
+---
+
+## 它是怎么运作的？（工作原理）
+
+很多玩家会好奇：**“你们既没改渲染管线，也没简化爆炸和地形算法，为什么还能提速？”**
+
+答案很简单：Minecraft 原版用纯 Java 循环逐个处理大量**纯数学与字节搬运**任务（例如一次解包 4,096 个区块方块索引、一条条发射 1,352 根 TNT 爆炸射线、逐点计算几十万次柏林噪声、逐字节压缩存档与加密网络包）。本套件采用 **「无侵入 Mixin 窄边界拦截 + JNI 硬件 SIMD 接管 + 自动避让与静默回退」** 架构，把这些与游戏逻辑解耦的纯算力热点直接交给原生机器码，用 CPU 硬件向量指令（**AVX2 / BMI2 / AES-NI**）一次并行处理 4～32 份数据，算完原位写回原数组，几乎零额外 GC 分配。
+
+### 双引擎整体协作流程
+
+```mermaid
+flowchart TD
+    MC["Minecraft 1.21.1 JVM（Fabric / NeoForge）"] --> PLUGIN["① 启动前 MixinPlugin 探测：读配置 + 识别 Sodium / Lithium / C2ME / Krypton / Starlight"]
+    PLUGIN -->|"发现同类优化模组"| YIELD["自动跳过重叠 Mixin 注入（零冲突礼让）"]
+    PLUGIN -->|"无冲突热点"| SPLIT["② 极窄边界无侵入 Mixin 拦截（0 个 @Overwrite）"]
+
+    SPLIT --> RC["RattleCore（纯整数 / 区块存储 / 网络基础层）"]
+    SPLIT --> OC["OxideCore（爆炸 / 浮点噪声 / 存档 I/O / 加密 / Mipmap）"]
+
+    RC --> R_CPU["③ JNI + CPUID 门控（AVX2 + BMI1 + BMI2 + OSXSAVE）"]
+    OC --> O_CPU["③ JNI + Rust 运行时特征探测（AVX2 / AES-NI / PCLMULQDQ）"]
+
+    R_CPU -->|"Linux x86-64"| R_SO["6 个 Rattle 形式化证明导出的 -O3 原生库（源码 PROVED · Axioms: none）"]
+    R_CPU -->|"Windows x86-64"| R_DLL["逐位对拍验证 AVX2 / BMI2 原生库（rattlecore_native.dll）"]
+    O_CPU -->|"Windows / Linux x86-64"| O_NATIVE["纯 Rust SIMD 引擎（AVX2 4 路 f64 0-ULP / zlib-rs / AES-NI）"]
+
+    R_CPU -->|"老旧 CPU / ARM / 热关闭 / 异常"| FALLBACK["④ 静默回退至标量原生或 100% 原版 Java（永不崩溃）"]
+    O_CPU -->|"老旧 CPU / ARM / 模组子类 / 热关闭"| FALLBACK
+
+    R_SO --> WB["原位写回数组或 DirectByteBuffer + 原子更新 F3 / Alt+R / Alt+O 计数"]
+    R_DLL --> WB
+    O_NATIVE --> WB
+```
+
+### 为什么拆成 Rattle 和 Rust 两个引擎？
+
+两门语言各自负责最擅长的领域，边界零重叠：
+
+| 维度 | **RattleCore（Anthropic Rattle 整数层）** | **OxideCore（纯 Rust 系统与 SIMD 层）** |
+| :--- | :--- | :--- |
+| **核心专长** | 纯整数位操作、边界严苛、**错 1 比特就会损坏区块或断线**的数据结构与编解码 | 高吞吐系统重计算、IEEE-754 双精度浮点向量化、流式压缩、硬件密码学与离堆像素操作 |
+| **正确性保障** | 7 个原创库 / 45 个 `#[total]` 内核在编译前通过 AnTT 定理证明：**必停机、绝不越界、无溢出、逐位等价**（`Axioms: none`），并经 `doubt` 变异审计 | 29 项 Rust 单测 + 28 项 Java JNI 差分测试：世界生成噪声**逐比特 0-ULP**，爆炸方块收集顺序与原版 `VoxelShape` **完全一致**，存档/网络流带错误回滚与防溢出保护 |
+| **接管的原版热点** | `SimpleBitStorage`（1–8 bit 位解包）· `PalettedContainer`（调色板计数与扩容拷贝）· `Heightmap`（高度图扫描）· `DataLayer`（纯色光照压缩）· `FriendlyByteBuf`（批量 LongArray / VarInt） | `Explosion`（1,352 射线抗性追踪 + 批量实体暴露度）· `Perlin/Normal/BlendedNoise`（世界生成噪声）· `RegionFile` / `CompressionEncoder & Decoder`（Zlib）· `NbtIo`（Gzip）· `CipherBase`（AES-128-CFB8）· `MipmapGenerator`（离堆透明扫描与降采样） |
+
+### 一次加速调用的 4 步生命周期
+
+1. **启动前智能避让（MixinPlugin）**：在 Minecraft 类加载之前，插件仅用轻量资源探针检查类路径中是否存在 Sodium、Lithium、C2ME、Noisium、Krypton / Krypton FNP 或 Starlight / ScalableLux；凡是同类模组已经接管的方法，本套件在启动阶段就直接跳过注入，从根源避免 Mixin 冲突。
+2. **硬件自检与原生库加载（CPUID 门控）**：从 JAR 内嵌资源解压对应平台的 `.dll` / `.so` 至系统临时目录并加载，同时校验 CPU 指令集与操作系统状态保存（`AVX2 / BMI1 / BMI2 / OSXSAVE / AES-NI`）；在老旧 CPU、ARM（含 Apple Silicon Mac）或指令集受限的虚拟机中会自动降级为标量实现或原版 Java，绝不触发 `SIGILL` 崩溃。
+3. **窄边界 JNI 接管与原位写回**：仅在批量计算规模值得跨过 JNI 边界的热点（如整段 4,096 方块解包、整次爆炸射线追踪、批量噪声采样、区块压缩与发包）才进入原生引擎；运算结果原位写回原有数组或 `DirectByteBuffer`，零协议改动，同时原子递增计数实时呈现在 `F3` 与 `Alt + R` / `Alt + O` 面板中。
+4. **异常、第三方子类与热开关兜底**：遇到其他模组自定义的子类覆写（例如魔改噪声函数或 NeoForge 爆炸抗性事件）、非预期输入或玩家在面板中热关闭某项开关时，调用立即无感回退到原版 Java 路径，确保世界种子、红石生电逻辑与存档完整性 100% 与原版一致。
+
+> 想深入了解 7 个 Rattle 形式化证明库的定理清单、变异审计报告与信任边界，请参阅 **[技术与证明文档（docs/TECHNICAL.md）](docs/TECHNICAL.md)**。
 
 ---
 
