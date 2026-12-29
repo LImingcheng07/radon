@@ -16,6 +16,7 @@
 [![Java](https://img.shields.io/badge/Java-21-F97316?style=for-the-badge&logo=openjdk&logoColor=white)](https://github.com/LImingcheng07/radon/releases/tag/v1.0.0)
 [![Zero Deps](https://img.shields.io/badge/Dependencies-Zero%20Required-10B981?style=for-the-badge)](#快速安装与上手)
 [![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-EF4444?style=for-the-badge)](LICENSE)
+[![LINUX DO](https://img.shields.io/badge/Community-LINUX%20DO-1E293B?style=for-the-badge&logo=linux&logoColor=white)](https://linux.do)
 
 [立即下载 v1.0.0](https://github.com/LImingcheng07/radon/releases/tag/v1.0.0) · [它是怎么运作的](#它是怎么运作的工作原理) · [实测演示视频 & 截图](#实测游戏画面截图与演示视频) · [竞品对比与共存](#竞品对比与共存矩阵) · [什么情况需要它](#什么情况最需要它) · [使用注意事项](#使用注意事项与常见问题) · [技术与证明文档](docs/TECHNICAL.md)
 
@@ -280,5 +281,6 @@ flowchart TD
 ---
 
 <div align="center">
-<sub>Made with formal verification & Rust SIMD by <b>枫璇 (FengXuan)</b> · <a href="LICENSE">MITNC-1.1</a> · <a href="THIRD_PARTY_NOTICES.md">Third-Party Notices</a></sub>
+<sub>Made with formal verification & Rust SIMD by <b>枫璇 (FengXuan)</b> · <a href="LICENSE">MITNC-1.1</a> · <a href="THIRD_PARTY_NOTICES.md">Third-Party Notices</a></sub><br />
+<sub>本项目认可并支持 <a href="https://linux.do"><b>LINUX DO</b></a> 社区（真诚、友善、团结、专业）</sub>
 </div>
